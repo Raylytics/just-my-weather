@@ -354,6 +354,35 @@ No App Store Connect record is needed to test Remove Ads:
   for now, for sale), whose tap calls `AppStore.sync()` and then re-reads
   the entitlements (`StoreService.restore`). Keep it visible after the
   purchase: the reviewer buys first, then looks for Restore.
+- **The purchase must be findable whatever the reviewer chose in the
+  consent form (2.1(b)).** 0.5.0 (6) was rejected on 2026-11-28 (submission
+  b4b3ba3e, iPhone 17 Pro Max, iOS 27.2.1) on two "Information Needed"
+  items: "we are unable to locate the App Tracking Transparency permission
+  request" and "we cannot locate the In-App Purchases, such as Remove ads".
+  Both fit one state: the consent platform had not allowed ads on the
+  review device (the form declined or left unanswered, or the CMP not
+  reached). There the app asks for no tracking, which is right, and App
+  Settings > Ads showed "No ads for now" in place of the purchase, which
+  left the reviewer nothing to find. Since build 7 Remove ads is offered
+  until it is bought, with the "No ads for now" note above it where no
+  banner can show (`AdsSection` in `AppSettingsScreen.kt`;
+  `.maestro/12-remove-ads.yaml` guards it). The tracking prompt stays
+  behind consent (decided 2026-11-28: asking to track someone who has just
+  declined consent would be wrong), so the reviewer notes give the taps
+  that lead to it, and a recording from a physical iPhone goes with the
+  submission.
+- **The TCF form's first-layer AGREE did nothing in this app (fixed for
+  build 7, just-my-weather-2c8).** The InMobi CMP (2.4.2) loads that
+  screen's nib without an owner, so AGREE's action has no target and UIKit
+  sends it along the responder chain from the window's first responder.
+  Compose Multiplatform keeps its own input view first responder, under the
+  form, and the tap never reached the CMP. DISAGREE and More options have
+  real targets, which is why they worked and AGREE alone was dead: a
+  European reviewer could only decline, and then there is no ATT request.
+  `AdsService.releaseFocusUnderForm` resigns that first responder every
+  half second while a form is up (a CMP field of its own is left alone).
+- **ATT asked from an inactive app is lost.** iOS answers at once without
+  showing it; `askToTrack` now waits for the next activation instead.
 - **iPhone only.** `TARGETED_DEVICE_FAMILY = 1` (plan decision 5). iPads
   install it in iPhone compatibility mode. A universal build needs iPad icons
   and iPad screenshots. Layouts are width-adaptive, so the switch is mostly
