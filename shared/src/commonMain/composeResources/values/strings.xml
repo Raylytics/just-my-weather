@@ -157,7 +157,7 @@
     <string name="settings_submit_idea_developer">Submit your idea to the developer</string>
     <string name="settings_thank_banner_gone">Thank you. The banner is gone on every phone signed in to this Google account.</string>
     <string name="settings_thank_banner_gone_ios">Thank you. The banner is gone on every device signed in to this Apple Account.</string>
-    <string name="settings_banner_appears_once_app">The banner appears once the app has reached Google.</string>
+    <string name="settings_banner_appears_once_app">The banner appears once the app is online and has checked which privacy rules apply.</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_waiting_google_play_confirm">Waiting for Google Play to confirm the price…</string>
     <string name="settings_waiting_google_play_confirm_ios">Waiting for the App Store to confirm the price…</string>

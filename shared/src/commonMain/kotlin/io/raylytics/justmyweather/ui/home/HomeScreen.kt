@@ -164,7 +164,7 @@ fun HomeScreen(
                         )
 
                     is HomeUiState.Error ->
-                        ErrorView(message = state.message, onRefresh = onRefresh)
+                        ErrorView(message = state.message, onRefresh = onRefresh, onAppSettings = onAppSettings)
 
                     is HomeUiState.Ready ->
                         GlanceView(
@@ -615,10 +615,17 @@ private fun ActionBar(
     }
 }
 
+/** No reading yet and the fetch failed. App Settings stays one tap away:
+ * the purchase, Restore purchases and Privacy choices live there and need
+ * no weather, and without this a first launch with the weather services
+ * failing (or offline) had no way to them at all. App Review looks for the
+ * purchase from wherever it lands (the 0.5.0 (6) rejection,
+ * docs/APP_STORE.md). */
 @Composable
 private fun ErrorView(
     message: String,
     onRefresh: () -> Unit,
+    onAppSettings: () -> Unit,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -631,6 +638,7 @@ private fun ErrorView(
             textAlign = TextAlign.Center,
         )
         TextButton(onClick = onRefresh, border = subtleBorder()) { Text(stringResource(Res.string.home_try_again)) }
+        TextButton(onClick = onAppSettings, border = subtleBorder()) { Text("App Settings") }
     }
 }
 
