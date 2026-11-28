@@ -1,0 +1,38 @@
+# Remove ads is offered in App Settings until it is bought, in every state of
+# the Ads section, and Restore purchases sits under it.
+#
+# The state that matters is the one with no banner: App Review rejected
+# 0.5.0 (6) under guideline 2.1(b), "we cannot locate the In-App Purchases",
+# because the section then showed "No ads for now" in the purchase's place
+# (docs/APP_STORE.md). A build without ad ids (CI, a clone) never has a
+# banner, so it runs this flow in exactly that state; a build with ids
+# passes it whichever way the consent platform answered.
+#
+# The purchase itself isn't driven here: the sheet is the store's own.
+# RemoveAdsManagerTest covers the decisions and, on iOS, StoreServiceTests
+# the StoreKit calls.
+appId: io.raylytics.justmyweather
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
+
+- extendedWaitUntil:
+    visible: "App Settings"
+    timeout: 60000
+- tapOn: "App Settings"
+- assertVisible: "App settings"
+
+- scrollUntilVisible:
+    element:
+      id: "remove-ads"
+- assertVisible:
+    id: "remove-ads"
+- scrollUntilVisible:
+    element:
+      id: "restore-purchase"
+- assertVisible:
+    id: "restore-purchase"

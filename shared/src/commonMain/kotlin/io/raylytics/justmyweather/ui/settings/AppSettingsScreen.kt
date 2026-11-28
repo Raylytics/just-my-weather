@@ -202,12 +202,21 @@ fun AppSettingsScreen(
  * own, in the user's currency, never typed here; until Play answers the row
  * says so rather than guessing.
  *
+ * Remove ads is offered in every state until it is bought, also while no
+ * banner can show (no choice in the consent form yet, a choice that declines
+ * ads, the consent platform not reached). App Review has to be able to find
+ * the purchase whatever it chose in the consent form: 0.5.0 (6) was rejected
+ * under guideline 2.1(b), "we cannot locate the In-App Purchases", because
+ * this section then showed "No ads for now" in its place (docs/APP_STORE.md).
+ * It is also fair to the user: the choice in the form can change, and the
+ * purchase holds either way. The "No ads for now" note stays above the offer
+ * so nobody buys without knowing there is no banner today.
+ *
  * Restore purchases is its own row, and it is there in every state of the
- * section — bought, no ads for now, or for sale — because App Review
- * requires a distinct Restore button that makes the store's restore call
- * (guideline 3.1.1; the 0.4.0 rejection, docs/APP_STORE.md). It is for a
- * new phone or a reinstall, and after a refund it is what takes "Ads
- * removed" away again.
+ * section — bought or for sale — because App Review requires a distinct
+ * Restore button that makes the store's restore call (guideline 3.1.1; the
+ * 0.4.0 rejection, docs/APP_STORE.md). It is for a new phone or a
+ * reinstall, and after a refund it is what takes "Ads removed" away again.
  */
 @Composable
 private fun AdsSection(
@@ -226,12 +235,12 @@ private fun AdsSection(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(stringResource(Res.string.settings_ads), style = MaterialTheme.typography.labelMedium)
-        when {
-            adsRemoved -> AdsRemovedRow()
-            // Nothing to remove: selling Remove Ads where no banner is shown
-            // would be selling nothing.
-            !canShowAds -> NoAdsRow(privacyOptionsRequired, onPrivacyChoices)
-            else -> BuyRemoveAdsRow(privacyOptionsRequired, onPrivacyChoices, price, busy, onBuy)
+        if (adsRemoved) {
+            AdsRemovedRow()
+        } else {
+            PrivacyChoicesLink(privacyOptionsRequired, onPrivacyChoices)
+            if (!canShowAds) NoAdsNote(privacyOptionsRequired)
+            BuyRemoveAdsRow(price, busy, onBuy)
         }
         StoreNote(status)
         AboutLink(
@@ -265,17 +274,16 @@ private fun AdsRemovedRow() {
     }
 }
 
+/** Why there is no banner right now, above the offer to remove it for good. */
 @Composable
-private fun NoAdsRow(
-    privacyOptionsRequired: Boolean,
-    onPrivacyChoices: () -> Unit,
-) {
-    PrivacyChoicesLink(privacyOptionsRequired, onPrivacyChoices)
+private fun NoAdsNote(privacyOptionsRequired: Boolean) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(stringResource(Res.string.settings_no_ads_now), style = MaterialTheme.typography.bodyLarge)
         Text(
             // Consent wording only where a form applies; a first launch
-            // offline, anywhere, just hasn't reached Google yet (roborev 5436).
+            // offline, anywhere, just hasn't reached the consent platform yet
+            // (roborev 5436). No store or ad company named: the consent
+            // platform is InMobi's since the Google ads exit, on both stores.
             text =
                 if (privacyOptionsRequired) {
                     stringResource(Res.string.settings_where_law_asks_first)
@@ -290,13 +298,10 @@ private fun NoAdsRow(
 
 @Composable
 private fun BuyRemoveAdsRow(
-    privacyOptionsRequired: Boolean,
-    onPrivacyChoices: () -> Unit,
     price: String?,
     busy: Boolean,
     onBuy: () -> Unit,
 ) {
-    PrivacyChoicesLink(privacyOptionsRequired, onPrivacyChoices)
     Column(
         modifier =
             Modifier

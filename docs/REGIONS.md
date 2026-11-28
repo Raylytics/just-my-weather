@@ -221,7 +221,9 @@ and `ads/AppodealAds` (a build without ids falls back to
 - Where a form applies, App settings shows **Privacy choices**, which
   reopens the CMP's form (the TCF form in the EEA, UK and Switzerland; the
   US opt-out notice in states with a privacy law). Remove Ads is offered
-  wherever ads can run.
+  until it is bought, also while no banner can show: App Review has to
+  find the purchase whatever it chose in the form (docs/APP_STORE.md, the
+  0.5.0 (6) rejection).
 - Requests carry no personalization override: the SDK applies the user's
   choice, serving personalized ads only with consent or where none is
   required (decided 2026-10-13 with the iOS port, as open-frame).
