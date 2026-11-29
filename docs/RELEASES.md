@@ -44,6 +44,39 @@ A version that reaches both stores gets an entry in each.
 
 # iOS (App Store)
 
+## 0.5.0 — build 7, App Store Connect 2026-11-29
+
+Delivery 58eadc76-83cf-4634-bb61-b66fac3d88ab, cut from 1f415bd on
+`fix/app-review-info-needed` with Evan's go-ahead ("upload build 7"). The
+build for the resubmission after App Review rejected 0.5.0 (6) on
+2026-11-28 under 2.1 (could not find the ATT request; asked for a screen
+recording) and 2.1(b) (could not find the Remove ads purchase). Over
+build 6:
+
+### Fixed
+- Remove ads is offered in App Settings in every state until it is
+  bought, also while no banner can show (33cbf71): build 6 hid it after a
+  consent decline, which is all a reviewer could reach.
+- The weather error view links to App Settings (9badd73), so a failed
+  first load no longer leaves the purchase unreachable.
+- The TCF form's first-layer AGREE works (bd1917b): the CMP's nib sends
+  the action up the responder chain from Compose's focused input view,
+  which never reached the CMP; the app resigns that focus while the form
+  is up. ATT requested while the app is inactive now waits for it to be
+  active instead of being dropped.
+- The location prompt no longer promises the location never reaches the ad.
+
+### Internal
+- Gates: verify.sh (603), `:shared:allTests`, App Store Connect
+  validation; US consent flow (accept and swipe-away) and App Settings >
+  Ads checked on JMW iPhone (iOS 27).
+- Owner actions before resubmitting: just-my-weather-0m0 (screen
+  recording, IAP review screenshot, App Privacy labels, Paid Apps
+  Agreement).
+
+Open: the AGREE fix is unverified over an EEA network (just-my-weather-2c8);
+the screen recording on a real iPhone (just-my-weather-d3u) checks it.
+
 ## 0.5.0 — build 6, App Store Connect 2026-11-15
 
 Delivery d972cbbf-0e39-4e4c-9c74-72535b928dff, cut from c328611 on
