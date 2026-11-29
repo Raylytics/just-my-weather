@@ -637,9 +637,12 @@ found it. A booted simulator costs CPU and memory for as long as it runs.
 - **A fresh state is an uninstall.** Like the emulator's quick-boot
   snapshot, a simulator keeps the app's data between installs. Before any
   first-run check or screenshot: `xcrun simctl uninstall <udid>
-  io.raylytics.justmyweather`, then install again. That also resets the
-  location, notification and tracking answers. Maestro's `clearState: true`,
-  which every flow starts with, does the same for a flow run.
+  io.raylytics.justmyweather`, then install again. That resets the
+  location and notification answers but **not the tracking (ATT) answer**
+  (seen 2026-11-29: a reinstalled app found Allow still stored and skipped
+  the prompt); also run `xcrun simctl privacy <udid> reset all
+  io.raylytics.justmyweather`. Maestro's `clearState: true`, which every
+  flow starts with, clears the app's data for a flow run.
 - **Always target the device explicitly**: `-destination "id=<udid>"` for
   xcodebuild, the UDID for `simctl`, `maestro --device <udid>` (which
   `scripts/e2e.sh` does). Never `booted` as a device name: with two

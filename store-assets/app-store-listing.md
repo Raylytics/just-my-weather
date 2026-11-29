@@ -277,13 +277,13 @@ Just My Weather is a weather app that shows only the data points the user picks,
 
 5. ADS, CONSENT AND TRACKING. One banner at the bottom of the main screen, mediated by Appodeal. The order on first launch is fixed: (a) the location request (item 3); (b) the InMobi consent platform decides from the network location which privacy rules apply and, where a form applies, shows it and waits for it to be closed; (c) only then, and only if the choice allows ads, Apple's App Tracking Transparency (ATT) request; (d) only then does the ad SDK start. No ad SDK runs and nothing is tracked before both answers.
 
-HOW TO SEE THE ATT REQUEST. Screen recording on a physical iPhone, fresh install: SCREEN_RECORDING_LINK
+HOW TO SEE THE ATT REQUEST. Screen recording on a physical iPhone (build 7, fresh install, recorded in the US, so the consent step is the US notice): https://www.youtube.com/shorts/Aq053NhdyF8
 - First: Settings > Privacy & Security > Tracking > "Allow Apps to Request to Track" must be on (with it off, iOS never shows the request). Then delete the app, reinstall it and open it.
 - European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. Tap AGREE (or MORE OPTIONS > AGREE TO ALL). The ATT request appears as soon as the form closes.
-- If the consent form was declined or closed: the app does not ask to track someone who declined consent. To change the choice: App Settings (in the row of buttons under the weather) > Ads > Privacy choices > AGREE TO ALL. The ATT request appears when the form closes.
+- If the consent form was declined or closed: the app does not ask to track someone who declined consent. To change the choice: App Settings (in the row of buttons under the weather) > Ads > Privacy choices > AGREE. The ATT request appears when the form closes.
 - US states with a privacy law: a "Do not sell my data" notice appears. Tap ACCEPT ALL, then OK (or make choices and save). The ATT request follows.
 - Elsewhere: no consent form; the ATT request appears a few seconds after the location request.
-App Settings > Ads > Privacy choices reopens whichever form applies at any time. The ad is never given the user's places, rules or weather.
+App Settings > Ads > Privacy choices reopens whichever form applies at any time. The consent form loads from InMobi's servers: a VPN or DNS filter that blocks ad and tracking domains stops it, and the app then neither shows ads nor asks to track (it never asks without a consent answer). The ad is never given the user's places, rules or weather.
 
 6. IN-APP PURCHASE. "Remove ads" (remove_ads_just_my_weather), a $0.99 non-consumable. To find it: on the main screen tap App Settings (in the row of buttons under the weather; also on the error screen if the weather cannot load), then Ads > "Remove ads · $0.99". It is offered until it is bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it in every state, also after the purchase; it calls AppStore.sync() and re-reads the entitlements. After the purchase the section reads "Ads removed", the banner is gone, and the app stops showing the consent form and asking to track. If the sandbox account already owns Remove ads, the app recognizes it at launch and shows no consent form, no ATT request and no banner (a user who removed ads is not tracked); use a sandbox account without the purchase to see them.
 
@@ -299,12 +299,14 @@ promise of one, is a 2.1(a) "Information Needed" rejection).
 **Since the 0.5.0 (6) rejection (2026-11-28) a recording is required.**
 App Review asked for a screen recording from a physical device showing a
 fresh install, the ATT request and the flow after it, "in the Notes
-field". Replace `SCREEN_RECORDING_LINK` with the link to that recording
-before pasting; never paste the placeholder. Record build 7 or later on
-the iPhone over a UK or German VPN, from a deleted-and-reinstalled app with
-"Allow Apps to Request to Track" on: location, the consent form, AGREE,
-the ATT request, the banner, then App Settings > Ads (Remove ads,
-Restore purchases).
+field". The 0.5.0 (7) recording (2026-11-29, iPhone 8 on iOS 16.7,
+TestFlight build 7) was made in the US with no VPN: NordVPN on the phone
+blocked InMobi's servers, so the CMP never loaded and the app, correctly,
+never asked to track (just-my-weather-d3u). The European paths were
+checked on the simulator over a German VPN instead (AGREE; decline, then
+Privacy choices > AGREE), each followed by the ATT request. Re-record
+when the flow changes; a VPN for an EEA recording must not filter ad or
+tracking domains.
 
 ---
 
