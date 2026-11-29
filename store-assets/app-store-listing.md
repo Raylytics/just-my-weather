@@ -181,49 +181,44 @@ from this file: take the answers from the archive's privacy report, as
 declare what they collect in their own manifests, and the report merges
 them). Record the published answers here once entered.
 
-**google-ads-exit:** the answers recorded below are AdMob's and UMP's, from
-the shipped build. The Appodeal, ad network and InMobi CMP answers are
-entered in Stage D of the epic (the app's H5 task, Evan) from the archive's
-privacy report; until then this section describes the old build on purpose.
-The 2026-11-04 rehearsal archive's merged report
-(`build/release-prep/privacy-report.md`, regenerated per archive, not
-tracked) found 17 manifests, tracking declared, one tracking domain
-(myTarget's), and 13 collected types: Advertising Data, Coarse Location,
-Crash Data, Customer Support, Device ID, Other Data Types, Other
-Diagnostic Data, Other Usage Data, Performance Data, Precise Location,
-Product Interaction, Purchase History, User ID; most marked linked and
-used for tracking by at least one SDK. Expect "Data Used to Track You" to
-grow accordingly.
+**Published 2026-11-29 from build 7's archive** (0.5.0, the Appodeal +
+InMobi CMP build). Its 17 `PrivacyInfo.xcprivacy` files, merged the way
+Xcode's privacy report merges them (a type is linked or tracking if any SDK
+says so; purposes are the union), declare tracking (MyTracker, domain
+`consent.tracker-api.my.com`) and the 13 types below. The 2026-11-12 entry
+had 9 of them; Crash Data, Customer Support, Purchase History and User ID
+were added and Performance Data marked as used for tracking, so the labels
+match the report exactly. Several SDKs declare types the app never hands
+them (User ID, Purchase History, Customer Support); they are declared
+anyway, because an answer narrower than the build's own report invites a
+review question (`docs/APP_STORE.md`).
 
 The app's own code collects nothing: it sends forecast coordinates to NWS
 and MET Norway and keeps everything else on the device.
 
-**From the first Release archive's manifests (2026-10-13).** The archive
-bundles three: the app's own (`NSPrivacyTracking` false, collects nothing),
-GoogleMobileAds.framework and UserMessagingPlatform.framework. Merged (a
-type is linked or tracking if either SDK says so; UMP adds App
-Functionality), they give the table below, identical to open-frame's for
-the same SDKs.
-
 **Does this app collect data?** → **Yes.**
 
-| Data type | Purposes | Linked to user | Used for tracking |
-| --- | --- | --- | --- |
-| Identifiers → Device ID | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | Yes | **Yes** |
-| Location → Coarse Location | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | No |
-| Usage Data → Product Interaction | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | No |
-| Usage Data → Advertising Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | Yes | No |
-| Diagnostics → Crash Data | Analytics | No | No |
-| Diagnostics → Performance Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | No | No |
-| Diagnostics → Other Diagnostic Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | No | No |
+| Data type | Purposes | Linked to user | Used for tracking | Declared by |
+| --- | --- | --- | --- | --- |
+| Location → Precise Location | Third-Party Advertising | No | Yes | Appodeal |
+| Location → Coarse Location | Third-Party Advertising, Developer's Advertising or Marketing, App Functionality | No | Yes | Appodeal, BidMachine, UMP |
+| User Content → Customer Support | Third-Party Advertising | No | Yes | Appodeal |
+| Identifiers → User ID | Third-Party Advertising, Analytics | Yes | Yes | Appodeal, BidMachine, IASDKCore |
+| Identifiers → Device ID | Third-Party Advertising, Analytics, App Functionality | Yes | Yes | Appodeal, BidMachine, IASDKCore, myTarget, MyTracker, Stack consent, Unity Ad Quality |
+| Purchases → Purchase History | Third-Party Advertising, Analytics | Yes | Yes | Appodeal, MyTracker |
+| Usage Data → Product Interaction | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | Yes | Appodeal, BidMachine, MyTracker, OMSDK, UMP |
+| Usage Data → Advertising Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | Yes | Yes | Appodeal, BidMachine, IASDKCore, myTarget, OMSDK |
+| Usage Data → Other Usage Data | Third-Party Advertising, Analytics | No | No | IASDKCore |
+| Diagnostics → Crash Data | Analytics, App Functionality | No | Yes | Appodeal, IASDKCore |
+| Diagnostics → Performance Data | Third-Party Advertising, Analytics, App Functionality | No | Yes | Appodeal, BidMachine, UMP, Unity Ad Quality |
+| Diagnostics → Other Diagnostic Data | Analytics, App Functionality | No | No | Unity Ad Quality |
+| Other Data → Other Data Types | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | Yes | Appodeal, BidMachine, IASDKCore |
 
-Not declared: Purchase History (StoreKit is Apple's, the app keeps only an
-"ads removed" flag), the forecast coordinates (sent per request to NWS and
-MET Norway for real-time servicing, kept by no one on the app's behalf),
-and the bug-report/idea email (the user sends it from their own mail app;
-same as open-frame). Device ID used for tracking means the listing shows
-"Data Used to Track You"; the build carries `NSUserTrackingUsageDescription`.
-Re-check after any Google SDK upgrade: the manifests are the source.
+Not declared beyond the manifests: the forecast coordinates (sent per
+request to NWS and MET Norway for real-time servicing) and the
+bug-report/idea email (the user sends it from their own mail app). Re-check
+after any ad SDK or adapter upgrade: regenerate the merge from the uploaded
+archive and compare.
 
 ---
 

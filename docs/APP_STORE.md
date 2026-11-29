@@ -173,8 +173,9 @@ from the archive that is uploaded).
   data types and marks most of them as used for tracking (Device ID, User
   ID, Purchase History, Product Interaction, Advertising Data, Coarse and
   Precise Location, Performance and Crash Data among them), with one
-  tracking domain (myTarget's). Stage D (Evan) re-enters the labels from
-  that report before the first Appodeal build is submitted.
+  tracking domain (myTarget's). Entered from build 7's archive and
+  published 2026-11-29; `store-assets/app-store-listing.md` "App Privacy"
+  has the table.
 
 ## Releasing (day-to-day)
 
