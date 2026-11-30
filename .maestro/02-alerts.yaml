@@ -158,6 +158,15 @@ appId: io.raylytics.justmyweather
           visible:
             id: "alertSound"
           timeout: 10000
+# The other half of the same claim: on iPhone the row is not offered. Quiet
+# hours is centred on screen here, and the row would sit directly above it.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible:
+          id: "alertSound"
+      - assertNotVisible: "Alert sound"
 
 # Removing the last rule returns the calm empty state.
 - scrollUntilVisible:
