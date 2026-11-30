@@ -39,9 +39,11 @@ Status values:
 - **deferred** / **dropped**: see parts 3 and 4.
 
 The Maestro column names the flow in `.maestro/` that covers the feature.
-`scripts/e2e.sh` runs the same suite on both platforms. Last iOS run:
-iPhone 16 simulator, iOS 27, 8/9 passed. Last Android run: Pixel 7, API 35,
-10/10 passed (commit `3eb62ba`).
+`scripts/e2e.sh` runs the same suite on both platforms. Last iOS run
+(2026-11-30, commit `aa67e4c`): iPhone 16 simulator, iOS 27, 11/12 passed;
+`07-forecast` failed at a tap on the forecast switch and then passed 3/3
+alone (just-my-weather-iy06). Last Android run (same day, same commit):
+Pixel 7, API 35, 13/13 passed on the first pass.
 
 | Feature | Android | iOS | Status | bd | Maestro |
 |---|---|---|---|---|---|
