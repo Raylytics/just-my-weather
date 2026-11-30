@@ -56,10 +56,12 @@ import io.raylytics.justmyweather.alerts.FireLimit
 import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.alerts_add_alert
 import io.raylytics.justmyweather.resources.alerts_alert_created
+import io.raylytics.justmyweather.resources.alerts_alert_sound
 import io.raylytics.justmyweather.resources.alerts_all_alerts
 import io.raylytics.justmyweather.resources.alerts_background_best_effort
 import io.raylytics.justmyweather.resources.alerts_background_refresh_off
 import io.raylytics.justmyweather.resources.alerts_check_every
+import io.raylytics.justmyweather.resources.alerts_choose_android_settings
 import io.raylytics.justmyweather.resources.alerts_deliver_silently_00_00
 import io.raylytics.justmyweather.resources.alerts_ends
 import io.raylytics.justmyweather.resources.alerts_no_alerts_yet_only
@@ -117,6 +119,10 @@ fun AlertsScreen(
     /** How dependably background checks run here; anything but RELIABLE
      * is said up front (iOS). */
     backgroundAlerts: BackgroundAlerts = BackgroundAlerts.RELIABLE,
+    /** Opens the system's page for the sound a personal alert makes. Null
+     * where the system has no such page (iOS, Android before 8), and the row
+     * is then not drawn. */
+    onChooseSound: (() -> Unit)? = null,
 ) {
     // The one piece of feedback this screen gives beyond its own state: a
     // brief "Alert created" at the foot of the screen. The new rule row does
@@ -194,6 +200,7 @@ fun AlertsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
             )
+            onChooseSound?.let { SoundRow(onChooseSound = it) }
             QuietHoursRow(
                 settings = settings,
                 onSetQuietHours = onSetQuietHours,
@@ -272,6 +279,38 @@ private fun SafetyAlertsRow(
             checked = enabled,
             onCheckedChange = onChange,
             modifier = Modifier.testTag("safetyNotifications"),
+        )
+    }
+}
+
+/**
+ * The sound a personal alert makes. A door to the system's page, not a picker
+ * of its own: Android keeps the sound on the notification channel, where the
+ * user can choose any tone on the phone and the app cannot change it
+ * afterwards. Shown first under "For all alerts" because it is the setting
+ * people come looking for, and the system's own route to it is easy to miss
+ * (some phones hide it entirely).
+ *
+ * The second line is in the accent for the same reason the quiet window is:
+ * it is the affordance. The whole row takes the tap.
+ */
+@Composable
+private fun SoundRow(onChooseSound: () -> Unit) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClick = onChooseSound)
+                .minimumInteractiveComponentSize()
+                .padding(vertical = 6.dp)
+                .testTag("alertSound"),
+    ) {
+        Text(stringResource(Res.string.alerts_alert_sound), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = stringResource(Res.string.alerts_choose_android_settings),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }

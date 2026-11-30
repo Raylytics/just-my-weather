@@ -87,9 +87,11 @@
     <!-- alerts -->
     <string name="alerts_add_alert">Add an alert</string>
     <string name="alerts_alert_created">Alert created</string>
+    <string name="alerts_alert_sound">Alert sound</string>
     <string name="alerts_background_best_effort">On iPhone, iOS decides when the app may check in the background, so an alert can arrive late. Opening the app checks at once.</string>
     <string name="alerts_background_refresh_off">Background App Refresh is off for Just My Weather, so alerts are only checked while the app is open. Turn it on in Settings → General → Background App Refresh.</string>
     <string name="alerts_check_every">Check every</string>
+    <string name="alerts_choose_android_settings">Choose it in Android settings</string>
     <string name="alerts_deliver_silently_00_00">Deliver silently %1$s:00–%2$s:00</string>
     <string name="alerts_ends">Ends</string>
     <string name="alerts_all_alerts">For all alerts</string>
