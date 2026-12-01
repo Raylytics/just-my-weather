@@ -48,6 +48,7 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIViewController
 import kotlin.coroutines.resume
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * The iOS app's half of the shared code: what MainActivity and AppContainer
@@ -90,9 +91,14 @@ class IosApp(private val platform: IosPlatform) {
                     {},
                     onPlaceResolved = { graph.regionRepository.refresh(graph.locationResolver.resolveKnown()) },
                     dayHistory = graph.dayRangeHistory,
+                    staleAfter = { graph.refreshMinutes.value.minutes },
                 ),
             customize = CustomizeViewModel(graph.viewConfigRepository),
-            appSettings = AppSettingsViewModel(graph.gadgetbridgeSettingsRepository, graph.removeAdsManager),
+            appSettings = AppSettingsViewModel(
+                graph.gadgetbridgeSettingsRepository,
+                graph.removeAdsManager,
+                graph.refreshSettingsRepository,
+            ),
             region = RegionViewModel(graph.regionRepository) {},
             alerts =
                 AlertsViewModel(

@@ -55,6 +55,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -200,6 +201,7 @@ class HomeViewModelTest {
         clock: () -> Instant = { NOW },
         zone: () -> TimeZone = { TimeZone.of("America/New_York") },
         dayHistory: DayRangeHistory? = null,
+        staleAfter: () -> Duration = { STALE_AFTER },
     ): Harness {
         val transport = RoutingTransport(points)
         val configStore = FakePreferencesDataStore()
@@ -227,6 +229,7 @@ class HomeViewModelTest {
                 clock = clock,
                 zone = zone,
                 dayHistory = dayHistory,
+                staleAfter = staleAfter,
             )
         backgroundScope.launch { vm.state.collect {} }
         return Harness(transport, vm, configStore, configRepository)
@@ -259,6 +262,25 @@ class HomeViewModelTest {
 
         // The next tick a minute later finds a fresh fetch and leaves it.
         now += 1.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches)
+    }
+
+    @Test
+    fun `the user's Update every decides when a fetch is due, and a change applies at once`() = runTest(dispatcher) {
+        var now = NOW
+        var every = 60.minutes
+        val h = harness(clock = { now }, staleAfter = { every })
+        advanceUntilIdle()
+
+        now = NOW + 59.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.observationFetches, "an hour was asked for: not yet")
+
+        // Changed to a quarter hour in App Settings: the very next tick fetches.
+        every = 15.minutes
         h.vm.tick()
         advanceUntilIdle()
         assertEquals(2, h.transport.observationFetches)

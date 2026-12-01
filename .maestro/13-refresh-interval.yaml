@@ -1,0 +1,50 @@
+# "Update every": the user's choice of how often the app refetches the weather
+# unasked, in App Settings on both platforms.
+#
+# What this flow can honestly assert is that the control is there, offers its
+# three choices, takes a tap, and is still reachable after leaving the screen.
+# Which chip is SELECTED is not asserted: Compose's FilterChip selection is not
+# reliably exposed to Maestro's `selected:` matcher (see 05-safety-alerts.yaml).
+# That the choice is stored, survives a reopened store and defaults safely is
+# covered by RefreshSettingsRepositoryTest; that it decides when the glance
+# fetches, by HomeViewModelTest.
+appId: io.raylytics.justmyweather
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
+
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 60000
+- tapOn: "App Settings"
+- assertVisible: "App settings"
+
+- scrollUntilVisible:
+    element:
+      id: "refresh-15"
+    centerElement: true
+- assertVisible: "Update every"
+- assertVisible:
+    id: "refresh-15"
+- assertVisible:
+    id: "refresh-30"
+- assertVisible:
+    id: "refresh-60"
+- tapOn:
+    id: "refresh-15"
+
+# Leave and come back: the screen opens and the control is still there.
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 20000
+- tapOn: "App Settings"
+- scrollUntilVisible:
+    element:
+      id: "refresh-15"
+    centerElement: true
+- assertVisible: "Update every"

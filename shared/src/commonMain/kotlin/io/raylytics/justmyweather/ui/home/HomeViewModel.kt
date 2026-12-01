@@ -46,6 +46,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import okio.IOException
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -57,9 +58,9 @@ private val MEASURED_DAY_SETTLE = 2.hours
 
 /**
  * How old the glance's last fetch may be before coming back to the app
- * fetches again. NWS stations report about hourly and the hourly forecast
- * turns over on the hour, so much sooner buys nothing; the widgets refresh on
- * the same quarter hour.
+ * fetches again, when no host says otherwise. The apps pass the user's
+ * "Update every" choice (RefreshInterval); this is the fallback for a
+ * ViewModel built without one, and what the tests step the clock by.
  */
 internal val STALE_AFTER = 15.minutes
 
@@ -106,6 +107,9 @@ class HomeViewModel(
     /** The app's record of past days' forecast ranges, for the vs. yesterday
      * module. Null (tests, mostly) leaves that module showing a dash. */
     private val dayHistory: DayRangeHistory? = null,
+    /** How old the last fetch may be before [tick] fetches again: the user's
+     * "Update every" choice, read each time so a change applies at once. */
+    private val staleAfter: () -> Duration = { STALE_AFTER },
 ) : ViewModel() {
     private val weather = MutableStateFlow<WeatherLoad>(WeatherLoad.Loading)
     private val forecasts = MutableStateFlow(ForecastLoad())
@@ -529,7 +533,7 @@ class HomeViewModel(
     fun refreshSunTimes() = publishPlaceTimes(placeTimes.value.zone)
 
     /**
-     * Fetch again when the last fetch is older than [STALE_AFTER].
+     * Fetch again when the last fetch is older than [staleAfter].
      *
      * The glance used to fetch at launch, on the button and on a permission
      * grant, and never because time had passed: the app reopened from recents
@@ -545,7 +549,7 @@ class HomeViewModel(
                 is WeatherLoad.Ready -> current.refreshing
                 is WeatherLoad.Error -> false
             }
-        if (!busy && clock() - last >= STALE_AFTER) refresh(keepForecast = true)
+        if (!busy && clock() - last >= staleAfter()) refresh(keepForecast = true)
     }
 
     /**

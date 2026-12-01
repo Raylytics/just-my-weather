@@ -1,6 +1,6 @@
 # Privacy Policy — Just My Weather
 
-_Last updated: 2026-11-06_
+_Last updated: 2026-12-01_
 
 Just My Weather is a free Android weather app published by Raylytics, LLC. It shows the weather for a place you choose, lets you build your
 own view of it, and sends you notifications for conditions you define. This
@@ -185,7 +185,8 @@ No notification service outside your device is involved.
 If you turn on "Send to Gadgetbridge" in App settings, the app shares the current
 weather and forecast, and the name of the place they are for, with the Gadgetbridge
 app installed on the same phone, which can relay them to a paired watch. While the
-option is on the app also does this in the background, about every half hour, so
+option is on the app also does this in the background, as often as you choose
+under "Update every" in App settings (every 15, 30 or 60 minutes), so
 the watch stays current when the app is closed; each time it asks the weather
 services for that place's weather, as it does when you open the app. This is a
 local hand-off between two apps on your device; Gadgetbridge's own privacy
@@ -233,8 +234,9 @@ same address.
 - **Google Play billing** — to offer and restore the one-time ad-removal
   purchase.
 - **Run at startup, wake lock, and foreground service** — added by Android's
-  WorkManager library so your alert rules keep being checked after a reboot
-  and on the schedule you chose. The app never shows a foreground service
+  WorkManager library so your alert rules keep being checked, your home
+  screen widgets stay up to date, and the Gadgetbridge hand-off keeps running
+  if you turned it on, after a reboot and on their schedules. The app never shows a foreground service
   notification of its own.
 
 ## What the app does NOT do
