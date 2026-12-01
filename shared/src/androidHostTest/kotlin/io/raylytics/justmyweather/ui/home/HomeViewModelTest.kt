@@ -282,6 +282,25 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `a slow hand-off does not hold up what the refresh fetches after it`() = runTest(dispatcher) {
+        // The hand-off (the watch) makes network calls of its own. Awaited, it
+        // sat between the reading and the safety alerts and forecast behind
+        // it: here it never returns at all (roborev 7801).
+        val parked = CompletableDeferred<Unit>()
+        val h = harness(onSnapshotLoaded = { parked.await() })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertEquals(1, h.transport.hourlyFetches)
+
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches, "the refresh went on to the forecast")
+        assertNotNull(h.vm.ready().hourly)
+        parked.complete(Unit)
+    }
+
+    @Test
     fun `a stale refetch keeps the forecast on screen until its replacement lands`() = runTest(dispatcher) {
         // Nobody pressed Refresh: blanking the grid under someone reading it,
         // and losing their place in it, is not the app's to do (roborev 7797).

@@ -476,7 +476,12 @@ class HomeViewModel(
                     // two must never reach the screen separately.
                     if (placeTimes.value.zone != learned) publishPlaceTimes(learned)
                 }
-                runCatching { onSnapshotLoaded(snapshot) }
+                // Launched, not awaited. The hand-off may make network calls
+                // of its own (the watch's forecast), and awaited it sat
+                // between this reading and the safety alerts and forecast
+                // below: a standing tornado warning waited on a watch
+                // (roborev 7801).
+                viewModelScope.launch { runCatching { onSnapshotLoaded(snapshot) } }
             }
             // Alerts are a side dish: a fetch that fails leaves the glance
             // intact and the banner simply absent.

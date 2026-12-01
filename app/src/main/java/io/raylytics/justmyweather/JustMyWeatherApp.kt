@@ -87,9 +87,11 @@ class AppContainer private constructor(
     // Optional hand-off of the weather to Gadgetbridge, which relays it to a
     // paired watch. Constructed unconditionally but inert until switched on:
     // the exporter reads the setting before fetching or building anything.
+    private val gadgetbridgeBroadcaster = GadgetbridgeBroadcaster(appContext)
     val gadgetbridgeExporter =
         GadgetbridgeExporter(
             enabled = { gadgetbridgeSettingsRepository.enabled.first() },
+            hasReceiver = gadgetbridgeBroadcaster::hasReceiver,
             // Through the resolver, as the alert check does: in the background
             // the platform hands a foreground-only app no fix, and the place
             // last shown is the one the watch should match.
@@ -98,7 +100,7 @@ class AppContainer private constructor(
             // reading the glance opens on.
             loadReading = { weatherRepository.load(it, remember = false) },
             loadForecast = { location, snapshot -> weatherRepository.watchForecast(location, snapshot) },
-            send = GadgetbridgeBroadcaster(appContext)::send,
+            send = gadgetbridgeBroadcaster::send,
         )
 
     // The ad and consent ids from app/ads.properties (via BuildConfig); blank

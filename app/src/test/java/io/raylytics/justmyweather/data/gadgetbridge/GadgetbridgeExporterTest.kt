@@ -51,10 +51,12 @@ class GadgetbridgeExporterTest {
     private fun exporter(
         calls: Calls,
         enabled: Boolean = true,
+        installed: Boolean = true,
         loadReading: suspend () -> WeatherSnapshot = { reading(55.0) },
         loadForecast: suspend () -> WatchForecast = { forecast },
     ) = GadgetbridgeExporter(
         enabled = { enabled },
+        hasReceiver = { installed },
         locate = { place },
         loadReading = {
             calls.readings++
@@ -121,6 +123,19 @@ class GadgetbridgeExporterTest {
         assertEquals(GadgetbridgeExporter.Outcome.RETRY, offline.sync())
         val broken = exporter(calls, loadReading = { throw IllegalStateException("bad json") })
         assertEquals(GadgetbridgeExporter.Outcome.DONE, broken.sync())
+        assertTrue(calls.sent.isEmpty())
+    }
+
+    @Test
+    fun `with no Gadgetbridge installed, nothing is fetched`() = runTest {
+        // The switch's own text promises it does nothing then, and a fetch
+        // sends the place's coordinates to the weather services (roborev 7801).
+        val calls = Calls()
+        val none = exporter(calls, installed = false)
+        assertEquals(GadgetbridgeExporter.Outcome.DONE, none.sync())
+        none.export(reading(55.0))
+        assertEquals(0, calls.readings)
+        assertEquals(0, calls.forecasts)
         assertTrue(calls.sent.isEmpty())
     }
 }

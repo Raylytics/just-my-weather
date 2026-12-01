@@ -32,6 +32,12 @@ import kotlin.time.Instant
 class GadgetbridgeExporter(
     /** The user's switch, asked on every call. */
     private val enabled: suspend () -> Boolean,
+    /**
+     * Whether a Gadgetbridge build is installed to receive anything. Asked
+     * BEFORE any fetch: the switch promises it does nothing without one, and
+     * a fetch sends the place's coordinates to the weather services.
+     */
+    private val hasReceiver: () -> Boolean,
     /** Where the app is showing weather for. */
     private val locate: suspend () -> WeatherLocation,
     private val loadReading: suspend (WeatherLocation) -> WeatherSnapshot,
@@ -46,13 +52,13 @@ class GadgetbridgeExporter(
 
     /** Hand on a reading the app has just fetched. */
     suspend fun export(snapshot: WeatherSnapshot) {
-        if (!enabled()) return
+        if (!enabled() || !hasReceiver()) return
         deliver(snapshot, locate())
     }
 
     /** Fetch the current reading and hand it on. */
     suspend fun sync(): Outcome {
-        if (!enabled()) return Outcome.DONE
+        if (!enabled() || !hasReceiver()) return Outcome.DONE
         val location = locate()
         val snapshot =
             try {
