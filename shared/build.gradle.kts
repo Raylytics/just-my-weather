@@ -51,7 +51,7 @@ kotlin {
         }
         commonMain.dependencies {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             // Multiplatform since 1.1: the settings stores compile here unchanged,
             // so Android keeps the very same keys and file it shipped with.
             api("androidx.datastore:datastore-preferences-core:1.3.0")
@@ -86,7 +86,7 @@ kotlin {
             implementation("org.junit.jupiter:junit-jupiter-params:6.1.3")
             runtimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
             runtimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
-            implementation("org.mockito:mockito-core:5.24.0")
+            implementation("org.mockito:mockito-core:5.25.0")
             implementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
