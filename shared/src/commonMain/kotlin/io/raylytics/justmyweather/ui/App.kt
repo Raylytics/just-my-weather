@@ -106,6 +106,9 @@ fun App(
     support: SupportHost,
     /** How dependably background alert checks run on this phone. */
     backgroundAlerts: BackgroundAlerts = BackgroundAlerts.RELIABLE,
+    /** Opens the system's page for the personal-alert sound; null where the
+     * system has none, and the Alerts screen then leaves the row out. */
+    onChooseAlertSound: (() -> Unit)? = null,
     /** The app state a bug report attaches, read fresh from the stores. */
     loadBugReportState: suspend () -> List<Pair<String, String>>,
     /** Release notes to show once over the glance, or none (whatsnew/). */
@@ -388,6 +391,7 @@ fun App(
                 onDone = { screen = Screen.HOME },
                 events = alertsViewModel.events,
                 backgroundAlerts = backgroundAlerts,
+                onChooseSound = onChooseAlertSound,
             )
         }
     }

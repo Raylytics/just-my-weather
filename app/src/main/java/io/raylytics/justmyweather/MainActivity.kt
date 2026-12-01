@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.raylytics.justmyweather.ads.AdBanner
 import io.raylytics.justmyweather.alerts.AlertWorker
+import io.raylytics.justmyweather.alerts.openAlertSoundSettings
 import io.raylytics.justmyweather.support.AppInfo
 import io.raylytics.justmyweather.support.SupportMail
 import io.raylytics.justmyweather.support.composeSupportMail
@@ -167,6 +168,15 @@ class MainActivity : ComponentActivity() {
                 onPrivacyChoices = { container.adsConsent.showPrivacyOptions(this@MainActivity) },
                 onBuyRemoveAds = { appSettingsViewModel.buyRemoveAds(this@MainActivity) },
                 onRateApp = { openStoreListing() },
+                // The sound lives on the notification channel, and channels
+                // start at API 26: below that there is no page to open, so
+                // the row is not offered.
+                onChooseAlertSound =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        { openAlertSoundSettings() }
+                    } else {
+                        null
+                    },
                 version = "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
                 adBanner = { AdBanner(container.appodealAds) },
                 support = supportHost,

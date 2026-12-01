@@ -39,9 +39,11 @@ Status values:
 - **deferred** / **dropped**: see parts 3 and 4.
 
 The Maestro column names the flow in `.maestro/` that covers the feature.
-`scripts/e2e.sh` runs the same suite on both platforms. Last iOS run:
-iPhone 16 simulator, iOS 27, 8/9 passed. Last Android run: Pixel 7, API 35,
-10/10 passed (commit `3eb62ba`).
+`scripts/e2e.sh` runs the same suite on both platforms. Last iOS run
+(2026-11-30, commit `aa67e4c`): iPhone 16 simulator, iOS 27, 11/12 passed;
+`07-forecast` failed at a tap on the forecast switch and then passed 3/3
+alone (just-my-weather-iy06). Last Android run (same day, same commit):
+Pixel 7, API 35, 13/13 passed on the first pass.
 
 | Feature | Android | iOS | Status | bd | Maestro |
 |---|---|---|---|---|---|
@@ -58,6 +60,7 @@ iPhone 16 simulator, iOS 27, 8/9 passed. Last Android run: Pixel 7, API 35,
 | Safety alerts (official NWS warnings) | `HIGH`-importance channel; ignores quiet hours | `.timeSensitive` interruption level (needs the Time Sensitive entitlement); ignores quiet hours | parity, platform-shaped | — | `05-safety-alerts` |
 | Quiet hours | low-importance "quiet" channel | `.passive` interruption level (no sound, no banner) | parity, platform-shaped | — | `04-quiet-hours` |
 | Notifications: permission and posting | `AlertNotifier`; Android 13+ asks | `Notifier.swift`; asked when the user opens Alerts | parity, platform-shaped | — | `02-alerts` |
+| Alert sound (personal alerts) | an "Alert sound" row on the Alerts screen opens the system's page for the `personal_alerts` channel (`alerts/AlertSoundSettings.kt`), where any tone on the phone can be chosen; Android 8+ (channels start there) | none: iOS has no per-app sound page to open, so the host passes no `onChooseAlertSound` and the row is not drawn. Alerts play the default sound | **deferred** on iOS until the app has sounds of its own to offer | just-my-weather-n6o7 | `02-alerts` (the step is in a `when: platform: Android` block) |
 | Banner ad and consent | `ads/InMobiConsentGateway` (InMobi CMP: form in the TCF regions, opt-out notice in US states) gates `AdsConsent`, which starts `ads/AppodealAds` (Appodeal mediation, banner type) only where ads may run; `AdBanner` shows Appodeal's one 320x50 smart banner at the foot of the glance from the init callback. No ATT twin (Android needs no prompt for the advertising id) | `AdsService.swift`: InMobi CMP, then ATT where ads may run, then Appodeal mediation initialized with the banner type; one 320x50 smart banner at the foot of the glance, loaded from the init callback | **same** behind the CMP; Android verified on device in Stage C | `just-my-weather-b6p.2`, `b6p.3` | — |
 | Remove Ads ($0.99, `remove_ads`) | Play Billing (`PlayBillingGateway`); shared `RemoveAdsManager` decides | StoreKit 2 (`StoreService.swift`, `StoreKitGateway` in `IosApp.kt`) under the App Store id `remove_ads_just_my_weather` (`AppStoreProducts`); shared `RemoveAdsManager` decides. Offered in App Settings until bought, also while no banner can show (docs/APP_STORE.md, the 0.5.0 (6) rejection) | parity, platform-shaped | — | `12-remove-ads` (iOS also: `StoreServiceTests`, 5 XCTests over `Products.storekit`, restore included) |
 | Support mail: bug report and idea | shared `SupportMail`; `SupportIntents` reads `Build` and the app's own logcat, hands off via `ACTION_SENDTO` | shared `SupportMail`; `SupportService.swift` reads the app's own `OSLogStore`, hands off to Mail (`mailto:` fallback) | parity, platform-shaped | just-my-weather-nyt.12 (copy built outside composition, both platforms) | `09-support` |
