@@ -282,6 +282,71 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `a stale refetch keeps the forecast on screen until its replacement lands`() = runTest(dispatcher) {
+        // Nobody pressed Refresh: blanking the grid under someone reading it,
+        // and losing their place in it, is not the app's to do (roborev 7797).
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly)
+
+        val gate = CompletableDeferred<Unit>()
+        h.transport.gateObservation = gate
+        h.transport.hourly = HOURLY_THREE
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly, "still there while the refetch is in flight")
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches, "and it was refetched, not merely kept")
+        assertEquals(3, h.vm.ready().hourly?.size)
+    }
+
+    @Test
+    fun `a stale refetch that fails leaves the forecast it had, with no error over it`() = runTest(dispatcher) {
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        val before = h.vm.ready().hourly
+        assertNotNull(before)
+
+        h.transport.failHourly = true
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches)
+        assertEquals(before, h.vm.ready().hourly)
+        assertNull(h.vm.ready().forecastError)
+    }
+
+    @Test
+    fun `a stale refetch drops the framing nobody is looking at, so entering it fetches fresh`() = runTest(dispatcher) {
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.DAILY)
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertEquals(1, h.transport.dailyFetches)
+
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.dailyFetches, "not fetched for a framing that is off screen")
+
+        h.vm.setForecastMode(ForecastMode.DAILY)
+        advanceUntilIdle()
+        assertEquals(2, h.transport.dailyFetches, "but not left stale either")
+    }
+
+    @Test
     fun `forecast hours that are over leave the glance with the clock, not with a fetch`() = runTest(dispatcher) {
         // Five to one: the noon hour is still in progress when it is fetched.
         var now = Instant.parse("2026-07-31T12:55:00Z")

@@ -385,7 +385,17 @@ class HomeViewModel(
         }
     }
 
-    fun refresh() {
+    fun refresh() = refresh(keepForecast = false)
+
+    /**
+     * [keepForecast] is the refetch nobody asked for ([refreshIfStale]): the
+     * forecast on screen stays until its replacement lands, and stays for
+     * good if the fetch fails. The button's own refresh clears first, which
+     * is its acknowledgement of the press; done unasked, the same clear
+     * blanked the grid under someone reading it, reset their place in it,
+     * and offline swapped a forecast they had for an error (roborev 7797).
+     */
+    private fun refresh(keepForecast: Boolean) {
         lastRefreshAt = clock()
         weather.value =
             when (val current = weather.value) {
@@ -401,7 +411,7 @@ class HomeViewModel(
             // happens under the mutex: an in-flight mode fetch holds it across
             // its network call, so the clear serialises after that write and
             // pre-refresh data can never be resurrected past the clear.
-            forecastMutex.withLock { forecasts.value = ForecastLoad() }
+            if (!keepForecast) forecastMutex.withLock { forecasts.value = ForecastLoad() }
             val location = currentLocation()
             // Best-effort, and before the fetch: the region is about the
             // phone and the place, not the weather, so a dead network must
@@ -480,7 +490,7 @@ class HomeViewModel(
             safetyAlerts.value =
                 runCatching { SafetyAlerts.filter(repository.loadActiveAlerts(location)) }
                     .getOrDefault(emptyList())
-            ensureForecast(forecast.value)
+            ensureForecast(forecast.value, refetch = keepForecast)
             if (configRepository.config.first().shows(ModuleKey.VsYesterday)) loadVsYesterday(location)
         }
     }
@@ -518,7 +528,7 @@ class HomeViewModel(
                 is WeatherLoad.Ready -> current.refreshing
                 is WeatherLoad.Error -> false
             }
-        if (!busy && clock() - last >= STALE_AFTER) refresh()
+        if (!busy && clock() - last >= STALE_AFTER) refresh(keepForecast = true)
     }
 
     /**
@@ -664,23 +674,34 @@ class HomeViewModel(
      * user whose default framing is Daily would otherwise never have hours to
      * borrow from (found in review). Each fetch fails on its own: an hourly
      * failure must never cost the Daily view the periods it did load.
+     *
+     * [refetch] asks again for what the framing on screen already has,
+     * replacing each list only when its fetch succeeds. What is NOT on
+     * screen is dropped instead, so entering it later fetches fresh rather
+     * than showing a list from before the refetch.
      */
-    private suspend fun ensureForecast(choice: ForecastChoice?) {
-        if (choice == null || !choice.shown) return
+    private suspend fun ensureForecast(choice: ForecastChoice?, refetch: Boolean = false) {
+        if (choice == null || !choice.shown) {
+            if (refetch) forecastMutex.withLock { forecasts.value = ForecastLoad() }
+            return
+        }
         val needs =
             when (choice.mode) {
                 ForecastMode.HOURLY -> listOf(ForecastMode.HOURLY)
                 ForecastMode.DAILY -> listOf(ForecastMode.DAILY, ForecastMode.HOURLY)
             }
         forecastMutex.withLock {
+            if (refetch && ForecastMode.DAILY !in needs) {
+                forecasts.value = forecasts.value.copy(daily = null, dailyError = null, extended = null)
+            }
             for (framing in needs) {
                 val current = forecasts.value
-                val needed =
+                val held =
                     when (framing) {
-                        ForecastMode.HOURLY -> current.hourly == null
-                        ForecastMode.DAILY -> current.daily == null
+                        ForecastMode.HOURLY -> current.hourly
+                        ForecastMode.DAILY -> current.daily
                     }
-                if (!needed) continue
+                if (held != null && !refetch) continue
                 val location = currentLocation()
                 runCatching {
                     forecasts.value =
@@ -691,6 +712,9 @@ class HomeViewModel(
                                 current.copy(daily = repository.loadDailyForecast(location), dailyError = null)
                         }
                 }.onFailure { e ->
+                    // A refetch that fails leaves the list it meant to
+                    // replace, and says nothing over it.
+                    if (held != null) return@onFailure
                     forecasts.value =
                         when (framing) {
                             ForecastMode.HOURLY -> current.copy(hourlyError = e.toUserMessage())
@@ -709,7 +733,8 @@ class HomeViewModel(
             val abroad = daily?.isEmpty() == true
             val lastNight = daily != null && choice.combinedDays > 0 && lacksLastNight(daily, choice.combinedDays)
             val wanted = choice.extended || abroad || lastNight
-            if (choice.mode == ForecastMode.DAILY && wanted && forecasts.value.extended == null) {
+            val heldExtended = forecasts.value.extended
+            if (choice.mode == ForecastMode.DAILY && wanted && (heldExtended == null || refetch)) {
                 val location = currentLocation()
                 runCatching { repository.loadExtendedDaily(location) }
                     .onSuccess { days ->
@@ -724,7 +749,9 @@ class HomeViewModel(
                         // null keeps the chip's tap-to-retry working.
                         val current = forecasts.value
                         forecasts.value =
-                            if (abroad) {
+                            if (heldExtended != null) {
+                                current // a refetch: the days it had stand
+                            } else if (abroad) {
                                 current.copy(dailyError = e.toUserMessage())
                             } else {
                                 current.copy(extended = emptyList())
