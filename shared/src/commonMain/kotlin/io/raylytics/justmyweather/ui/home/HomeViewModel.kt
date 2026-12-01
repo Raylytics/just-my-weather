@@ -165,6 +165,10 @@ class HomeViewModel(
      * module; fetched only while that module is on the grid. */
     private val vsYesterday = MutableStateFlow<DayComparison?>(null)
     private var vsYesterdayKey: String? = null
+
+    /** The place the last refresh was for, so a refetch keeps the forecast on
+     * screen only when it is still that place's (see [refresh]). */
+    private var forecastKey: String? = null
     private var vsYesterdayJob: Job? = null
 
     // One fetch per framing at a time; re-entering a mode whose data already
@@ -394,6 +398,11 @@ class HomeViewModel(
      * is its acknowledgement of the press; done unasked, the same clear
      * blanked the grid under someone reading it, reset their place in it,
      * and offline swapped a forecast they had for an error (roborev 7797).
+     *
+     * Kept only for the SAME place ([forecastKey]). A device that has moved
+     * resolves somewhere new, and the old place's forecast must not sit under
+     * the new place's reading, least of all silently when its own fetch
+     * fails: then the refetch clears first, as the button does (roborev 7802).
      */
     private fun refresh(keepForecast: Boolean) {
         lastRefreshAt = clock()
@@ -411,8 +420,11 @@ class HomeViewModel(
             // happens under the mutex: an in-flight mode fetch holds it across
             // its network call, so the clear serialises after that write and
             // pre-refresh data can never be resurrected past the clear.
-            if (!keepForecast) forecastMutex.withLock { forecasts.value = ForecastLoad() }
             val location = currentLocation()
+            val key = PointCacheKey.of(location)
+            val keep = keepForecast && key == forecastKey
+            forecastKey = key
+            if (!keep) forecastMutex.withLock { forecasts.value = ForecastLoad() }
             // Best-effort, and before the fetch: the region is about the
             // phone and the place, not the weather, so a dead network must
             // not stop units following someone who has just landed abroad.
@@ -495,7 +507,7 @@ class HomeViewModel(
             safetyAlerts.value =
                 runCatching { SafetyAlerts.filter(repository.loadActiveAlerts(location)) }
                     .getOrDefault(emptyList())
-            ensureForecast(forecast.value, refetch = keepForecast)
+            ensureForecast(forecast.value, refetch = keep)
             if (configRepository.config.first().shows(ModuleKey.VsYesterday)) loadVsYesterday(location)
         }
     }
