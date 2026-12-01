@@ -7,6 +7,8 @@ import io.raylytics.justmyweather.billing.PurchaseHost
 import io.raylytics.justmyweather.billing.RemoveAdsManager
 import io.raylytics.justmyweather.billing.RemoveAdsStatus
 import io.raylytics.justmyweather.data.GadgetbridgeSettingsRepository
+import io.raylytics.justmyweather.data.RefreshInterval
+import io.raylytics.justmyweather.data.RefreshSettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -20,7 +22,16 @@ import kotlinx.coroutines.launch
 class AppSettingsViewModel(
     private val gadgetbridgeSettings: GadgetbridgeSettingsRepository,
     private val removeAds: RemoveAdsManager,
+    private val refreshSettings: RefreshSettingsRepository,
 ) : ViewModel() {
+    /** "Update every": how often the app refetches the weather unasked. */
+    val refreshMinutes: StateFlow<Int> =
+        refreshSettings.minutes.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RefreshInterval.DEFAULT)
+
+    fun setRefreshMinutes(value: Int) {
+        viewModelScope.launch { refreshSettings.setMinutes(value) }
+    }
+
     /** A hand-off to another app on the phone, not part of the glance — which
      * is why it lives here and not in ViewConfig. */
     val gadgetbridgeEnabled: StateFlow<Boolean> =

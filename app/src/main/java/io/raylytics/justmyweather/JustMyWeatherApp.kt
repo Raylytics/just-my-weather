@@ -25,6 +25,7 @@ import io.raylytics.justmyweather.region.AndroidRegionSignals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -160,10 +161,11 @@ class JustMyWeatherApp : Application() {
             // launch means the schedule is (re)asserted, and a change while
             // the app runs takes effect at once. Turning it ON sends straight
             // away, with nothing more to do here: a newly enqueued periodic
-            // job runs its first period immediately.
-            container.gadgetbridgeSettingsRepository.enabled.distinctUntilChanged().collect { enabled ->
-                GadgetbridgeWorker.sync(this@JustMyWeatherApp, enabled)
-            }
+            // job runs its first period immediately. The period is the
+            // user's "Update every", so changing that reschedules too.
+            combine(container.gadgetbridgeSettingsRepository.enabled, container.refreshMinutes, ::Pair)
+                .distinctUntilChanged()
+                .collect { (enabled, minutes) -> GadgetbridgeWorker.sync(this@JustMyWeatherApp, enabled, minutes) }
         }
         appScope.launch {
             // Play is asked what the account owns, which is what turns a

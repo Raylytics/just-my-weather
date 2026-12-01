@@ -3,12 +3,15 @@ package io.raylytics.justmyweather.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import io.raylytics.justmyweather.Platform
 import io.raylytics.justmyweather.billing.RemoveAdsStatus
 import io.raylytics.justmyweather.currentPlatform
+import io.raylytics.justmyweather.data.RefreshInterval
 import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.common_done
 import io.raylytics.justmyweather.resources.common_places
@@ -76,11 +80,15 @@ import io.raylytics.justmyweather.resources.settings_submit_idea_developer
 import io.raylytics.justmyweather.resources.settings_thank_banner_gone
 import io.raylytics.justmyweather.resources.settings_thank_banner_gone_ios
 import io.raylytics.justmyweather.resources.settings_tile_alert_or
+import io.raylytics.justmyweather.resources.settings_update_every
+import io.raylytics.justmyweather.resources.settings_update_every_detail
+import io.raylytics.justmyweather.resources.settings_updates
 import io.raylytics.justmyweather.resources.settings_version
 import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm
 import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm_ios
 import io.raylytics.justmyweather.resources.settings_weather_data_from_us
 import io.raylytics.justmyweather.resources.settings_where_law_asks_first
+import io.raylytics.justmyweather.ui.theme.chipBorder
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -94,6 +102,9 @@ import org.jetbrains.compose.resources.stringResource
 fun AppSettingsScreen(
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
+    /** "Update every", in minutes: one of RefreshInterval.CHOICES. */
+    refreshMinutes: Int,
+    onSetRefreshMinutes: (Int) -> Unit,
     adsRemoved: Boolean,
     /** Whether Google's consent SDK says ads may run here. When not, there is
      * no banner, so no purchase to offer. */
@@ -160,6 +171,11 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                UpdatesSection(selected = refreshMinutes, onSelect = onSetRefreshMinutes)
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
                 AdsSection(
                     adsRemoved = adsRemoved,
                     canShowAds = canShowAds,
@@ -194,6 +210,42 @@ fun AppSettingsScreen(
                 AboutSection(version = version)
             }
         }
+    }
+}
+
+/**
+ * How often the app refetches the weather unasked (RefreshInterval): the
+ * glance while the app is open, and on Android the watch hand-off's
+ * background sync. Chips, like the alert cadence on the Alerts screen, since
+ * it is the same kind of choice.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UpdatesSection(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(Res.string.settings_updates), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(Res.string.settings_update_every), style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RefreshInterval.CHOICES.forEach { minutes ->
+                FilterChip(
+                    selected = minutes == selected,
+                    border = chipBorder(minutes == selected),
+                    onClick = { onSelect(minutes) },
+                    label = { Text(RefreshInterval.label(minutes)) },
+                    // A stable handle for the UI flow, which reads the
+                    // chosen chip back after leaving the screen.
+                    modifier = Modifier.testTag("refresh-$minutes"),
+                )
+            }
+        }
+        Text(
+            text = stringResource(Res.string.settings_update_every_detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

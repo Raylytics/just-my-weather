@@ -230,6 +230,7 @@ fun App(
         Screen.APP_SETTINGS -> {
             BackHandler { screen = Screen.HOME }
             val gadgetbridgeEnabled by appSettingsViewModel.gadgetbridgeEnabled.collectAsStateWithLifecycle()
+            val refreshMinutes by appSettingsViewModel.refreshMinutes.collectAsStateWithLifecycle()
             val settingsAdsRemoved by appSettingsViewModel.adsRemoved.collectAsStateWithLifecycle()
             val removeAdsOffer by appSettingsViewModel.removeAdsOffer.collectAsStateWithLifecycle()
             val removeAdsStatus by appSettingsViewModel.removeAdsStatus.collectAsStateWithLifecycle()
@@ -250,6 +251,8 @@ fun App(
             AppSettingsScreen(
                 gadgetbridgeEnabled = gadgetbridgeEnabled,
                 onSetGadgetbridgeEnabled = appSettingsViewModel::setGadgetbridgeEnabled,
+                refreshMinutes = refreshMinutes,
+                onSetRefreshMinutes = appSettingsViewModel::setRefreshMinutes,
                 adsRemoved = settingsAdsRemoved,
                 canShowAds = canShowAds,
                 privacyOptionsRequired = privacyOptionsRequired,
