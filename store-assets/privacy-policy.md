@@ -234,8 +234,9 @@ same address.
 - **Google Play billing** — to offer and restore the one-time ad-removal
   purchase.
 - **Run at startup, wake lock, and foreground service** — added by Android's
-  WorkManager library so your alert rules keep being checked after a reboot
-  and on the schedule you chose. The app never shows a foreground service
+  WorkManager library so your alert rules keep being checked, and the
+  Gadgetbridge hand-off keeps running if you turned it on, after a reboot and
+  on the schedule you chose. The app never shows a foreground service
   notification of its own.
 
 ## What the app does NOT do
