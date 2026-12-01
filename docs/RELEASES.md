@@ -190,6 +190,70 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 15, Play internal 2026-12-01
+
+Cut with Evan's go-ahead ("approved to upload to internal test track"),
+internal track only. Built from 2e9c2cd on `feat/refresh-interval`, the
+commit CI ran on (run 46736877705: build, test, pre-commit and the Maestro
+UI flows all green). Local gate in the cut: verify.sh 639 tests.
+
+The commit and the bundle: PR #22 was squash-merged (5996a60) and this
+checkout was switched to `fix/stale-refresh-keeps-forecast` by another
+session while the bundle was still building. 5996a60 has the same tree as
+2e9c2cd, the release Kotlin compile had finished before the switch, and the
+uploaded bundle was checked afterwards: `RefreshSettingsRepository` is in
+the R8 mapping, `refresh_minutes` is in the dex, the "Update every" strings
+are in the resources, and the size matches what Play received (33,548,627
+bytes). The version bump is committed on `fix/stale-refresh-keeps-forecast`.
+
+Tester notes: "0.5.1 test build: a new "Update every" setting in App
+Settings (15 min, 30 min, 1 hour); the glance refreshes itself when
+reopened and no longer shows past hours; Send to Gadgetbridge now runs in
+the background and sends the forecast and today's high and low; an Alert
+sound row on Alerts; the last forecast day shows its low."
+
+No What's new note for 0.5.1 (a patch release; an updating user from 0.4.1
+still gets 0.5.0's). Decide before a production promote whether it needs
+one: a promote moves this build, so a note means a new cut.
+
+### Added
+- "Update every" in App Settings: 15 minutes, 30 minutes or 1 hour, default
+  30 minutes. While the app is open the glance refetches once the reading
+  is that old; the Gadgetbridge background sync follows the same setting.
+  Widgets keep their own 15 minutes and alerts their own schedule (#22).
+- An "Alert sound" row on Alerts that opens Android's page for the personal
+  alerts channel (#16). Checked on two One UI 9.0 / Android 17 phones in
+  Samsung's Remote Test Lab (just-my-weather-cedq).
+
+### Fixed
+- The glance refetches when it is reopened with a stale reading, and the
+  hourly row drops hours that have passed (#19).
+- The last day of an evening forecast shows a low, borrowed from MET Norway
+  when NWS has none yet (#19).
+- Send to Gadgetbridge runs in the background while the switch is on, sends
+  once when it is turned on, and carries today's range, the chance of rain,
+  the daily forecast and the coming hours, so a watch no longer shows zeros
+  or goes stale (#20; just-my-weather-ky28, just-my-weather-5t9k). Not yet
+  confirmed on a real watch: the emulator has no Gadgetbridge.
+- An automatic refetch keeps the forecast on screen, and only for the same
+  place; the watch hand-off no longer delays the safety-alert check
+  (roborev 7797, 7801, 7802).
+- From the iOS review fixes on the same line, shared code: Remove ads is
+  offered in every state until it is bought (33cbf71), and the weather
+  error view links to App Settings (9badd73).
+
+### Settings gate
+- One new stored value, the integer key `refresh_minutes`; absent or
+  unknown reads as 30. No existing key changed. PreferencesCompatibilityTest
+  green on the 0.3.1 and 0.4.1 fixtures (production is 0.4.1).
+- Rule 6, the upgrade check over production 0.4.1, has NOT been run for this
+  build. Run it before a production promote.
+
+### Known
+- The hand-off sends to whichever Gadgetbridge package is installed without
+  checking its signer. Evan accepted this on 2026-12-01
+  (just-my-weather-l5cv, closed).
+
 ## 0.5.0 — versionCode 14, Play internal 2026-11-12 (supersedes 13)
 
 versionCode 14 cut from cac2b21 with Evan's go-ahead, internal track only.
