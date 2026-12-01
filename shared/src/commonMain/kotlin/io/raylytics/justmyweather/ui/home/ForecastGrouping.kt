@@ -8,8 +8,10 @@ import io.raylytics.justmyweather.view.Detail
 import io.raylytics.justmyweather.view.DetailRow
 import io.raylytics.justmyweather.view.format
 import io.raylytics.justmyweather.view.percent
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 
 /*
@@ -34,6 +36,10 @@ data class DayForecast(
      * today — see [combineDays]. The tile shows it like any high; the detail
      * sheet says what it is. */
     val highFromHours: Boolean = false,
+    /** True when [lowF] is not NWS's low but MET Norway's, borrowed for a
+     * day NWS has given no night for yet — see [forecastDays]. The tile
+     * shows it like any low; the detail sheet names the source. */
+    val lowFromExtended: Boolean = false,
     /** Set when this day is past NWS's reach and came from MET Norway; the
      * tile marks it quietly and the detail sheet names the source. */
     val extended: ExtendedDay? = null,
@@ -74,7 +80,8 @@ data class DayForecast(
  * high. It is an approximation and gets more so as the evening goes on —
  * by ten it is the evening's warmest hour, not the day's — which is why the
  * result is flagged and the detail sheet names it. A trailing day's missing
- * low stays missing: nothing carries it.
+ * low is not filled here: [forecastDays] borrows it from the extended
+ * source, the only one that reaches that night.
  */
 fun combineDays(
     periods: List<DailyPeriod>,
@@ -155,7 +162,7 @@ fun forecastDays(
         val count = if (days.firstOrNull()?.partial == true) dailyDays + 1 else dailyDays
         return days.take(count).map { it.toDayForecast(outsideNws = true, conventions) }
     }
-    val shown = visibleDays(nwsDays, dailyDays)
+    val shown = visibleDays(nwsDays, dailyDays).map { it.withNightFrom(extended, zone) }
     val leadingNight = shown.firstOrNull()?.let { it.day == null && it.night != null } == true
     val needed = dailyDays - (if (leadingNight) shown.size - 1 else shown.size)
     if (needed <= 0 || extended.isNullOrEmpty()) return shown
@@ -168,6 +175,37 @@ fun forecastDays(
             .take(needed)
             .map { it.toDayForecast(outsideNws = false, conventions) }
 }
+
+/**
+ * A day NWS gave a daytime period and no night borrows its low from MET
+ * Norway. That is the last day of every forecast fetched in the evening:
+ * fourteen half-days counted from "Tonight" end on an afternoon, and its
+ * night only arrives with the morning's forecast. Left alone the row shows a
+ * high with no low beside neighbours that have both (Evan, 2026-11-30).
+ *
+ * The low taken is the FOLLOWING date's, not the day's own. An NWS day's low
+ * is the night after it, and that night's coldest hour falls before the next
+ * dawn, on the next date. MET's day runs midnight to midnight, so this is an
+ * approximation (a colder late evening on the next date would win), which is
+ * why the result is flagged and the detail sheet names the source. With no
+ * MET day to borrow from, the low stays missing and the tile draws the high
+ * alone.
+ */
+private fun DayForecast.withNightFrom(extended: List<ExtendedDay>?, zone: TimeZone): DayForecast {
+    if (day == null || night != null || lowF != null || extended.isNullOrEmpty()) return this
+    val nextDate = day.startTime?.toLocalDateTime(zone)?.date?.plus(1, DateTimeUnit.DAY) ?: return this
+    val low = extended.firstOrNull { it.date == nextDate && !it.partial }?.lowF ?: return this
+    return copy(lowF = low, lowFromExtended = true)
+}
+
+/**
+ * Whether the Daily view of [periods], cut to [dailyDays], ends on a day NWS
+ * has given no night for. That is when the extended source is worth asking
+ * even inside NWS's seven days: it holds the one low the last row lacks
+ * (see [forecastDays]). Pure, so the glance and the widgets decide alike.
+ */
+fun lacksLastNight(periods: List<DailyPeriod>, dailyDays: Int): Boolean =
+    visibleDays(combineDays(periods), dailyDays).lastOrNull()?.let { it.day != null && it.night == null } == true
 
 /**
  * The Daily view's days, or null while there is not yet enough to decide.
@@ -327,7 +365,7 @@ fun DayForecast.detail(conventions: Conventions): Detail {
         rows =
             buildList {
                 add(DetailRow(if (highFromHours) "High (rest of today)" else "High", conventions.degrees(highF)))
-                add(DetailRow("Low", conventions.degrees(lowF)))
+                add(DetailRow(if (lowFromExtended) "Low (MET Norway)" else "Low", conventions.degrees(lowF)))
                 val chance = listOfNotNull(day?.precipProbabilityPercent, night?.precipProbabilityPercent).maxOrNull()
                 add(DetailRow("Chance of precipitation", chance.percent()))
                 day?.let { add(DetailRow("Wind", conventions.wind(it.windMph, it.windDirection))) }

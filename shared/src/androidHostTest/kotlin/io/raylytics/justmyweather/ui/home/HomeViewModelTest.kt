@@ -21,6 +21,7 @@ import io.raylytics.justmyweather.data.nws.HttpTransport
 import io.raylytics.justmyweather.data.nws.NwsClient
 import io.raylytics.justmyweather.location.LocationResolver
 import io.raylytics.justmyweather.location.LocationSource
+import io.raylytics.justmyweather.view.DailyStyle
 import io.raylytics.justmyweather.view.Density
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
@@ -108,6 +109,9 @@ class HomeViewModelTest {
         var extendedFetches = 0
         var failDaily = false
         var failHourly = false
+
+        /** What NWS answers for the daily forecast: a whole day by default. */
+        var daily = DAILY
         var failObservation = false
 
         /** NWS answers /points with "not my territory": the place is abroad. */
@@ -160,7 +164,7 @@ class HomeViewModelTest {
                             gate.await()
                         }
                         if (failDaily) return HttpResult(500, "boom", null)
-                        DAILY
+                        daily
                     }
                     else -> error("unexpected url $url")
                 }
@@ -277,6 +281,30 @@ class HomeViewModelTest {
         advanceUntilIdle()
         assertEquals(0, hourly.transport.extendedFetches)
     }
+
+    @Test
+    fun `inside NWS's week the extended source is asked for the night an evening forecast lacks`() =
+        runTest(dispatcher) {
+            // Seven days, high and low: the last row is an afternoon with no
+            // night, and MET has the low it lacks.
+            val evening = harness(config = ViewConfig.DEFAULT.setDefaultForecastMode(ForecastMode.DAILY))
+            evening.transport.daily = DAILY_EVENING
+            advanceUntilIdle()
+            assertEquals(1, evening.transport.extendedFetches)
+            assertNotNull(evening.vm.ready().extendedDaily)
+            // Cut to one day, the lone afternoon is still the last row shown.
+            // Day and night tiles have no low to fill: nothing is asked.
+            val halfDay =
+                harness(
+                    config =
+                        ViewConfig.DEFAULT
+                            .setDefaultForecastMode(ForecastMode.DAILY)
+                            .setDailyStyle(DailyStyle.HALF_DAY),
+                )
+            halfDay.transport.daily = DAILY_EVENING
+            advanceUntilIdle()
+            assertEquals(0, halfDay.transport.extendedFetches)
+        }
 
     @Test
     fun `abroad a failed MET fetch is the Daily view's error, and tapping Daily retries it`() =
@@ -1219,8 +1247,19 @@ class HomeViewModelTest {
 
         val YESTERDAY_OBSERVED = observedFor()
 
+        /** A morning forecast: it ends on a night, so every day has a low. */
         const val DAILY =
             """{"properties":{"periods":[{"name":"Today","isDaytime":true,
+                "temperature":81,"temperatureUnit":"F","shortForecast":"Sunny"},
+                {"name":"Tonight","isDaytime":false,
+                "temperature":64,"temperatureUnit":"F","shortForecast":"Clear"}]}}"""
+
+        /** An evening forecast: it ends on an afternoon NWS has given no
+         * night for, as its fourteen half-days from "Tonight" always do. */
+        const val DAILY_EVENING =
+            """{"properties":{"periods":[{"name":"Tonight","isDaytime":false,
+                "temperature":64,"temperatureUnit":"F","shortForecast":"Clear"},
+                {"name":"Tuesday","isDaytime":true,
                 "temperature":81,"temperatureUnit":"F","shortForecast":"Sunny"}]}}"""
     }
 }

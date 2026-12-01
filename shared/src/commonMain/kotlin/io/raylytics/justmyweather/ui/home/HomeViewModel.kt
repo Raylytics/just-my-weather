@@ -20,6 +20,7 @@ import io.raylytics.justmyweather.data.nws.ForecastPoint
 import io.raylytics.justmyweather.data.nws.NwsHttpException
 import io.raylytics.justmyweather.location.LocationResolver
 import io.raylytics.justmyweather.view.DailyDays
+import io.raylytics.justmyweather.view.DailyStyle
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSize
@@ -170,6 +171,7 @@ class HomeViewModel(
                 config.shows(ModuleKey.Forecast),
                 chosen ?: config.defaultForecastMode,
                 extended = config.dailyDays > DailyDays.NWS_REACH,
+                combinedDays = config.combinedDays(),
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -573,7 +575,14 @@ class HomeViewModel(
     fun previewForecast(mode: ForecastMode) {
         viewModelScope.launch {
             val config = configRepository.config.first()
-            ensureForecast(ForecastChoice(shown = true, mode, extended = config.dailyDays > DailyDays.NWS_REACH))
+            ensureForecast(
+                ForecastChoice(
+                    shown = true,
+                    mode,
+                    extended = config.dailyDays > DailyDays.NWS_REACH,
+                    combinedDays = config.combinedDays(),
+                ),
+            )
         }
     }
 
@@ -637,8 +646,14 @@ class HomeViewModel(
             // days when the user asked for more, and ALWAYS when the periods
             // came back empty — a place outside NWS territory, whose Daily
             // view is MET's days alone (see dailyView, which waits for them).
-            val abroad = forecasts.value.daily?.isEmpty() == true
-            if (choice.mode == ForecastMode.DAILY && (choice.extended || abroad) && forecasts.value.extended == null) {
+            // Also inside the seven days when the last row shown is a day NWS
+            // has given no night for (every evening): MET has the one low
+            // that row lacks (forecastDays).
+            val daily = forecasts.value.daily
+            val abroad = daily?.isEmpty() == true
+            val lastNight = daily != null && choice.combinedDays > 0 && lacksLastNight(daily, choice.combinedDays)
+            val wanted = choice.extended || abroad || lastNight
+            if (choice.mode == ForecastMode.DAILY && wanted && forecasts.value.extended == null) {
                 val location = currentLocation()
                 runCatching { repository.loadExtendedDaily(location) }
                     .onSuccess { days ->
@@ -664,8 +679,17 @@ class HomeViewModel(
     }
 
     /** Whether the forecast grid is on screen, which framing it shows, and
-     * whether the Daily framing reaches past NWS into the extended source. */
-    private data class ForecastChoice(val shown: Boolean, val mode: ForecastMode, val extended: Boolean = false)
+     * whether the Daily framing reaches past NWS into the extended source.
+     * [combinedDays] is how many days the high-and-low style shows, or 0 in
+     * the day-and-night style, whose tiles never need a borrowed low. */
+    private data class ForecastChoice(
+        val shown: Boolean,
+        val mode: ForecastMode,
+        val extended: Boolean = false,
+        val combinedDays: Int = 0,
+    )
+
+    private fun ViewConfig.combinedDays(): Int = if (dailyStyle == DailyStyle.COMBINED) dailyDays else 0
 
     /** Where to ask about, resolved through the one seam that remembers a
      * real fix — never a bare fallback to the built-in default. */

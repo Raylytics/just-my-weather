@@ -146,6 +146,50 @@ class ForecastGroupingTest {
     }
 
     @Test
+    fun `an evening forecast's last day borrows the night NWS has not issued from the extended source`() {
+        val zone = TimeZone.of("America/New_York")
+        // Fetched Monday evening: "Tonight", a full Tuesday, then the lone
+        // afternoon NWS's fourteen half-days end on.
+        val periods =
+            listOf(
+                dated(night("Tonight", 40.0), "2026-11-30T23:00:00Z"),
+                dated(day("Tuesday", 55.0), "2026-12-01T11:00:00Z"),
+                dated(night("Tuesday Night", 38.0), "2026-12-01T23:00:00Z"),
+                dated(day("Wednesday", 50.0), "2026-12-02T11:00:00Z"),
+            )
+        assertTrue(lacksLastNight(periods, dailyDays = 2))
+        assertTrue(!lacksLastNight(periods, dailyDays = 1), "cut before the lone afternoon, nothing is missing")
+        assertTrue(!lacksLastNight(periods.dropLast(1), dailyDays = 2), "a morning forecast ends on a night")
+        assertTrue(!lacksLastNight(emptyList(), dailyDays = 7))
+
+        // ext() makes each low twenty under its high: Dec 2 -> 30, Dec 3 -> 25.
+        val extended = listOf(ext("2026-12-02", 50.0), ext("2026-12-03", 45.0), ext("2026-12-04", 44.0))
+        val days = forecastDays(combineDays(periods), extended, dailyDays = 3, zone = zone, Conventions.US)
+        assertEquals(listOf("Tonight", "Tuesday", "Wednesday", "Thu 12/3"), days.map { it.name })
+        // Wednesday's low is the night after it: the FOLLOWING date's, not
+        // its own (which is mostly the dawn Tuesday Night already covers).
+        val wednesday = days[2]
+        assertEquals(25.0, wednesday.lowF)
+        assertTrue(wednesday.lowFromExtended)
+        assertEquals(50.0, wednesday.highF, "the high stays NWS's")
+        assertNull(wednesday.extended, "still an NWS day: not marked as an extended one")
+        val rows = wednesday.detail(Conventions.US).rows
+        assertEquals("25°", rows.single { it.label == "Low (MET Norway)" }.value)
+        // A day NWS did give a night keeps it, and says nothing of MET.
+        assertEquals(38.0, days[1].lowF)
+        assertTrue(!days[1].lowFromExtended)
+        assertTrue(days[1].detail(Conventions.US).rows.any { it.label == "Low" })
+
+        // Nothing to borrow from: the low stays missing, not invented.
+        for (none in listOf(null, emptyList(), listOf(ext("2026-12-02", 50.0)))) {
+            val bare = forecastDays(combineDays(periods), none, dailyDays = 2, zone = zone, Conventions.US).last()
+            assertEquals("Wednesday", bare.name)
+            assertNull(bare.lowF)
+            assertTrue(!bare.lowFromExtended)
+        }
+    }
+
+    @Test
     fun `a leading night keeps its own name with no high`() {
         // Opening the app in the evening: NWS's first period is "Tonight".
         val days = combineDays(listOf(night("Tonight", 68.0), day("Friday", 82.0), night("Friday Night", 70.0)))
