@@ -16,6 +16,8 @@ import io.raylytics.justmyweather.data.WidgetConfigRepository
 import io.raylytics.justmyweather.data.WidgetDataStore
 import io.raylytics.justmyweather.data.gadgetbridge.GadgetbridgeBroadcaster
 import io.raylytics.justmyweather.data.gadgetbridge.GadgetbridgeExporter
+import io.raylytics.justmyweather.data.gadgetbridge.GadgetbridgeWorker
+import io.raylytics.justmyweather.data.gadgetbridge.watchForecast
 import io.raylytics.justmyweather.data.nws.OkHttpTransport
 import io.raylytics.justmyweather.data.places.AssetPlaceSource
 import io.raylytics.justmyweather.location.LocationProvider
@@ -23,6 +25,7 @@ import io.raylytics.justmyweather.region.AndroidRegionSignals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,13 +84,21 @@ class AppContainer private constructor(
     val widgetConfigRepository = WidgetConfigRepository(appContext.dataStore)
     val widgetDataStore = WidgetDataStore(appContext.dataStore)
 
-    // Optional hand-off of each reading to Gadgetbridge, which relays it to a
+    // Optional hand-off of the weather to Gadgetbridge, which relays it to a
     // paired watch. Constructed unconditionally but inert until switched on:
-    // the exporter reads the setting before building anything.
+    // the exporter reads the setting before fetching or building anything.
     val gadgetbridgeExporter =
         GadgetbridgeExporter(
-            settings = gadgetbridgeSettingsRepository,
-            broadcaster = GadgetbridgeBroadcaster(appContext),
+            enabled = { gadgetbridgeSettingsRepository.enabled.first() },
+            // Through the resolver, as the alert check does: in the background
+            // the platform hands a foreground-only app no fix, and the place
+            // last shown is the one the watch should match.
+            locate = locationResolver::resolve,
+            // remember=false: a background poll must not overwrite the
+            // reading the glance opens on.
+            loadReading = { weatherRepository.load(it, remember = false) },
+            loadForecast = { location, snapshot -> weatherRepository.watchForecast(location, snapshot) },
+            send = GadgetbridgeBroadcaster(appContext)::send,
         )
 
     // The ad and consent ids from app/ads.properties (via BuildConfig); blank
@@ -141,6 +152,16 @@ class JustMyWeatherApp : Application() {
             val hasWork = AlertScheduling.hasWork(rules, settings)
             AlertWorker.sync(this@JustMyWeatherApp, hasWork, settings.pollMinutes)
             if (hasWork) AlertWorker.runOnce(this@JustMyWeatherApp)
+        }
+        appScope.launch {
+            // The watch hand-off's background sync follows its switch: on at
+            // launch means the schedule is (re)asserted, and a change while
+            // the app runs takes effect at once. Turning it ON sends straight
+            // away, with nothing more to do here: a newly enqueued periodic
+            // job runs its first period immediately.
+            container.gadgetbridgeSettingsRepository.enabled.distinctUntilChanged().collect { enabled ->
+                GadgetbridgeWorker.sync(this@JustMyWeatherApp, enabled)
+            }
         }
         appScope.launch {
             // Play is asked what the account owns, which is what turns a

@@ -131,7 +131,7 @@
     <string name="settings_change_what_agreed_about">Change what you agreed to about ads.</string>
     <string name="settings_checking_google_play">Checking with Google Play…</string>
     <string name="settings_checking_google_play_ios">Checking with the App Store…</string>
-    <string name="settings_hands_each_new_reading">Hands each new reading to Gadgetbridge, which passes it to a paired watch. Does nothing if Gadgetbridge isn't installed.</string>
+    <string name="settings_hands_each_new_reading">Sends the weather and forecast to Gadgetbridge, which passes them to a paired watch, and keeps them current in the background. Does nothing if Gadgetbridge isn't installed.</string>
     <string name="settings_help">Help</string>
     <string name="settings_if_has_earned_place">If it has earned a place on your phone, a rating on Google Play helps others find it.</string>
     <string name="settings_if_has_earned_place_ios">If it has earned a place on your phone, a rating on the App Store helps others find it.</string>

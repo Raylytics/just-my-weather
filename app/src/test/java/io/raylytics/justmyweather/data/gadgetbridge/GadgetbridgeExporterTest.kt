@@ -1,0 +1,126 @@
+package io.raylytics.justmyweather.data.gadgetbridge
+
+import io.raylytics.justmyweather.data.WeatherLocation
+import io.raylytics.justmyweather.data.WeatherSnapshot
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okio.IOException
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import kotlin.time.Instant
+
+/**
+ * The order of the hand-off: the switch first, then the reading, then the
+ * forecast, then the broadcast. Each rule here is one a watch user would
+ * notice: nothing leaves with the switch off, a reading is not held back by
+ * a forecast that failed, and a dead network asks to be tried again.
+ */
+class GadgetbridgeExporterTest {
+    private val now = Instant.parse("2026-12-01T18:00:00Z")
+    private val place = WeatherLocation(33.02, -96.7, "Plano, TX")
+
+    private fun reading(tempF: Double) =
+        WeatherSnapshot(
+            locationLabel = "Plano, TX",
+            temperatureF = tempF,
+            conditions = "Clear",
+            windMph = null,
+            precipitationIn = null,
+            pressureInHg = null,
+            observedAt = now,
+        )
+
+    private val forecast =
+        WatchForecast(
+            todayHighF = 60.0,
+            todayLowF = 40.0,
+            todayPrecipPercent = null,
+            days = emptyList(),
+            hours = emptyList(),
+        )
+
+    private class Calls {
+        var readings = 0
+        var forecasts = 0
+        val sent = mutableListOf<String>()
+    }
+
+    private fun exporter(
+        calls: Calls,
+        enabled: Boolean = true,
+        loadReading: suspend () -> WeatherSnapshot = { reading(55.0) },
+        loadForecast: suspend () -> WatchForecast = { forecast },
+    ) = GadgetbridgeExporter(
+        enabled = { enabled },
+        locate = { place },
+        loadReading = {
+            calls.readings++
+            loadReading()
+        },
+        loadForecast = { _, _ ->
+            calls.forecasts++
+            loadForecast()
+        },
+        send = { payload ->
+            calls.sent += payload
+            listOf("nodomain.freeyourgadget.gadgetbridge")
+        },
+        clock = { now },
+    )
+
+    private fun kelvin(payload: String, field: String) =
+        Json.parseToJsonElement(payload).jsonObject[field]!!.jsonPrimitive.content.toInt()
+
+    @Test
+    fun `switched off, nothing is fetched and nothing is sent`() = runTest {
+        val calls = Calls()
+        val off = exporter(calls, enabled = false)
+        off.export(reading(55.0))
+        assertEquals(GadgetbridgeExporter.Outcome.DONE, off.sync())
+        assertEquals(0, calls.readings)
+        assertEquals(0, calls.forecasts)
+        assertTrue(calls.sent.isEmpty())
+    }
+
+    @Test
+    fun `a reading the glance fetched goes out with the forecast, without a second reading fetch`() = runTest {
+        val calls = Calls()
+        exporter(calls).export(reading(55.0))
+        assertEquals(0, calls.readings)
+        assertEquals(1, calls.sent.size)
+        // 55F is 286K; the forecast's 60F high is 289K.
+        assertEquals(286, kelvin(calls.sent.single(), "currentTemp"))
+        assertEquals(289, kelvin(calls.sent.single(), "todayMaxTemp"))
+    }
+
+    @Test
+    fun `the background sync fetches the reading itself`() = runTest {
+        val calls = Calls()
+        assertEquals(GadgetbridgeExporter.Outcome.DONE, exporter(calls).sync())
+        assertEquals(1, calls.readings)
+        assertEquals(286, kelvin(calls.sent.single(), "currentTemp"))
+    }
+
+    @Test
+    fun `a forecast that fails does not hold the reading back`() = runTest {
+        val calls = Calls()
+        exporter(calls, loadForecast = { throw IOException("hourly is down") }).sync()
+        // The reading stands in for both ends of today's range.
+        assertEquals(286, kelvin(calls.sent.single(), "currentTemp"))
+        assertEquals(286, kelvin(calls.sent.single(), "todayMaxTemp"))
+        assertEquals(286, kelvin(calls.sent.single(), "todayMinTemp"))
+    }
+
+    @Test
+    fun `no network asks for a retry, any other failure waits for the next period`() = runTest {
+        val calls = Calls()
+        val offline = exporter(calls, loadReading = { throw IOException("no route") })
+        assertEquals(GadgetbridgeExporter.Outcome.RETRY, offline.sync())
+        val broken = exporter(calls, loadReading = { throw IllegalStateException("bad json") })
+        assertEquals(GadgetbridgeExporter.Outcome.DONE, broken.sync())
+        assertTrue(calls.sent.isEmpty())
+    }
+}
