@@ -121,10 +121,12 @@ fun App(
     // goes back to whichever one opened it.
     var placesFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
 
-    // Keep "next sunrise / next sunset" actually next. The value decays with
-    // the clock rather than with the data, so nothing about a fetch would
-    // catch it: a glance left open — or backgrounded at 5am and reopened at
-    // 9am — would otherwise name a sunrise that has already happened.
+    // Keep the glance current with the clock. Some of it decays with time
+    // rather than with the data: a glance left open — or backgrounded at 5am
+    // and reopened at 9am — would otherwise name a sunrise that has already
+    // happened and list forecast hours that are over. And the data itself
+    // goes stale: the tick refetches once the last fetch is a quarter hour
+    // old (HomeViewModel.tick).
     //
     // Gated on RESUMED so it re-works the moment the user comes back and
     // costs nothing while they are elsewhere. Driven from here rather than
@@ -134,7 +136,7 @@ fun App(
     LaunchedEffect(lifecycle, homeViewModel) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                homeViewModel.refreshSunTimes()
+                homeViewModel.tick()
                 delay(SUN_TICK)
             }
         }

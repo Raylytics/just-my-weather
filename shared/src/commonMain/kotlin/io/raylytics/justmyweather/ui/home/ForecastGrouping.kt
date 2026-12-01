@@ -13,6 +13,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /*
  * Pure reshaping of forecast data for display: no I/O, no clock reads, no
@@ -293,6 +294,23 @@ private fun warmestRemainingHour(hours: List<ForecastPoint>?, zone: TimeZone): D
         .takeWhile { it.startTime.toLocalDateTime(zone).date == today }
         .mapNotNull { it.temperatureF }
         .maxOrNull()
+}
+
+/**
+ * The hours still worth showing at [now]: the one in progress, and on.
+ *
+ * A fetched list starts at the hour it was fetched in and nothing about it
+ * moves with the clock, so a glance left open, or reopened hours later, went
+ * on listing a morning that was over. An hour is in progress until the next
+ * point starts, not for a fixed sixty minutes: MET Norway's points widen to
+ * six hours further out. The last point is kept even once it has started, so
+ * a list that has gone by entirely still says what it last knew.
+ *
+ * [points] are in time order, as both sources return them.
+ */
+fun upcomingHours(points: List<ForecastPoint>, now: Instant): List<ForecastPoint> {
+    val current = points.indexOfLast { it.startTime <= now }
+    return if (current <= 0) points else points.drop(current)
 }
 
 /** One calendar day's worth of hourly points, for the date labels that group

@@ -56,6 +56,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -104,6 +105,7 @@ class HomeViewModelTest {
          * one — how a test gets two places in two different zones. */
         var westLatPrefix: String? = null
 
+        var observationFetches = 0
         var hourlyFetches = 0
         var dailyFetches = 0
         var extendedFetches = 0
@@ -112,6 +114,9 @@ class HomeViewModelTest {
 
         /** What NWS answers for the daily forecast: a whole day by default. */
         var daily = DAILY
+
+        /** What NWS answers for the hourly forecast: one hour by default. */
+        var hourly = HOURLY
         var failObservation = false
 
         /** NWS answers /points with "not my territory": the place is abroad. */
@@ -129,6 +134,7 @@ class HomeViewModelTest {
             val body =
                 when {
                     "/observations/latest" in url -> {
+                        observationFetches++
                         gateObservation?.let { gate ->
                             gateObservation = null
                             gate.await()
@@ -154,7 +160,7 @@ class HomeViewModelTest {
                     url.endsWith("/forecast/hourly") -> {
                         hourlyFetches++
                         if (failHourly) return HttpResult(500, "boom", null)
-                        HOURLY
+                        hourly
                     }
                     url.endsWith("/forecast") -> {
                         dailyFetches++
@@ -227,6 +233,72 @@ class HomeViewModelTest {
     }
 
     private fun HomeViewModel.ready(): HomeUiState.Ready = state.value as HomeUiState.Ready
+
+    @Test
+    fun `coming back after a while fetches again, coming back at once does not`() = runTest(dispatcher) {
+        // The app reopened from recents is the same ViewModel: nothing used
+        // to fetch then, so the morning's reading stood all day and the
+        // hand-off (the watch) heard nothing new.
+        var now = NOW
+        val handed = mutableListOf<WeatherSnapshot>()
+        val h = harness(clock = { now }, onSnapshotLoaded = { handed += it })
+        advanceUntilIdle()
+        assertEquals(1, h.transport.observationFetches)
+        assertEquals(1, handed.size)
+
+        now = NOW + STALE_AFTER - 1.seconds
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.observationFetches, "still fresh")
+
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches, "stale: fetched")
+        assertEquals(2, handed.size, "and handed on")
+
+        // The next tick a minute later finds a fresh fetch and leaves it.
+        now += 1.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches)
+    }
+
+    @Test
+    fun `a failed fetch is not retried on every tick`() = runTest(dispatcher) {
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.transport.failObservation = true
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches)
+
+        now += 1.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches, "waits out the window before asking again")
+    }
+
+    @Test
+    fun `forecast hours that are over leave the glance with the clock, not with a fetch`() = runTest(dispatcher) {
+        // Five to one: the noon hour is still in progress when it is fetched.
+        var now = Instant.parse("2026-07-31T12:55:00Z")
+        val h = harness(clock = { now })
+        h.transport.hourly = HOURLY_THREE
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertEquals(listOf(72.0, 73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
+
+        // Ten minutes on, into the next hour: too soon to fetch, and noon is gone.
+        now = Instant.parse("2026-07-31T13:05:00Z")
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.hourlyFetches)
+        assertEquals(listOf(73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
+    }
 
     @Test
     fun `entering a framing fetches once and re-entering does not refetch`() = runTest(dispatcher) {
@@ -1214,6 +1286,13 @@ class HomeViewModelTest {
         const val HOURLY =
             """{"properties":{"periods":[{"startTime":"2026-07-31T12:00:00+00:00",
                 "temperature":72,"temperatureUnit":"F","windSpeed":"5 mph"}]}}"""
+
+        /** Noon, 1 pm and 2 pm UTC, for watching hours go by. */
+        const val HOURLY_THREE =
+            """{"properties":{"periods":[
+                {"startTime":"2026-07-31T12:00:00+00:00","temperature":72,"temperatureUnit":"F","windSpeed":"5 mph"},
+                {"startTime":"2026-07-31T13:00:00+00:00","temperature":73,"temperatureUnit":"F","windSpeed":"5 mph"},
+                {"startTime":"2026-07-31T14:00:00+00:00","temperature":74,"temperatureUnit":"F","windSpeed":"5 mph"}]}}"""
 
         /** Eight six-hour blocks, Sep 29 00Z through Sep 30 18Z. In New
          * York (the points fixture's zone) that is a full Sep 29 and a Sep 30

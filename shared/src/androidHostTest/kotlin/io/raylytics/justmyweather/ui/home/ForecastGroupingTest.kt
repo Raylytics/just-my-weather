@@ -299,4 +299,27 @@ class ForecastGroupingTest {
         // And at home NWS names today itself.
         assertEquals(null, restOfToday(null, met, zone))
     }
+
+    @Test
+    fun `hours that are over are dropped, the one in progress is kept`() {
+        fun at(iso: String) = ForecastPoint(startTime = Instant.parse(iso), temperatureF = 50.0, windMph = null)
+        val morning = listOf(at("2026-12-01T15:00:00Z"), at("2026-12-01T16:00:00Z"), at("2026-12-01T17:00:00Z"))
+
+        // Fetched at 8 and read at 8:20: nothing is over yet.
+        assertEquals(morning, upcomingHours(morning, Instant.parse("2026-12-01T15:20:00Z")))
+        // Before the first hour, as a list fetched a moment early: untouched.
+        assertEquals(morning, upcomingHours(morning, Instant.parse("2026-12-01T14:59:00Z")))
+        // Read again at 9:30: the 8 o'clock tile is history, 9 is in progress.
+        assertEquals(morning.drop(1), upcomingHours(morning, Instant.parse("2026-12-01T16:30:00Z")))
+        // On the hour, that hour has started and the one before it is over.
+        assertEquals(morning.drop(2), upcomingHours(morning, Instant.parse("2026-12-01T17:00:00Z")))
+        // Long after: the last hour stands, so the tile says what it last knew.
+        assertEquals(morning.takeLast(1), upcomingHours(morning, Instant.parse("2026-12-02T03:00:00Z")))
+        assertEquals(emptyList<ForecastPoint>(), upcomingHours(emptyList(), Instant.parse("2026-12-01T15:00:00Z")))
+
+        // MET Norway's blocks widen to six hours: a block is in progress
+        // until the next one starts, not for sixty minutes.
+        val blocks = listOf(at("2026-12-01T12:00:00Z"), at("2026-12-01T18:00:00Z"))
+        assertEquals(blocks, upcomingHours(blocks, Instant.parse("2026-12-01T16:00:00Z")))
+    }
 }
