@@ -47,12 +47,13 @@ location permission, the app reads your device's approximate position to show
 the weather where you are. It never requests precise (GPS-level) location. You
 can decline the permission and pick a place by name instead.
 
-Alert checks run in the background on the schedule you set. They watch the
-place you chose or, if you follow the device, the last position the app knew.
-On Android 9 and earlier that background check may also read your device's
-current approximate position to keep that up to date; on Android 10 and later
-the system does not give this app location in the background, so it uses the
-last position from when the app was open.
+Alert checks run in the background on the schedule you set, and home screen
+widgets, if you place any, refresh in the background about every 15 minutes.
+Both use the place you chose or, if you follow the device, the last position
+the app knew. On Android 9 and earlier those background runs may also read
+your device's current approximate position to keep that up to date; on
+Android 10 and later the system does not give this app location in the
+background, so they use the last position from when the app was open.
 
 **Places you choose.** You can search a list of about 60,000 towns and
 cities worldwide that is bundled inside the app, or type coordinates. The
