@@ -657,12 +657,15 @@ private fun DayTile(day: DayForecast, content: ModuleContent.Forecast, palette: 
         middle = {
             Row(verticalAlignment = Alignment.Bottom) {
                 TempText(LocalConventions.current.degrees(day.highF), palette.ink, palette)
-                Spacer(modifier = GlanceModifier.width(6.dp))
-                Text(
-                    text = LocalConventions.current.degrees(day.lowF),
-                    style = TextStyle(color = palette.muted, fontSize = LOW_SP, fontFamily = palette.font),
-                    maxLines = 1,
-                )
+                // As on the glance: a low nobody forecasts draws nothing.
+                day.lowF?.let { low ->
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    Text(
+                        text = LocalConventions.current.degrees(low),
+                        style = TextStyle(color = palette.muted, fontSize = LOW_SP, fontFamily = palette.font),
+                        maxLines = 1,
+                    )
+                }
             }
         },
         below = { ElementLines(content.elements, palette, windMph = day.windMph, windDirection = day.windDirection) },

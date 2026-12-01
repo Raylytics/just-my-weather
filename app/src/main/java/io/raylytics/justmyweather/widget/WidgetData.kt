@@ -8,6 +8,7 @@ import io.raylytics.justmyweather.data.nws.DailyPeriod
 import io.raylytics.justmyweather.data.nws.ForecastPoint
 import io.raylytics.justmyweather.view.Conventions
 import io.raylytics.justmyweather.view.DailyDays
+import io.raylytics.justmyweather.view.DailyStyle
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
 import kotlin.math.abs
@@ -113,12 +114,16 @@ internal fun <T> settle(
  * worker asks NWS for exactly that. Pure, so the rule is testable: hours for
  * an hourly forecast; periods AND hours for a daily one (the day grouping
  * borrows today's warmest remaining hour for a leading night); the extended
- * source only when some widget reaches past NWS's week.
+ * source only when some widget reaches past NWS's week. [combinedDays] is the
+ * most days any high-and-low daily widget shows (0 with none): the worker
+ * also asks the extended source when that many days end on one NWS has given
+ * no night for, which only the periods can say (lacksLastNight).
  */
 data class WidgetNeeds(
     val hours: Boolean = false,
     val periods: Boolean = false,
     val extended: Boolean = false,
+    val combinedDays: Int = 0,
 ) {
     companion object {
         val NONE = WidgetNeeds()
@@ -134,6 +139,12 @@ data class WidgetNeeds(
                                 hours = true,
                                 periods = true,
                                 extended = needs.extended || config.view.dailyDays > DailyDays.NWS_REACH,
+                                combinedDays =
+                                    if (config.view.dailyStyle == DailyStyle.COMBINED) {
+                                        maxOf(needs.combinedDays, config.view.dailyDays)
+                                    } else {
+                                        needs.combinedDays
+                                    },
                             )
                     }
                 }

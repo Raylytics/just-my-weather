@@ -146,6 +146,50 @@ class ForecastGroupingTest {
     }
 
     @Test
+    fun `an evening forecast's last day borrows the night NWS has not issued from the extended source`() {
+        val zone = TimeZone.of("America/New_York")
+        // Fetched Monday evening: "Tonight", a full Tuesday, then the lone
+        // afternoon NWS's fourteen half-days end on.
+        val periods =
+            listOf(
+                dated(night("Tonight", 40.0), "2026-11-30T23:00:00Z"),
+                dated(day("Tuesday", 55.0), "2026-12-01T11:00:00Z"),
+                dated(night("Tuesday Night", 38.0), "2026-12-01T23:00:00Z"),
+                dated(day("Wednesday", 50.0), "2026-12-02T11:00:00Z"),
+            )
+        assertTrue(lacksLastNight(periods, dailyDays = 2))
+        assertTrue(!lacksLastNight(periods, dailyDays = 1), "cut before the lone afternoon, nothing is missing")
+        assertTrue(!lacksLastNight(periods.dropLast(1), dailyDays = 2), "a morning forecast ends on a night")
+        assertTrue(!lacksLastNight(emptyList(), dailyDays = 7))
+
+        // ext() makes each low twenty under its high: Dec 2 -> 30, Dec 3 -> 25.
+        val extended = listOf(ext("2026-12-02", 50.0), ext("2026-12-03", 45.0), ext("2026-12-04", 44.0))
+        val days = forecastDays(combineDays(periods), extended, dailyDays = 3, zone = zone, Conventions.US)
+        assertEquals(listOf("Tonight", "Tuesday", "Wednesday", "Thu 12/3"), days.map { it.name })
+        // Wednesday's low is the night after it: the FOLLOWING date's, not
+        // its own (which is mostly the dawn Tuesday Night already covers).
+        val wednesday = days[2]
+        assertEquals(25.0, wednesday.lowF)
+        assertTrue(wednesday.lowFromExtended)
+        assertEquals(50.0, wednesday.highF, "the high stays NWS's")
+        assertNull(wednesday.extended, "still an NWS day: not marked as an extended one")
+        val rows = wednesday.detail(Conventions.US).rows
+        assertEquals("25°", rows.single { it.label == "Low (MET Norway)" }.value)
+        // A day NWS did give a night keeps it, and says nothing of MET.
+        assertEquals(38.0, days[1].lowF)
+        assertTrue(!days[1].lowFromExtended)
+        assertTrue(days[1].detail(Conventions.US).rows.any { it.label == "Low" })
+
+        // Nothing to borrow from: the low stays missing, not invented.
+        for (none in listOf(null, emptyList(), listOf(ext("2026-12-02", 50.0)))) {
+            val bare = forecastDays(combineDays(periods), none, dailyDays = 2, zone = zone, Conventions.US).last()
+            assertEquals("Wednesday", bare.name)
+            assertNull(bare.lowF)
+            assertTrue(!bare.lowFromExtended)
+        }
+    }
+
+    @Test
     fun `a leading night keeps its own name with no high`() {
         // Opening the app in the evening: NWS's first period is "Tonight".
         val days = combineDays(listOf(night("Tonight", 68.0), day("Friday", 82.0), night("Friday Night", 70.0)))
@@ -254,5 +298,28 @@ class ForecastGroupingTest {
         assertEquals("Tue 10/6", dailyView(emptyList(), hours, morning, 3, zone, Conventions.US)!!.first().name)
         // And at home NWS names today itself.
         assertEquals(null, restOfToday(null, met, zone))
+    }
+
+    @Test
+    fun `hours that are over are dropped, the one in progress is kept`() {
+        fun at(iso: String) = ForecastPoint(startTime = Instant.parse(iso), temperatureF = 50.0, windMph = null)
+        val morning = listOf(at("2026-12-01T15:00:00Z"), at("2026-12-01T16:00:00Z"), at("2026-12-01T17:00:00Z"))
+
+        // Fetched at 8 and read at 8:20: nothing is over yet.
+        assertEquals(morning, upcomingHours(morning, Instant.parse("2026-12-01T15:20:00Z")))
+        // Before the first hour, as a list fetched a moment early: untouched.
+        assertEquals(morning, upcomingHours(morning, Instant.parse("2026-12-01T14:59:00Z")))
+        // Read again at 9:30: the 8 o'clock tile is history, 9 is in progress.
+        assertEquals(morning.drop(1), upcomingHours(morning, Instant.parse("2026-12-01T16:30:00Z")))
+        // On the hour, that hour has started and the one before it is over.
+        assertEquals(morning.drop(2), upcomingHours(morning, Instant.parse("2026-12-01T17:00:00Z")))
+        // Long after: the last hour stands, so the tile says what it last knew.
+        assertEquals(morning.takeLast(1), upcomingHours(morning, Instant.parse("2026-12-02T03:00:00Z")))
+        assertEquals(emptyList<ForecastPoint>(), upcomingHours(emptyList(), Instant.parse("2026-12-01T15:00:00Z")))
+
+        // MET Norway's blocks widen to six hours: a block is in progress
+        // until the next one starts, not for sixty minutes.
+        val blocks = listOf(at("2026-12-01T12:00:00Z"), at("2026-12-01T18:00:00Z"))
+        assertEquals(blocks, upcomingHours(blocks, Instant.parse("2026-12-01T16:00:00Z")))
     }
 }

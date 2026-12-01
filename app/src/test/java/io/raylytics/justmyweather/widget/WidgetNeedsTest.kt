@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.widget
 
+import io.raylytics.justmyweather.view.DailyStyle
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ThemeConfig
@@ -32,7 +33,19 @@ class WidgetNeedsTest {
             WidgetNeeds.of(
                 listOf(widget(ModuleKey.Forecast) { it.setDefaultForecastMode(ForecastMode.DAILY).setDailyDays(7) }),
             )
-        assertEquals(WidgetNeeds(hours = true, periods = true, extended = false), needs)
+        assertEquals(WidgetNeeds(hours = true, periods = true, extended = false, combinedDays = 7), needs)
+    }
+
+    @Test
+    fun `only a high-and-low daily widget counts days that may need a borrowed low`() {
+        val halfDay =
+            widget(ModuleKey.Forecast) {
+                it.setDefaultForecastMode(ForecastMode.DAILY).setDailyDays(7).setDailyStyle(DailyStyle.HALF_DAY)
+            }
+        assertEquals(0, WidgetNeeds.of(listOf(halfDay)).combinedDays)
+        val three = widget(ModuleKey.Forecast) { it.setDefaultForecastMode(ForecastMode.DAILY).setDailyDays(3) }
+        val five = widget(ModuleKey.Forecast) { it.setDefaultForecastMode(ForecastMode.DAILY).setDailyDays(5) }
+        assertEquals(5, WidgetNeeds.of(listOf(three, halfDay, five)).combinedDays, "the longest reach decides")
     }
 
     @Test
@@ -41,7 +54,7 @@ class WidgetNeedsTest {
             WidgetNeeds.of(
                 listOf(widget(ModuleKey.Forecast) { it.setDefaultForecastMode(ForecastMode.DAILY).setDailyDays(9) }),
             )
-        assertEquals(WidgetNeeds(hours = true, periods = true, extended = true), needs)
+        assertEquals(WidgetNeeds(hours = true, periods = true, extended = true, combinedDays = 9), needs)
     }
 
     @Test
@@ -52,6 +65,9 @@ class WidgetNeedsTest {
                 widget(ModuleKey.Forecast) { it.setDefaultForecastMode(ForecastMode.HOURLY) },
                 widget(ModuleKey.Forecast) { it.setDefaultForecastMode(ForecastMode.DAILY).setDailyDays(9) },
             )
-        assertEquals(WidgetNeeds(hours = true, periods = true, extended = true), WidgetNeeds.of(configs))
+        assertEquals(
+            WidgetNeeds(hours = true, periods = true, extended = true, combinedDays = 9),
+            WidgetNeeds.of(configs),
+        )
     }
 }

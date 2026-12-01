@@ -20,6 +20,7 @@ import io.raylytics.justmyweather.data.nws.ForecastPoint
 import io.raylytics.justmyweather.data.nws.NwsHttpException
 import io.raylytics.justmyweather.location.LocationResolver
 import io.raylytics.justmyweather.view.DailyDays
+import io.raylytics.justmyweather.view.DailyStyle
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSize
@@ -46,12 +47,21 @@ import kotlinx.datetime.toLocalDateTime
 import okio.IOException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** How long after midnight yesterday counts as finished: hourly reports
  * post near :53 and can reach the API minutes later, so a day measured just
  * after midnight could lack its last hour, and a measured day is kept. */
 private val MEASURED_DAY_SETTLE = 2.hours
+
+/**
+ * How old the glance's last fetch may be before coming back to the app
+ * fetches again. NWS stations report about hourly and the hourly forecast
+ * turns over on the hour, so much sooner buys nothing; the widgets refresh on
+ * the same quarter hour.
+ */
+internal val STALE_AFTER = 15.minutes
 
 /** The sun rows are computed to the setting's ceiling, not its value: the
  * calculation is pure and cheap, and the render trims to what the user asked
@@ -60,8 +70,9 @@ private const val SUN_DAYS = SunDays.MAX
 
 /**
  * Drives the default home glance. Two independent inputs flow in: the weather
- * (fetched on demand, [refresh]) and the user's view config (a continuous
- * stream from DataStore). They're [combine]d so changing the config on the
+ * (fetched by [refresh]: at launch, on the button, and from [tick] once the
+ * last fetch has gone stale) and the user's view config (a continuous stream
+ * from DataStore). They're [combine]d so changing the config on the
  * customize screen recomposes the glance instantly, with no re-fetch.
  *
  * View modes: the user's session choice ([setMode]) overrides the config's
@@ -98,6 +109,17 @@ class HomeViewModel(
 ) : ViewModel() {
     private val weather = MutableStateFlow<WeatherLoad>(WeatherLoad.Loading)
     private val forecasts = MutableStateFlow(ForecastLoad())
+
+    /**
+     * The clock as of the last [tick], for what decays with time and not with
+     * the data: which forecast hours are over. A flow so the screen's state
+     * is recomputed when it moves, with no fetch.
+     */
+    private val asOf = MutableStateFlow(clock())
+
+    /** When [refresh] last started, for [refreshIfStale]. Started, not
+     * finished: a fetch that failed is not asked again every minute. */
+    private var lastRefreshAt: Instant? = null
 
     /**
      * Active safety alerts, refreshed with the weather. Its own flow rather
@@ -170,23 +192,25 @@ class HomeViewModel(
                 config.shows(ModuleKey.Forecast),
                 chosen ?: config.defaultForecastMode,
                 extended = config.dailyDays > DailyDays.NWS_REACH,
+                combinedDays = config.combinedDays(),
             )
         }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Bundled so the five-flow limit of the typed [combine] still fits: these
      * are the "what to show for right now" half of the screen. */
-    private val glance = combine(weather, placeTimes, expanded, vsYesterday, ::Glance)
+    private val glance = combine(weather, placeTimes, expanded, vsYesterday, asOf, ::Glance)
 
     private data class Glance(
         val load: WeatherLoad,
         val times: PlaceTimes,
         val open: Set<ModuleKey>,
         val vsYesterday: DayComparison?,
+        val asOf: Instant,
     )
 
     val state: StateFlow<HomeUiState> =
         combine(glance, configRepository.config, forecast, forecasts, safetyAlerts) {
-            (load, times, open, comparison),
+            (load, times, open, comparison, now),
             config,
             forecastChoice,
             forecasts,
@@ -206,7 +230,10 @@ class HomeViewModel(
                         config = config,
                         refreshing = load.refreshing,
                         forecastMode = framing,
-                        hourly = forecasts.hourly,
+                        // Hours that are over are dropped here, against the
+                        // ticking clock, and not at the fetch: the list is
+                        // the same list an hour later.
+                        hourly = forecasts.hourly?.let { upcomingHours(it, now) },
                         daily = forecasts.daily,
                         extendedDaily = forecasts.extended,
                         // Only the visible framing's own error — a Daily
@@ -359,6 +386,7 @@ class HomeViewModel(
     }
 
     fun refresh() {
+        lastRefreshAt = clock()
         weather.value =
             when (val current = weather.value) {
                 // The previous failure clears as the retry starts: a message
@@ -474,6 +502,36 @@ class HomeViewModel(
     fun refreshSunTimes() = publishPlaceTimes(placeTimes.value.zone)
 
     /**
+     * Fetch again when the last fetch is older than [STALE_AFTER].
+     *
+     * The glance used to fetch at launch, on the button and on a permission
+     * grant, and never because time had passed: the app reopened from recents
+     * three hours later still showed the morning's reading and forecast, and
+     * handed nothing new to whoever listens for readings (the watch hand-off).
+     * Nothing while a fetch is already running.
+     */
+    fun refreshIfStale() {
+        val last = lastRefreshAt ?: return
+        val busy =
+            when (val current = weather.value) {
+                is WeatherLoad.Loading -> true
+                is WeatherLoad.Ready -> current.refreshing
+                is WeatherLoad.Error -> false
+            }
+        if (!busy && clock() - last >= STALE_AFTER) refresh()
+    }
+
+    /**
+     * Everything that goes out of date with the clock, redone: called when
+     * the app comes to the front and every minute while it stays there.
+     */
+    fun tick() {
+        asOf.value = clock()
+        refreshSunTimes()
+        refreshIfStale()
+    }
+
+    /**
      * Publish the place's zone and the sun rows for it, in a SINGLE write.
      *
      * Single is the whole contract. Writing a zone and then rows computed in
@@ -573,7 +631,14 @@ class HomeViewModel(
     fun previewForecast(mode: ForecastMode) {
         viewModelScope.launch {
             val config = configRepository.config.first()
-            ensureForecast(ForecastChoice(shown = true, mode, extended = config.dailyDays > DailyDays.NWS_REACH))
+            ensureForecast(
+                ForecastChoice(
+                    shown = true,
+                    mode,
+                    extended = config.dailyDays > DailyDays.NWS_REACH,
+                    combinedDays = config.combinedDays(),
+                ),
+            )
         }
     }
 
@@ -637,8 +702,14 @@ class HomeViewModel(
             // days when the user asked for more, and ALWAYS when the periods
             // came back empty — a place outside NWS territory, whose Daily
             // view is MET's days alone (see dailyView, which waits for them).
-            val abroad = forecasts.value.daily?.isEmpty() == true
-            if (choice.mode == ForecastMode.DAILY && (choice.extended || abroad) && forecasts.value.extended == null) {
+            // Also inside the seven days when the last row shown is a day NWS
+            // has given no night for (every evening): MET has the one low
+            // that row lacks (forecastDays).
+            val daily = forecasts.value.daily
+            val abroad = daily?.isEmpty() == true
+            val lastNight = daily != null && choice.combinedDays > 0 && lacksLastNight(daily, choice.combinedDays)
+            val wanted = choice.extended || abroad || lastNight
+            if (choice.mode == ForecastMode.DAILY && wanted && forecasts.value.extended == null) {
                 val location = currentLocation()
                 runCatching { repository.loadExtendedDaily(location) }
                     .onSuccess { days ->
@@ -664,8 +735,17 @@ class HomeViewModel(
     }
 
     /** Whether the forecast grid is on screen, which framing it shows, and
-     * whether the Daily framing reaches past NWS into the extended source. */
-    private data class ForecastChoice(val shown: Boolean, val mode: ForecastMode, val extended: Boolean = false)
+     * whether the Daily framing reaches past NWS into the extended source.
+     * [combinedDays] is how many days the high-and-low style shows, or 0 in
+     * the day-and-night style, whose tiles never need a borrowed low. */
+    private data class ForecastChoice(
+        val shown: Boolean,
+        val mode: ForecastMode,
+        val extended: Boolean = false,
+        val combinedDays: Int = 0,
+    )
+
+    private fun ViewConfig.combinedDays(): Int = if (dailyStyle == DailyStyle.COMBINED) dailyDays else 0
 
     /** Where to ask about, resolved through the one seam that remembers a
      * real fix — never a bare fallback to the built-in default. */
