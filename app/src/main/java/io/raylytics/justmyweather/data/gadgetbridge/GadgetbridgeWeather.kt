@@ -1,10 +1,12 @@
 package io.raylytics.justmyweather.data.gadgetbridge
 
 import io.raylytics.justmyweather.data.WeatherSnapshot
+import io.raylytics.justmyweather.data.nws.ForecastPoint
 import io.raylytics.justmyweather.data.nws.Units
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -21,14 +23,30 @@ import kotlin.time.Instant
  * wrong one shows a plausible-looking wrong reading rather than failing.
  *
  * Field names and units are WeatherSpec's, verified 2026-08-02 against
- * WeatherSpec.java and gadgetbridge.org/internals/development/weather-support:
+ * WeatherSpec.java and gadgetbridge.org/internals/development/weather-support,
+ * and again 2026-12-01 against GenericWeatherReceiver and WeatherSpec.kt:
  *
  *   currentTemp / todayMinTemp / todayMaxTemp  KELVIN (not C, not F)
+ *   feelsLikeTemp / dewPoint                   KELVIN
  *   windSpeed                                  KM/H
  *   windDirection                              degrees clockwise from north
- *   currentHumidity                            percent
+ *   currentHumidity / precipProbability        percent
+ *   pressure                                   MILLIBARS
+ *   visibility                                 METRES
  *   currentConditionCode                       OpenWeatherMap code (see ConditionCodes)
  *   timestamp                                  epoch SECONDS
+ *   forecasts[]                                one per day FROM TOMORROW: minTemp, maxTemp
+ *                                              (Kelvin), conditionCode, precipProbability,
+ *                                              windSpeed, windDirection
+ *   hourly[]                                   timestamp (seconds), temp (Kelvin), conditionCode,
+ *                                              humidity, windSpeed, windDirection,
+ *                                              precipProbability, dewPoint
+ *
+ * WHAT A MISSING NUMBER MEANS. Gadgetbridge's receiver reads every absent
+ * number as zero and forwards it to the watch regardless. For humidity or a
+ * chance of rain a zero is merely wrong; for a temperature it is 0 Kelvin,
+ * which a watch face draws as about -460 F. So a temperature the watch will
+ * show is never left out: see the fallbacks in [payloadFor].
  */
 object GadgetbridgeWeather {
     /** Compact output: this rides in an Intent extra, not a log. */
@@ -46,7 +64,13 @@ object GadgetbridgeWeather {
      * [now] is injected for deterministic tests and is used only as the
      * timestamp fallback described below.
      */
-    fun payloadFor(snapshot: WeatherSnapshot, now: Instant = Clock.System.now()): String? {
+    fun payloadFor(
+        snapshot: WeatherSnapshot,
+        /** Today's range and the days and hours ahead; null when the
+         * forecast could not be fetched, and the reading goes alone. */
+        forecast: WatchForecast? = null,
+        now: Instant = Clock.System.now(),
+    ): String? {
         val tempF = snapshot.temperatureF ?: return null
 
         val obj =
@@ -60,7 +84,7 @@ object GadgetbridgeWeather {
                 // than "about now" for a consumer that keys freshness off it.
                 put("timestamp", (snapshot.observedAt ?: now).epochSeconds)
                 put("location", snapshot.locationLabel)
-                put("currentTemp", Units.fahrenheitToKelvin(tempF).roundToInt())
+                put("currentTemp", kelvin(tempF))
 
                 snapshot.conditions?.takeIf { it.isNotBlank() }?.let { put("currentCondition", it) }
                 // Omitted rather than guessed when the mapping has no entry —
@@ -71,7 +95,54 @@ object GadgetbridgeWeather {
                 snapshot.relativeHumidityPercent?.let { put("currentHumidity", it.roundToInt()) }
                 snapshot.windMph?.let { put("windSpeed", Units.mphToKmh(it)) }
                 snapshot.windDirectionDegrees?.let { put("windDirection", it.roundToInt()) }
+                snapshot.pressureInHg?.let { put("pressure", Units.inchesOfMercuryToMillibars(it)) }
+                snapshot.visibilityMi?.let { put("visibility", Units.milesToMeters(it)) }
+
+                // Temperatures a watch draws are always sent (see the file
+                // comment). Today's range is the forecast's, widened to hold
+                // the current reading: a "rest of the day" high can sit below
+                // what the station just reported, and a high under the
+                // current temperature reads as a fault. With no forecast the
+                // reading stands in for both ends, which is at least true.
+                put("todayMaxTemp", kelvin(maxOf(forecast?.todayHighF ?: tempF, tempF)))
+                put("todayMinTemp", kelvin(minOf(forecast?.todayLowF ?: tempF, tempF)))
+                // Null from the station means it feels like the temperature.
+                put("feelsLikeTemp", kelvin(snapshot.feelsLikeF ?: tempF))
+                snapshot.dewpointF?.let { put("dewPoint", kelvin(it)) }
+                forecast?.todayPrecipPercent?.let { put("precipProbability", it.roundToInt()) }
+
+                forecast?.days?.takeIf { it.isNotEmpty() }?.let { days ->
+                    putJsonArray("forecasts") { days.forEach { add(daily(it)) } }
+                }
+                forecast?.hours?.takeIf { it.isNotEmpty() }?.let { hours ->
+                    putJsonArray("hourly") { hours.forEach { add(hourly(it)) } }
+                }
             }
         return json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), obj)
     }
+
+    private fun kelvin(fahrenheit: Double): Int = Units.fahrenheitToKelvin(fahrenheit).roundToInt()
+
+    private fun daily(day: WatchDay) =
+        buildJsonObject {
+            put("maxTemp", kelvin(day.highF))
+            put("minTemp", kelvin(day.lowF))
+            openWeatherMapCodeFor(day.conditions)?.let { put("conditionCode", it) }
+            day.precipPercent?.let { put("precipProbability", it.roundToInt()) }
+            day.windMph?.let { put("windSpeed", Units.mphToKmh(it)) }
+            Units.compassDegrees(day.windDirection)?.let { put("windDirection", it) }
+        }
+
+    /** [watchForecast] keeps only hours that carry a temperature. */
+    private fun hourly(hour: ForecastPoint) =
+        buildJsonObject {
+            put("timestamp", hour.startTime.epochSeconds)
+            hour.temperatureF?.let { put("temp", kelvin(it)) }
+            openWeatherMapCodeFor(hour.shortForecast)?.let { put("conditionCode", it) }
+            hour.relativeHumidityPercent?.let { put("humidity", it.roundToInt()) }
+            hour.windMph?.let { put("windSpeed", Units.mphToKmh(it)) }
+            Units.compassDegrees(hour.windDirection)?.let { put("windDirection", it) }
+            hour.precipProbabilityPercent?.let { put("precipProbability", it.roundToInt()) }
+            hour.dewpointF?.let { put("dewPoint", kelvin(it)) }
+        }
 }

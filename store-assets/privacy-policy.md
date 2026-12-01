@@ -29,7 +29,7 @@ App settings → Privacy choices.
 Everything you set up — which modules show, how they are arranged, your theme,
 your saved places, your alert rules — stays on your phone (and in your own
 Android backup, if you use it). If you turn on the Gadgetbridge hand-off, the
-current weather and that place's name can also reach your paired watch. The
+weather and forecast and that place's name can also reach your paired watch. The
 only data the app itself sends off your device is the latitude and longitude
 of the place you are viewing, or that your alerts watch, sent to public
 weather services so the app can fetch the forecast; separately, the ad library
@@ -183,8 +183,11 @@ No notification service outside your device is involved.
 ## Optional watch hand-off
 
 If you turn on "Send to Gadgetbridge" in App settings, the app shares the current
-weather, and the name of the place it is for, with the Gadgetbridge app
-installed on the same phone, which can relay it to a paired watch. This is a
+weather and forecast, and the name of the place they are for, with the Gadgetbridge
+app installed on the same phone, which can relay them to a paired watch. While the
+option is on the app also does this in the background, about every half hour, so
+the watch stays current when the app is closed; each time it asks the weather
+services for that place's weather, as it does when you open the app. This is a
 local hand-off between two apps on your device; Gadgetbridge's own privacy
 terms cover what it does from there. The option is off by default and does
 nothing if Gadgetbridge is not installed.
