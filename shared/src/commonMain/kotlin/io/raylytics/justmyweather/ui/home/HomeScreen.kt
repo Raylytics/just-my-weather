@@ -604,8 +604,18 @@ fun ObservedLine(
                 Modifier
                     .testTag("reading-time")
                     .clickable(onClickLabel = stringResource(Res.string.home_reading_time_details)) {
+                        // The ages are taken at the tap, not from `now`: the
+                        // ticker stops when the line shows no age (Observed
+                        // on a forecast place), but the sheet always shows one.
+                        val tapped = clock()
                         onOpenDetail(
-                            Details.ofReadingTime(snapshot, observedTime, observedAge, refreshedTime, refreshedAge),
+                            Details.ofReadingTime(
+                                snapshot,
+                                observedTime,
+                                observedAt?.takeIf { !snapshot.fromForecast }?.let { ObservationAge.label(it, tapped) },
+                                refreshedTime,
+                                fetchedAt?.let { ObservationAge.label(it, tapped) },
+                            ),
                         )
                     }
             },

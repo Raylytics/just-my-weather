@@ -9,6 +9,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -53,8 +56,15 @@ internal fun TableModuleContent(
     val change = changeColumn?.minus(first)
     val nameColor = MaterialTheme.colorScheme.onSurfaceVariant
     val valueColor = MaterialTheme.colorScheme.onBackground
-    val riseColor = MaterialTheme.colorScheme.primary
-    val fallColor = MaterialTheme.colorScheme.tertiary
+    // The accents are fill colours; as small text on a light surface some
+    // are too pale to read (Amber on near-white is about 1.8:1). On a light
+    // surface they are pulled toward the text colour: Amber to 4.5:1, the rest higher;
+    // on a dark one the raw accent already reads.
+    val lightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+
+    fun asText(accent: Color) = if (lightSurface) lerp(accent, valueColor, TEXT_ACCENT_BLEND) else accent
+    val riseColor = asText(MaterialTheme.colorScheme.primary)
+    val fallColor = asText(MaterialTheme.colorScheme.tertiary)
     val ceiling = MaterialTheme.typography.titleLarge.copy(lineHeight = LINE_HEIGHT.em)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(contentAlignment = Alignment.Center) {
@@ -117,6 +127,9 @@ internal fun TableModuleContent(
 /** Line height as a multiple of the font size: tight, since a row is one
  * short line and the tile is small. */
 private const val LINE_HEIGHT = 1.2f
+
+/** How far a change colour moves toward the text colour on a light surface. */
+private const val TEXT_ACCENT_BLEND = 0.45f
 
 private val COLUMN_GAP = 12.dp
 
