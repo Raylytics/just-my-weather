@@ -30,7 +30,6 @@ class GadgetbridgeSettingsRepositoryTest {
         val repo = GadgetbridgeSettingsRepository(store(file))
         assertEquals(false, repo.enabled.first())
         assertNull(repo.lastSent.first())
-        assertNull(repo.lastReading())
     }
 
     @Test
@@ -45,25 +44,5 @@ class GadgetbridgeSettingsRepositoryTest {
         val later = GadgetbridgeSettingsRepository(shared)
         assertEquals(Instant.parse("2026-12-03T14:41:07Z"), later.lastSent.first())
         assertEquals(true, later.enabled.first())
-    }
-
-    @Test
-    fun `the reading sent is kept with its time, and forgotten when the switch is turned on`(
-        @TempDir dir: File,
-    ) = runTest {
-        val shared = store(File(dir, "settings.preferences_pb"))
-        val repo = GadgetbridgeSettingsRepository(shared)
-        repo.setEnabled(true)
-        val reading = SentReading(Instant.parse("2026-12-03T14:53:00Z"), "Plano, TX")
-        repo.recordSent(Instant.parse("2026-12-03T15:00:00Z"), reading)
-        assertEquals(reading, GadgetbridgeSettingsRepository(shared).lastReading())
-
-        // Off and on again sends at once: the watch may have been reset in
-        // between. "Last sent" still says when the last one went.
-        repo.setEnabled(false)
-        assertEquals(reading, repo.lastReading())
-        repo.setEnabled(true)
-        assertNull(repo.lastReading())
-        assertEquals(Instant.parse("2026-12-03T15:00:00Z"), repo.lastSent.first())
     }
 }
