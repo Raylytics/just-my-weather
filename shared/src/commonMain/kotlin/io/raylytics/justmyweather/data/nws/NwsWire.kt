@@ -82,6 +82,10 @@ data class NwsObservationResponse(
     @Serializable
     data class ObservationProps(
         val timestamp: String? = null,
+        /** "KNUQ" and "Mountain View, Moffett Field": which station this is,
+         * for the reading-time sheet. */
+        val stationId: String? = null,
+        val stationName: String? = null,
         val temperature: NwsValue? = null,
         val precipitationLastHour: NwsValue? = null,
         val windSpeed: NwsValue? = null,

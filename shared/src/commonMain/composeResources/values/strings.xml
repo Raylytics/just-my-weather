@@ -22,6 +22,7 @@
     <string name="common_sunrise">Sunrise</string>
     <string name="common_sunset">Sunset</string>
     <!-- home -->
+    <string name="home_reading_time_details">Reading time details</string>
     <string name="home_change_place">Change place</string>
     <string name="home_collapse">Collapse</string>
     <string name="home_collapsed">Collapsed</string>

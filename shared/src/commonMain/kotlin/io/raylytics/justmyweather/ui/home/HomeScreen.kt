@@ -53,6 +53,7 @@ import io.raylytics.justmyweather.resources.common_customize
 import io.raylytics.justmyweather.resources.home_change_place
 import io.raylytics.justmyweather.resources.home_done_arranging
 import io.raylytics.justmyweather.resources.home_drag_move_drag_corner
+import io.raylytics.justmyweather.resources.home_reading_time_details
 import io.raylytics.justmyweather.resources.home_refresh
 import io.raylytics.justmyweather.resources.home_refreshing
 import io.raylytics.justmyweather.resources.home_try_again
@@ -485,7 +486,15 @@ private fun NowContent(
         // the time to be "just the number", but a number whose provenance is
         // undiscoverable is exactly what made this confusing, and one quiet
         // line is the smallest thing that fixes it.
-        ObservedLine(snapshot, zone = observedZone, readingTime = config.readingTime, refreshedZone = zone)
+        ObservedLine(
+            snapshot,
+            zone = observedZone,
+            readingTime = config.readingTime,
+            refreshedZone = zone,
+            // Inert while arranging, like a tile: every tap then belongs to
+            // the grid and the ground around it.
+            onOpenDetail = onOpenDetail?.takeIf { !arranging },
+        )
     }
 }
 
@@ -544,6 +553,9 @@ fun ObservedLine(
     /** The clock the refreshed time reads in: the screen's, since the fetch
      * happened on the phone, not at the station. */
     refreshedZone: TimeZone = zone,
+    /** Opens the reading-time sheet ([Details.ofReadingTime]) on a tap. Null
+     * leaves the line plain text: tap-for-details off, or arranging. */
+    onOpenDetail: ((Detail) -> Unit)? = null,
     /** The wall clock, injectable so a test can decide when "now" is — the
      * defects this line has had were all in *when* it read the clock, which is
      * untestable while the read is hard-wired. Last, so a test's trailing
@@ -569,15 +581,34 @@ fun ObservedLine(
         }
     }
     val conventions = LocalConventions.current
+    val observedTime = observedLabel(snapshot, zone, conventions)
+    // A forecast hour has a time it is FOR, not an age (see the ticker).
+    val observedAge = observedAt?.takeIf { !snapshot.fromForecast }?.let { ObservationAge.label(it, now) }
+    val refreshedTime = fetchedAt?.let { conventions.clock(it, refreshedZone) }
+    val refreshedAge = fetchedAt?.let { ObservationAge.label(it, now) }
     val lines =
         shown.render(
             fromForecast = snapshot.fromForecast,
-            observedTime = observedLabel(snapshot, zone, conventions),
-            observedAge = observedAt?.let { ObservationAge.label(it, now) },
-            refreshedTime = fetchedAt?.let { conventions.clock(it, refreshedZone) },
-            refreshedAge = fetchedAt?.let { ObservationAge.label(it, now) },
+            observedTime = observedTime,
+            observedAge = observedAge,
+            refreshedTime = refreshedTime,
+            refreshedAge = refreshedAge,
         )
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier =
+            if (onOpenDetail == null) {
+                Modifier
+            } else {
+                Modifier
+                    .testTag("reading-time")
+                    .clickable(onClickLabel = stringResource(Res.string.home_reading_time_details)) {
+                        onOpenDetail(
+                            Details.ofReadingTime(snapshot, observedTime, observedAge, refreshedTime, refreshedAge),
+                        )
+                    }
+            },
+    ) {
         lines.forEach { line ->
             Text(
                 text = line,

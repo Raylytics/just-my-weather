@@ -60,6 +60,9 @@ data class CurrentObservation(
      * weather station on a dry hour, which is when NWS leaves the hour's
      * precipitation out rather than writing 0. */
     val reportsNoWeather: Boolean = false,
+    /** The station's identifier ("KNUQ") and its name, as NWS gives them. */
+    val stationId: String? = null,
+    val stationName: String? = null,
 )
 
 /**

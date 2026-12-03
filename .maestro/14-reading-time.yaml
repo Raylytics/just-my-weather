@@ -23,6 +23,16 @@ appId: io.raylytics.justmyweather
 - assertNotVisible:
     text: "Observed .*"
 
+# A tap on the line opens what it means and where the reading came from.
+- tapOn:
+    id: "reading-time"
+- assertVisible: "Reading time"
+- assertVisible: "Source"
+- assertVisible:
+    text: ".*Refreshed is when.*"
+- back
+- assertNotVisible: "Source"
+
 # Both: the observed line joins the refreshed one.
 - tapOn: "App Settings"
 - assertVisible: "App settings"

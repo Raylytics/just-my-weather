@@ -61,6 +61,8 @@ class NwsClient(
             // Null when the station omits a timestamp — never substitute the
             // current clock, which would render absent data as freshly observed.
             observedAt = props.timestamp?.let(Instant::parse),
+            stationId = props.stationId?.takeIf(String::isNotBlank) ?: stationId,
+            stationName = props.stationName?.takeIf(String::isNotBlank),
             temperatureF = Units.toFahrenheit(temp?.value, temp?.unitCode ?: ""),
             precipitationIn = Units.toInches(precip?.value, precip?.unitCode ?: ""),
             windMph = Units.toMph(wind?.value, wind?.unitCode ?: ""),

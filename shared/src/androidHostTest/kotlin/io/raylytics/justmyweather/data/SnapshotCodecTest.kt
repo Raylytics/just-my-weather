@@ -40,6 +40,16 @@ class SnapshotCodecTest {
     }
 
     @Test
+    fun `the station survives the round trip, and a reading without one encodes as before`() {
+        val named = entry.copy(snapshot = entry.snapshot.copy(stationId = "KNUQ", stationName = "Moffett Field"))
+        val decoded = SnapshotCodec.decode(SnapshotCodec.encode(named))!!.snapshot
+        assertEquals("KNUQ", decoded.stationId)
+        assertEquals("Moffett Field", decoded.stationName)
+        val plain = SnapshotCodec.encode(entry.copy(snapshot = entry.snapshot.copy(stationId = null)))
+        assertFalse("station" in plain, plain)
+    }
+
+    @Test
     fun `feels-like survives the round trip and an older entry reads as absent`() {
         val hot = entry.copy(snapshot = entry.snapshot.copy(feelsLikeF = 101.5))
         assertEquals(101.5, SnapshotCodec.decode(SnapshotCodec.encode(hot))!!.snapshot.feelsLikeF)

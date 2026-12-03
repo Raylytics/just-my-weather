@@ -165,6 +165,25 @@ class NwsClientTest {
     }
 
     @Test
+    fun `getObservation names its station, falling back to the id it asked for`() = runTest {
+        val (client, _) =
+            client(
+                HttpResult(
+                    200,
+                    """{"properties":{"stationId":"KNUQ","stationName":"Mountain View, Moffett Field"}}""",
+                    null,
+                ),
+                HttpResult(200, """{"properties":{}}""", null),
+            )
+        val named = client.getObservation("KNUQ")
+        assertEquals("KNUQ", named.stationId)
+        assertEquals("Mountain View, Moffett Field", named.stationName)
+        val bare = client.getObservation("KSJC")
+        assertEquals("KSJC", bare.stationId)
+        assertNull(bare.stationName)
+    }
+
+    @Test
     fun `a station that describes the sky with nothing falling reports no weather`() = runTest {
         fun body(extra: String) =
             """{"properties":{"timestamp":"2026-11-12T16:00:00+00:00","textDescription":"Clear"$extra}}"""

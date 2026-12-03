@@ -115,6 +115,63 @@ object Details {
         )
     }
 
+    /**
+     * What a tap on the line under the reading opens: both times, whichever
+     * the line shows, what each means, and where the reading came from. The
+     * times arrive formatted, the same strings the line draws, so the sheet
+     * and the line cannot disagree. A null time is one the reading lacks.
+     */
+    fun ofReadingTime(
+        snapshot: WeatherSnapshot,
+        observedTime: String?,
+        observedAge: String?,
+        refreshedTime: String?,
+        refreshedAge: String?,
+    ): Detail {
+        fun timeAndAge(time: String?, age: String?) = listOfNotNull(time, age).joinToString(" · ").ifEmpty { "—" }
+        val refreshed = DetailRow("Refreshed", timeAndAge(refreshedTime, refreshedAge))
+        val refreshedMeaning =
+            "Refreshed is when the app last fetched the weather, at your “Update every” interval. " +
+                "App Settings → Advanced → Reading time chooses which of the two the glance shows."
+        if (snapshot.fromForecast) {
+            return Detail(
+                title = "Reading time",
+                subtitle = snapshot.locationLabel,
+                rows =
+                    listOf(
+                        DetailRow("Forecast for", observedTime ?: "—"),
+                        refreshed,
+                        DetailRow("Source", "MET Norway forecast"),
+                    ),
+                body =
+                    "No weather station reports here, so the reading is MET Norway's forecast for the hour, " +
+                        "not a measurement. " + refreshedMeaning,
+            )
+        }
+        val station =
+            when {
+                snapshot.stationName != null && snapshot.stationId != null ->
+                    "${snapshot.stationName} (${snapshot.stationId})"
+                else -> snapshot.stationName ?: snapshot.stationId
+            }
+        return Detail(
+            title = "Reading time",
+            subtitle = snapshot.locationLabel,
+            rows =
+                listOfNotNull(
+                    DetailRow("Observed", timeAndAge(observedTime, observedAge)),
+                    refreshed,
+                    station?.let { DetailRow("Station", it) },
+                    DetailRow("Source", "National Weather Service"),
+                ),
+            body =
+                "Observed is when the weather station nearest this place took the reading. Stations report " +
+                    "on their own schedule, often hourly, so this time can stay put across several refreshes. " +
+                    "When the station leaves a value out, the next nearest stations fill it in. " +
+                    refreshedMeaning,
+        )
+    }
+
     private fun ofObservation(
         module: ModuleValue,
         snapshot: WeatherSnapshot,

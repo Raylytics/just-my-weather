@@ -10,6 +10,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.time.Instant
 
@@ -208,5 +209,42 @@ class DetailsTest {
             Details.ofVsYesterday("Vs. yesterday", evening, Conventions.US).rows.first(),
         )
         assertEquals("Not available yet", Details.ofVsYesterday("Vs. yesterday", null, Conventions.US).subtitle)
+    }
+
+    @Test
+    fun `the reading-time sheet gives both times, the station and what each means`() {
+        val reading = snapshot.copy(stationId = "KSDF", stationName = "Louisville International Airport")
+        val detail = Details.ofReadingTime(reading, "7:00 PM", "25 min ago", "7:20 PM", "5 min ago")
+        assertEquals("Reading time", detail.title)
+        assertEquals(
+            listOf(
+                DetailRow("Observed", "7:00 PM · 25 min ago"),
+                DetailRow("Refreshed", "7:20 PM · 5 min ago"),
+                DetailRow("Station", "Louisville International Airport (KSDF)"),
+                DetailRow("Source", "National Weather Service"),
+            ),
+            detail.rows,
+        )
+        assertTrue(detail.body!!.startsWith("Observed is when"))
+        assertTrue("Refreshed is when" in detail.body!!)
+    }
+
+    @Test
+    fun `a reading with no station drops the row, and a forecast reading says it is one`() {
+        val unnamed = Details.ofReadingTime(snapshot, "7:00 PM", null, null, null)
+        assertEquals(listOf("Observed", "Refreshed", "Source"), unnamed.rows.map { it.label })
+        assertEquals("—", unnamed.rows[1].value)
+
+        val forecast = snapshot.copy(fromForecast = true)
+        val detail = Details.ofReadingTime(forecast, "7:00 PM", null, "7:20 PM", "5 min ago")
+        assertEquals(
+            listOf(
+                DetailRow("Forecast for", "7:00 PM"),
+                DetailRow("Refreshed", "7:20 PM · 5 min ago"),
+                DetailRow("Source", "MET Norway forecast"),
+            ),
+            detail.rows,
+        )
+        assertTrue(detail.body!!.startsWith("No weather station reports here"))
     }
 }
