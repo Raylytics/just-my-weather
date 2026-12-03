@@ -209,7 +209,6 @@ fun App(
                 onSetDensity = customizeViewModel::setDensity,
                 onSetTapForDetails = customizeViewModel::setTapForDetails,
                 onSetTimesIn = customizeViewModel::setTimesIn,
-                onSetReadingTime = customizeViewModel::setReadingTime,
                 onSetDefaultForecastMode = customizeViewModel::setDefaultForecastMode,
                 onSetDailyStyle = customizeViewModel::setDailyStyle,
                 onSetHourlyHours = customizeViewModel::setHourlyHours,
@@ -256,7 +255,12 @@ fun App(
                     ),
                     savedPlaces.places.size.takeIf { it > 0 }?.let { stringResource(Res.string.app_saved, it) },
                 ).joinToString(" · ")
+            // Reading time is stored with the glance's layout (ViewConfig), so
+            // it is read and written through Customize's view model.
+            val glanceConfig by customizeViewModel.config.collectAsStateWithLifecycle()
             AppSettingsScreen(
+                readingTime = glanceConfig.readingTime,
+                onSetReadingTime = customizeViewModel::setReadingTime,
                 gadgetbridgeEnabled = gadgetbridgeEnabled,
                 onSetGadgetbridgeEnabled = appSettingsViewModel::setGadgetbridgeEnabled,
                 gadgetbridgeStatus = gadgetbridgeStatus,

@@ -521,7 +521,7 @@ fun ObservedLine(
      * in flight — formatting it at the new place's offset would put a time
      * on it that never happened. The screen passes the user's choice. */
     zone: TimeZone = snapshot.zone ?: TimeZone.currentSystemDefault(),
-    /** Which time the line shows (Customize → Reading time). Observed here,
+    /** Which time the line shows (App Settings → Advanced → Reading time). Observed here,
      * the line's original meaning; the glance passes the user's choice. */
     readingTime: ReadingTime = ReadingTime.OBSERVED,
     /** The clock the refreshed time reads in: the screen's, since the fetch

@@ -11,8 +11,11 @@ package io.raylytics.justmyweather.view
  * every" interval. Refreshed is the default, because it is the one that
  * answers "is the app keeping up?" at a glance.
  *
+ * Stored with the glance's layout (ViewConfig), but set in App Settings →
+ * Advanced: it is a choice most people never need to make.
+ *
  * [key] is the stable persistence token — never rename it. [label] is the
- * chip text on the customize screen.
+ * chip text in App Settings.
  */
 enum class ReadingTime(val key: String, val label: String) {
     OBSERVED("observed", "Observed"),

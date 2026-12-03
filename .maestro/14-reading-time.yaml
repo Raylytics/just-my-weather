@@ -1,6 +1,6 @@
 # Reading time: the line under the reading shows when the app last fetched
 # ("Refreshed", the default), when the station took the reading ("Observed"),
-# or both. Customize → Reading time, on both platforms.
+# or both. App Settings → Advanced → Reading time, on both platforms.
 #
 # The glance's own text is what changes, so that is what this asserts: the
 # default line, then both lines once "Both" is chosen, then the observed line
@@ -24,18 +24,17 @@ appId: io.raylytics.justmyweather
     text: "Observed .*"
 
 # Both: the observed line joins the refreshed one.
-- tapOn: "Customize"
-- extendedWaitUntil:
-    visible: "Customize view"
-    timeout: 10000
+- tapOn: "App Settings"
+- assertVisible: "App settings"
+# Advanced is folded behind its switch while nothing in it is changed.
 - scrollUntilVisible:
     element:
-      id: "section_reading_time"
+      id: "advanced-toggle"
     direction: DOWN
     timeout: 20000
     centerElement: true
 - tapOn:
-    id: "section_reading_time"
+    id: "advanced-toggle"
 - scrollUntilVisible:
     element:
       id: "reading_time_both"
@@ -53,18 +52,10 @@ appId: io.raylytics.justmyweather
     text: "Observed .*"
 
 # Observed alone: the refreshed line goes.
-- tapOn: "Customize"
-- extendedWaitUntil:
-    visible: "Customize view"
-    timeout: 10000
-- scrollUntilVisible:
-    element:
-      id: "section_reading_time"
-    direction: DOWN
-    timeout: 20000
-    centerElement: true
-- tapOn:
-    id: "section_reading_time"
+- tapOn: "App Settings"
+- assertVisible: "App settings"
+# No tap on the switch this time: with Both chosen, Advanced opens by
+# itself, so a setting that is doing something is never hidden.
 - scrollUntilVisible:
     element:
       id: "reading_time_observed"

@@ -68,6 +68,8 @@ import io.raylytics.justmyweather.resources.settings_privacy_policy
 import io.raylytics.justmyweather.resources.settings_purchase_pending_banner
 import io.raylytics.justmyweather.resources.settings_purchase_pending_banner_ios
 import io.raylytics.justmyweather.resources.settings_rate_just_my_weather
+import io.raylytics.justmyweather.resources.settings_reading_time
+import io.raylytics.justmyweather.resources.settings_reading_time_detail
 import io.raylytics.justmyweather.resources.settings_remove_ads
 import io.raylytics.justmyweather.resources.settings_remove_ads_2
 import io.raylytics.justmyweather.resources.settings_restore_purchases
@@ -94,6 +96,7 @@ import io.raylytics.justmyweather.resources.settings_where_law_asks_first
 import io.raylytics.justmyweather.ui.home.ObservationAge
 import io.raylytics.justmyweather.ui.theme.LocalConventions
 import io.raylytics.justmyweather.ui.theme.chipBorder
+import io.raylytics.justmyweather.view.ReadingTime
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -107,6 +110,9 @@ import kotlin.time.Clock
  */
 @Composable
 fun AppSettingsScreen(
+    /** Which time the line under the reading shows (Advanced). */
+    readingTime: ReadingTime,
+    onSetReadingTime: (ReadingTime) -> Unit,
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
     /** What the hand-off last did, shown under its switch while it is on. */
@@ -204,19 +210,17 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(top = 16.dp),
                 )
-                // Gadgetbridge is an Android app; the hand-off has no iOS
-                // counterpart (docs/PARITY.md, "Dropped").
-                if (currentPlatform == Platform.ANDROID) {
-                    AdvancedSection(
-                        gadgetbridgeEnabled = gadgetbridgeEnabled,
-                        onSetGadgetbridgeEnabled = onSetGadgetbridgeEnabled,
-                        gadgetbridgeStatus = gadgetbridgeStatus,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
+                AdvancedSection(
+                    readingTime = readingTime,
+                    onSetReadingTime = onSetReadingTime,
+                    gadgetbridgeEnabled = gadgetbridgeEnabled,
+                    onSetGadgetbridgeEnabled = onSetGadgetbridgeEnabled,
+                    gadgetbridgeStatus = gadgetbridgeStatus,
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
                 AboutSection(version = version)
             }
         }
@@ -476,14 +480,19 @@ private fun StoreNote(status: RemoveAdsStatus) {
  */
 @Composable
 private fun AdvancedSection(
+    readingTime: ReadingTime,
+    onSetReadingTime: (ReadingTime) -> Unit,
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
     gadgetbridgeStatus: GadgetbridgeStatus,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    // Keyed on the value, not read once: the stored setting arrives a frame
-    // after the screen does, so an initial value would always read "off".
-    LaunchedEffect(gadgetbridgeEnabled) { if (gadgetbridgeEnabled) expanded = true }
+    // Keyed on the values, not read once: the stored settings arrive a frame
+    // after the screen does, so an initial value would always read "off". A
+    // Reading time other than the default counts as something switched on.
+    LaunchedEffect(gadgetbridgeEnabled, readingTime) {
+        if (gadgetbridgeEnabled || readingTime != ReadingTime.DEFAULT) expanded = true
+    }
     Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -498,12 +507,53 @@ private fun AdvancedSection(
             )
         }
         if (expanded) {
-            GadgetbridgeToggle(
-                enabled = gadgetbridgeEnabled,
-                onChange = onSetGadgetbridgeEnabled,
-                status = gadgetbridgeStatus,
-            )
+            ReadingTimeChoice(selected = readingTime, onSelect = onSetReadingTime)
+            // Gadgetbridge is an Android app; the hand-off has no iOS
+            // counterpart (docs/PARITY.md, "Dropped").
+            if (currentPlatform == Platform.ANDROID) {
+                GadgetbridgeToggle(
+                    enabled = gadgetbridgeEnabled,
+                    onChange = onSetGadgetbridgeEnabled,
+                    status = gadgetbridgeStatus,
+                )
+            }
         }
+    }
+}
+
+/**
+ * Which time the line under the reading shows: when the app last refreshed
+ * (the default), when the station observed, or both (ReadingTime). Chips,
+ * like "Update every", with the two times explained underneath, since
+ * "observed" and "refreshed" sound alike until they disagree.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadingTimeChoice(
+    selected: ReadingTime,
+    onSelect: (ReadingTime) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(Res.string.settings_reading_time), style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReadingTime.entries.forEach { choice ->
+                FilterChip(
+                    selected = choice == selected,
+                    border = chipBorder(choice == selected),
+                    onClick = { onSelect(choice) },
+                    label = { Text(choice.label) },
+                    modifier = Modifier.testTag("reading_time_${choice.key}"),
+                )
+            }
+        }
+        Text(
+            text = stringResource(Res.string.settings_reading_time_detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

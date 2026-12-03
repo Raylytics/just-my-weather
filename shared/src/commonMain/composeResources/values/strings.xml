@@ -73,8 +73,8 @@
     <string name="customize_safety_alerts">Safety alerts</string>
     <string name="customize_show_fields_care_about">Show the fields you care about, in the order you read them. Size is prominence: the widest, tallest tile is the big one. You can also long-press any tile on the glance to drag and resize it in place.</string>
     <string name="customize_show_times_in">Show times in</string>
-    <string name="customize_reading_time">Reading time</string>
-    <string name="customize_reading_time_detail">The time under the reading. Observed is when the weather station took it; stations report on their own schedule, often hourly. Refreshed is when the app last fetched it, at your “Update every” interval.</string>
+    <string name="settings_reading_time">Reading time</string>
+    <string name="settings_reading_time_detail">The time under the reading. Observed is when the weather station took it; stations report on their own schedule, often hourly. Refreshed is when the app last fetched it, at your “Update every” interval.</string>
     <string name="customize_times_read_in_that_clock">The forecast hours, sun times and observed time read in that clock: the phone's where it is, or the weather's where it is.</string>
     <string name="customize_submit_idea_developer">Submit your idea to the developer.</string>
     <string name="customize_sun_shows_1_day">Sun shows 1 day</string>
