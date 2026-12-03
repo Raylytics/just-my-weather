@@ -190,6 +190,43 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 16, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("cutting hte new build is approved"), internal
+track only. Built from 2ceab2d on `feat/refresh-choices-watch-status`,
+which is NOT pushed, so CI has not run on it. In its place, on that commit:
+verify.sh 650 tests; `scripts/e2e.sh android` (CI's ui path) on the API 35
+emulator, 14/14 flows passed. The instrumented tests in that path were
+skipped, because Evan's phone was also attached over USB and the task
+cannot be pinned to one device; they compile in the pre-commit gate.
+Uploaded bundle 33,569,575 bytes.
+
+Tester notes: "0.5.1 test build 16: "Update every" now offers 1, 5, 10,
+15, 30 min or 1 hour (the watch sync in the background stays at 15 min or
+longer); a line under Send to Gadgetbridge shows when weather was last
+sent, or that Gadgetbridge isn't installed; every reading and forecast hour
+sent to a watch now carries a weather code a Bangle.js can read."
+
+Measured on Evan's Pixel 9 over adb before the cut, on versionCode 15:
+the background sync ran on its 15-minute schedule and logged "sent weather
+to nodomain.freeyourgadget.gadgetbridge"; Gadgetbridge's receiver and
+service were up and the watch connected. Evan reports the watch within
+2 F of the app. Gadgetbridge carries whole kelvin, so the watch cannot
+match every whole F (rounding on the watch: my-bangle-2oi).
+
+### Added
+- "Update every" offers 1, 5 and 10 minutes as well. The Gadgetbridge
+  background sync keeps the choice or 15 minutes, whichever is longer.
+- A line under Send to Gadgetbridge: when weather last went out, nothing
+  sent yet, or Gadgetbridge not installed (new key `gadgetbridge_last_sent`).
+
+### Fixed
+- Every slot sent to Gadgetbridge carries an OpenWeatherMap code its
+  Bangle.js link can encode. A missing code became byte 255, which breaks
+  the watch's forecast decode (313e737).
+- The glance does not re-send an unchanged observation within 15 minutes,
+  and a new place goes out at once (2ceab2d, roborev 7929).
+
 ## 0.5.1 — versionCode 15, Play internal 2026-12-01
 
 Cut with Evan's go-ahead ("approved to upload to internal test track"),
