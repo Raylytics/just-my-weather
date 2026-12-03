@@ -31,7 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.intl.Locale
@@ -97,8 +99,8 @@ internal val SUN_TICK = 1.minutes
  * user made it big. Centred in whitespace so the glance is readable in
  * well under a second.
  *
- * Arrange mode is session UI, not app state: long-pressing a module starts it,
- * Done or system back ends it, and everything it changes lands in the persisted
+ * Arrange mode is session UI, not app state: long-pressing a module or empty
+ * ground starts it, Done, system back or a tap on empty ground ends it, and everything it changes lands in the persisted
  * ViewConfig through [onResizeModule]/[onMoveModule] — so there is nothing to save
  * on exit and nothing lost if the process dies mid-arrange.
  */
@@ -118,6 +120,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     var arranging by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     // Back leaves arrange mode before it leaves the screen — the launcher's
     // contract, and the gesture a wiggling grid teaches you to expect.
     BackHandler(enabled = arranging) { arranging = false }
@@ -144,15 +147,29 @@ fun HomeScreen(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        // A tap on empty ground leaves arrange mode, as it
-                        // does on a launcher. Anything that handles its own
-                        // tap — a tile, the place name, a chip, Done — has
-                        // consumed it before it reaches here, so this only
-                        // ever sees the taps nothing else wanted. Keyed on
-                        // `arranging` so the detector does not exist the rest
-                        // of the time.
-                        .pointerInput(arranging) {
-                            if (arranging) detectTapGestures { arranging = false }
+                        // Empty ground works like a launcher's: a long press
+                        // enters arrange mode, and while arranging a tap
+                        // leaves it. Anything that handles its own tap — a
+                        // tile, the place name, a chip, Done — has consumed
+                        // it before it reaches here, so this only ever sees
+                        // the presses nothing else wanted. A long press on a
+                        // tile is the grid's (it flows straight into a drag);
+                        // if both fire, the grid's came first and set
+                        // `arranging`, so the check below makes this one a
+                        // no-op rather than a second buzz.
+                        .pointerInput(arranging, state is HomeUiState.Ready) {
+                            when {
+                                arranging -> detectTapGestures { arranging = false }
+                                state is HomeUiState.Ready ->
+                                    detectTapGestures(
+                                        onLongPress = {
+                                            if (!arranging) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                arranging = true
+                                            }
+                                        },
+                                    )
+                            }
                         },
                 contentAlignment = Alignment.Center,
             ) {
