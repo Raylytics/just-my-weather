@@ -1,6 +1,6 @@
 package io.raylytics.justmyweather.data.gadgetbridge
 
-import io.raylytics.justmyweather.data.RefreshInterval
+import io.raylytics.justmyweather.data.SentReading
 import io.raylytics.justmyweather.data.WeatherLocation
 import io.raylytics.justmyweather.data.WeatherRepository
 import io.raylytics.justmyweather.data.WeatherSnapshot
@@ -8,7 +8,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.TimeZone
 import okio.IOException
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -47,43 +46,37 @@ class GadgetbridgeExporter(
     private val loadForecast: suspend (WeatherLocation, WeatherSnapshot) -> WatchForecast,
     /** Broadcasts a payload; returns the packages it went to. */
     private val send: (String) -> List<String>,
-    /** Told each time a payload reached at least one Gadgetbridge build, so
-     * App Settings can say when that last happened. */
-    private val recordSent: suspend (Instant) -> Unit = {},
+    /** Which reading went out last, from storage: most sends happen in a
+     * background process that is gone by the next one. */
+    private val lastReading: suspend () -> SentReading? = { null },
+    /** Told each time a payload reached at least one Gadgetbridge build,
+     * with the reading it carried, so the next call can tell whether there
+     * is anything new and App Settings can say when it last happened. */
+    private val recordSent: suspend (Instant, SentReading?) -> Unit = { _, _ -> },
     private val clock: () -> Instant = Clock.System::now,
 ) {
-    // What the last hand-off carried and when, for [export]'s "already sent"
-    // check. In memory on purpose: a new process sends once and learns it.
-    // The place is part of it: two places can share a station, and stations
-    // often report on the same minute (roborev 7929).
-    private var lastPlace: String? = null
-    private var lastObservedAt: Instant? = null
-    private var lastSentAt: Instant? = null
+    // The last reading this process handed on, for when storage will not
+    // answer. Storage is asked first: turning the switch on clears it there.
+    private var lastSent: SentReading? = null
 
     /** Whether a background [sync] is finished or should be tried again. */
     enum class Outcome { DONE, RETRY }
 
     /**
      * Hand on a reading the app has just fetched, unless the watch already
-     * has it: the same observation for the same place is not sent again
-     * within [RESEND_AFTER].
+     * has it.
      *
      * With "Update every" at a minute the glance fetches sixty times an hour
      * and the station reports once or twice. Each hand-off costs the watch a
-     * Bluetooth exchange and three writes to its flash, so the repeats are
-     * skipped; the quarter hour keeps a watch that expires its weather fed.
+     * Bluetooth exchange and three writes to its flash, so only a new
+     * observation, or a different place, goes out. Nothing is lost by
+     * waiting: Gadgetbridge keeps the last payload, and a Bangle.js asks it
+     * for that again on the refresh schedule set in its Weather app, which
+     * is what keeps the watch from expiring it.
      */
     suspend fun export(snapshot: WeatherSnapshot) {
         if (!enabled() || !hasReceiver()) return
-        val observedAt = snapshot.observedAt
-        val sentAt = lastSentAt
-        val alreadySent =
-            observedAt != null &&
-                observedAt == lastObservedAt &&
-                snapshot.locationLabel == lastPlace &&
-                sentAt != null &&
-                clock() - sentAt < RESEND_AFTER
-        if (alreadySent) return
+        if (alreadySent(snapshot)) return
         deliver(snapshot, locate())
     }
 
@@ -101,8 +94,24 @@ class GadgetbridgeExporter(
             } catch (_: Exception) {
                 return Outcome.DONE // not transient: wait for the next period
             }
-        deliver(snapshot, location)
+        // The same check as [export], before the forecast is fetched: the
+        // background sync runs every quarter hour and most stations report
+        // hourly.
+        if (!alreadySent(snapshot)) deliver(snapshot, location)
         return Outcome.DONE
+    }
+
+    private suspend fun alreadySent(snapshot: WeatherSnapshot): Boolean {
+        val reading = SentReading.of(snapshot) ?: return false
+        val last =
+            try {
+                lastReading()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                lastSent
+            }
+        return reading == last
     }
 
     private suspend fun deliver(snapshot: WeatherSnapshot, location: WeatherLocation) {
@@ -119,22 +128,15 @@ class GadgetbridgeExporter(
         val now = clock()
         val payload = GadgetbridgeWeather.payloadFor(snapshot, forecast, now) ?: return
         if (send(payload).isEmpty()) return
-        lastPlace = snapshot.locationLabel
-        lastObservedAt = snapshot.observedAt
-        lastSentAt = now
+        val reading = SentReading.of(snapshot)
+        lastSent = reading
         // Best-effort: a store that will not write must not undo a send.
         try {
-            recordSent(now)
+            recordSent(now, reading)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
         }
-    }
-
-    companion object {
-        /** How long an unchanged reading waits before it is handed on again:
-         * the same quarter hour background work is held to. */
-        val RESEND_AFTER = RefreshInterval.BACKGROUND_FLOOR.minutes
     }
 }
 

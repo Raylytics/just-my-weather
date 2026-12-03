@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.data.gadgetbridge
 
+import io.raylytics.justmyweather.data.SentReading
 import io.raylytics.justmyweather.data.WeatherLocation
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import kotlinx.coroutines.test.runTest
@@ -49,6 +50,11 @@ class GadgetbridgeExporterTest {
         val sent = mutableListOf<String>()
         val recorded = mutableListOf<Instant>()
         var clock = Instant.parse("2026-12-01T18:00:00Z")
+
+        // What storage holds, shared by every exporter built on these calls:
+        // a second exporter is a later process.
+        var stored: SentReading? = null
+        var storageBroken = false
     }
 
     private fun exporter(
@@ -73,7 +79,15 @@ class GadgetbridgeExporterTest {
             calls.sent += payload
             listOf("nodomain.freeyourgadget.gadgetbridge")
         },
-        recordSent = { calls.recorded += it },
+        lastReading = {
+            check(!calls.storageBroken) { "disk" }
+            calls.stored
+        },
+        recordSent = { at, reading ->
+            calls.recorded += at
+            check(!calls.storageBroken) { "disk" }
+            calls.stored = reading
+        },
         clock = { calls.clock },
     )
 
@@ -157,20 +171,58 @@ class GadgetbridgeExporterTest {
     }
 
     @Test
-    fun `the same observation is not handed on again within a quarter hour`() = runTest {
+    fun `the same observation is never handed on twice`() = runTest {
         // "Update every" at a minute: the glance fetches each minute and the
-        // station has not reported again. The watch already has this one.
+        // station has not reported again. The watch already has this one,
+        // and its own refresh re-reads Gadgetbridge's copy.
         val calls = Calls()
         val watch = exporter(calls)
         watch.export(reading(55.0))
         calls.clock += 1.minutes
         watch.export(reading(55.0))
+        calls.clock += 45.minutes
+        watch.export(reading(55.0))
+        assertEquals(GadgetbridgeExporter.Outcome.DONE, watch.sync())
+        assertEquals(1, calls.sent.size)
+        assertEquals(1, calls.forecasts)
+    }
+
+    @Test
+    fun `the background sync remembers what went out in an earlier process`() = runTest {
+        // Each quarter-hour run is usually a fresh process: without the
+        // stored reading every run would send.
+        val calls = Calls()
+        exporter(calls).sync()
+        calls.clock += 15.minutes
+        exporter(calls).sync()
+        assertEquals(2, calls.readings)
         assertEquals(1, calls.sent.size)
         assertEquals(1, calls.forecasts)
 
-        // A quarter hour on it goes again: a Bangle.js expires what it holds.
+        // The station reports: the next run sends it.
         calls.clock += 15.minutes
-        watch.export(reading(55.0))
+        exporter(calls, loadReading = { reading(57.0).copy(observedAt = now + 20.minutes) }).sync()
+        assertEquals(2, calls.sent.size)
+    }
+
+    @Test
+    fun `with storage broken, the process still remembers what it sent`() = runTest {
+        val calls = Calls()
+        calls.storageBroken = true
+        val watch = exporter(calls)
+        watch.sync()
+        calls.clock += 15.minutes
+        watch.sync()
+        assertEquals(1, calls.sent.size)
+    }
+
+    @Test
+    fun `a reading with no observation time is always handed on`() = runTest {
+        // It cannot be told from the next one.
+        val calls = Calls()
+        val watch = exporter(calls, loadReading = { reading(55.0).copy(observedAt = null) })
+        watch.sync()
+        watch.sync()
         assertEquals(2, calls.sent.size)
     }
 
@@ -189,7 +241,7 @@ class GadgetbridgeExporterTest {
     fun `a different place is handed on at once, even with the same observation time`() = runTest {
         // Two saved places near one station, or two stations reporting on the
         // same minute: the watch must not keep the last place's name and
-        // forecast for a quarter hour (roborev 7929).
+        // forecast until the station reports again (roborev 7929).
         val calls = Calls()
         val watch = exporter(calls)
         watch.export(reading(55.0))

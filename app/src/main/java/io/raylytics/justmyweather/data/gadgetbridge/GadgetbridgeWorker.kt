@@ -12,11 +12,12 @@ import io.raylytics.justmyweather.JustMyWeatherApp
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps a paired watch current while the app is closed: fetch the reading and
- * hand it to Gadgetbridge as often as the user's "Update every" choice, or
- * every quarter hour when the choice is shorter (RefreshInterval.background),
- * for as long as the hand-off is switched on, and never otherwise. The work itself is [GadgetbridgeExporter.sync]; this is only
- * when it runs.
+ * Keeps a paired watch current while the app is closed: fetch the reading as
+ * often as the user's "Update every" choice, or every quarter hour when the
+ * choice is shorter (RefreshInterval.background), and hand it to Gadgetbridge
+ * if the station has reported since the last one, for as long as the hand-off
+ * is switched on, and never otherwise. The work itself is
+ * [GadgetbridgeExporter.sync]; this is only when it runs.
  *
  * Shaped like AlertWorker on purpose, so the app's two periodic jobs read the
  * same way.

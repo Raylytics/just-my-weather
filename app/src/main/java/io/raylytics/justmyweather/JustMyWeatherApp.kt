@@ -103,6 +103,7 @@ class AppContainer private constructor(
             loadReading = { weatherRepository.load(it, remember = false) },
             loadForecast = { location, snapshot -> weatherRepository.watchForecast(location, snapshot) },
             send = gadgetbridgeBroadcaster::send,
+            lastReading = gadgetbridgeSettingsRepository::lastReading,
             recordSent = gadgetbridgeSettingsRepository::recordSent,
         )
 
