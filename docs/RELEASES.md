@@ -190,6 +190,31 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 19, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+02d1185 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (654 tests). Before the push, on a462b29: Maestro
+`14-reading-time` and `00-smoke` passed on the API 35 emulator; the iOS
+target compiled, iOS Maestro not run. Uploaded bundle 33,606,590 bytes.
+
+Tester notes: "0.5.1 test build 19: new Customize > Reading time choice
+for the line under the temperature: Refreshed (when the app last fetched,
+the default), Observed (when the weather station took the reading), or
+both. Outside the US a forecast reading still says it is a forecast."
+
+### Added
+- Customize → Reading time: Refreshed (default), Observed, or Both under
+  the reading (a462b29). New defaulted view-config field `readingTime`; a
+  layout saved earlier reads as Refreshed. The fetch time is
+  `WeatherSnapshot.fetchedAt`; a remembered reading takes the cache's save
+  time.
+
+### Fixed
+- A forecast reading (outside NWS territory) keeps "Forecast for … ·
+  MET Norway" under every choice (02d1185, roborev 7950).
+
 ## 0.5.1 — versionCode 18, Play internal 2026-12-03
 
 Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
