@@ -215,6 +215,10 @@
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_dismiss">Got it</string>
     <string name="whats_new_open_customize">Open Customize</string>
+    <string name="whats_new_0_5_1_updates_title">Choose how often it updates</string>
+    <string name="whats_new_0_5_1_updates_body">App Settings → Update every, from every minute to every hour.</string>
+    <string name="whats_new_0_5_1_reading_time_title">See when it last refreshed</string>
+    <string name="whats_new_0_5_1_reading_time_body">The line under the temperature shows when the app last fetched the weather. App Settings → Advanced → Reading time switches it to the weather station's time, or both.</string>
     <string name="whats_new_0_5_0_preview_title">See a module before you place it</string>
     <string name="whats_new_0_5_0_preview_body">Open any module in Customize and switch on Preview: it is drawn with your weather, just as the glance will draw it, and it changes as you change its settings.</string>
     <string name="whats_new_0_5_0_yesterday_title">How today compares with yesterday</string>
