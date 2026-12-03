@@ -150,6 +150,9 @@
     <string name="settings_restore_purchases">Restore purchases</string>
     <string name="settings_restore_purchases_detail">Bought it before, on this Google account? Ask Google Play again.</string>
     <string name="settings_restore_purchases_detail_ios">Bought it on another device, or before a reinstall? Ask the App Store again.</string>
+    <string name="settings_gadgetbridge_last_sent">Last sent %1$s</string>
+    <string name="settings_gadgetbridge_not_installed">Gadgetbridge isn't installed on this phone, so nothing is sent.</string>
+    <string name="settings_gadgetbridge_nothing_sent">Nothing sent yet.</string>
     <string name="settings_send_gadgetbridge">Send to Gadgetbridge</string>
     <string name="settings_updates">Weather updates</string>
     <string name="settings_update_every">Update every</string>

@@ -10,6 +10,7 @@ import okio.IOException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -46,6 +47,8 @@ class GadgetbridgeExporterTest {
         var readings = 0
         var forecasts = 0
         val sent = mutableListOf<String>()
+        val recorded = mutableListOf<Instant>()
+        var clock = Instant.parse("2026-12-01T18:00:00Z")
     }
 
     private fun exporter(
@@ -70,7 +73,8 @@ class GadgetbridgeExporterTest {
             calls.sent += payload
             listOf("nodomain.freeyourgadget.gadgetbridge")
         },
-        clock = { now },
+        recordSent = { calls.recorded += it },
+        clock = { calls.clock },
     )
 
     private fun kelvin(payload: String, field: String) =
@@ -137,5 +141,47 @@ class GadgetbridgeExporterTest {
         assertEquals(0, calls.readings)
         assertEquals(0, calls.forecasts)
         assertTrue(calls.sent.isEmpty())
+    }
+
+    @Test
+    fun `each hand-off that reaches Gadgetbridge is recorded, for App Settings to show`() = runTest {
+        val calls = Calls()
+        exporter(calls).sync()
+        assertEquals(listOf(now), calls.recorded)
+
+        // Nothing went anywhere, so nothing is claimed.
+        val none = Calls()
+        exporter(none, installed = false).sync()
+        exporter(none, enabled = false).sync()
+        assertTrue(none.recorded.isEmpty())
+    }
+
+    @Test
+    fun `the same observation is not handed on again within a quarter hour`() = runTest {
+        // "Update every" at a minute: the glance fetches each minute and the
+        // station has not reported again. The watch already has this one.
+        val calls = Calls()
+        val watch = exporter(calls)
+        watch.export(reading(55.0))
+        calls.clock += 1.minutes
+        watch.export(reading(55.0))
+        assertEquals(1, calls.sent.size)
+        assertEquals(1, calls.forecasts)
+
+        // A quarter hour on it goes again: a Bangle.js expires what it holds.
+        calls.clock += 15.minutes
+        watch.export(reading(55.0))
+        assertEquals(2, calls.sent.size)
+    }
+
+    @Test
+    fun `a new observation is handed on at once`() = runTest {
+        val calls = Calls()
+        val watch = exporter(calls)
+        watch.export(reading(55.0))
+        calls.clock += 1.minutes
+        watch.export(reading(57.0).copy(observedAt = now + 1.minutes))
+        assertEquals(2, calls.sent.size)
+        assertEquals(287, kelvin(calls.sent.last(), "currentTemp"))
     }
 }

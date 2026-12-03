@@ -10,6 +10,12 @@
 # there is no receiver, and installing one to prove delivery is beyond a UI
 # flow. The payload is covered exhaustively by GadgetbridgeWeatherTest, and
 # the toggle-to-broadcast wiring by the app's own log line.
+#
+# What IS asserted about the far side: with the switch on and no Gadgetbridge
+# on the device, the status line under the switch says so. That line is how a
+# user finds out the hand-off has nowhere to go, since a broadcast gets no
+# reply. "Last sent" needs a real Gadgetbridge and is covered by
+# GadgetbridgeExporterTest and GadgetbridgeSettingsRepositoryTest.
 appId: io.raylytics.justmyweather
 # Gadgetbridge is an Android app; iOS has no hand-off (docs/PARITY.md).
 tags:
@@ -65,6 +71,11 @@ tags:
       - assertVisible:
           id: "gadgetbridge-toggle"
           checked: true
+# On, with nothing installed to receive: the line under the switch says so.
+- scrollUntilVisible:
+    element:
+      id: "gadgetbridge-status"
+- assertVisible: "Gadgetbridge isn't installed on this phone, so nothing is sent."
 # Advanced opens itself when something inside it is on, so an active
 # hand-off is never hidden.
 - tapOn: "Done"

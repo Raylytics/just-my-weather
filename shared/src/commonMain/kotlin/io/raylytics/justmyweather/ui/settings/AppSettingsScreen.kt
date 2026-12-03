@@ -48,6 +48,9 @@ import io.raylytics.justmyweather.resources.settings_banner_appears_once_app
 import io.raylytics.justmyweather.resources.settings_change_what_agreed_about
 import io.raylytics.justmyweather.resources.settings_checking_google_play
 import io.raylytics.justmyweather.resources.settings_checking_google_play_ios
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_last_sent
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_not_installed
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_nothing_sent
 import io.raylytics.justmyweather.resources.settings_hands_each_new_reading
 import io.raylytics.justmyweather.resources.settings_help
 import io.raylytics.justmyweather.resources.settings_if_has_earned_place
@@ -88,9 +91,13 @@ import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm
 import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm_ios
 import io.raylytics.justmyweather.resources.settings_weather_data_from_us
 import io.raylytics.justmyweather.resources.settings_where_law_asks_first
+import io.raylytics.justmyweather.ui.home.ObservationAge
+import io.raylytics.justmyweather.ui.theme.LocalConventions
 import io.raylytics.justmyweather.ui.theme.chipBorder
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 /**
  * Settings that are about the app, not the canvas. Customize is for what the
@@ -102,6 +109,8 @@ import org.jetbrains.compose.resources.stringResource
 fun AppSettingsScreen(
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
+    /** What the hand-off last did, shown under its switch while it is on. */
+    gadgetbridgeStatus: GadgetbridgeStatus,
     /** "Update every", in minutes: one of RefreshInterval.CHOICES. */
     refreshMinutes: Int,
     onSetRefreshMinutes: (Int) -> Unit,
@@ -201,6 +210,7 @@ fun AppSettingsScreen(
                     AdvancedSection(
                         gadgetbridgeEnabled = gadgetbridgeEnabled,
                         onSetGadgetbridgeEnabled = onSetGadgetbridgeEnabled,
+                        gadgetbridgeStatus = gadgetbridgeStatus,
                     )
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -468,6 +478,7 @@ private fun StoreNote(status: RemoveAdsStatus) {
 private fun AdvancedSection(
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
+    gadgetbridgeStatus: GadgetbridgeStatus,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     // Keyed on the value, not read once: the stored setting arrives a frame
@@ -487,7 +498,11 @@ private fun AdvancedSection(
             )
         }
         if (expanded) {
-            GadgetbridgeToggle(enabled = gadgetbridgeEnabled, onChange = onSetGadgetbridgeEnabled)
+            GadgetbridgeToggle(
+                enabled = gadgetbridgeEnabled,
+                onChange = onSetGadgetbridgeEnabled,
+                status = gadgetbridgeStatus,
+            )
         }
     }
 }
@@ -501,6 +516,7 @@ private fun AdvancedSection(
 private fun GadgetbridgeToggle(
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
+    status: GadgetbridgeStatus,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -523,7 +539,40 @@ private fun GadgetbridgeToggle(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (enabled) GadgetbridgeStatusLine(status)
     }
+}
+
+/**
+ * What the hand-off last did, shown only while it is on. A broadcast gets no
+ * reply, so without this line "is my watch being sent anything?" could only
+ * be answered from a computer. Gadgetbridge missing is the one state that
+ * needs the user to do something, so it alone takes the error colour.
+ */
+@Composable
+private fun GadgetbridgeStatusLine(status: GadgetbridgeStatus) {
+    val conventions = LocalConventions.current
+    val text =
+        when (status) {
+            GadgetbridgeStatus.NotInstalled -> stringResource(Res.string.settings_gadgetbridge_not_installed)
+            GadgetbridgeStatus.NothingSent -> stringResource(Res.string.settings_gadgetbridge_nothing_sent)
+            is GadgetbridgeStatus.Sent -> {
+                val at = conventions.clock(status.at, TimeZone.currentSystemDefault())
+                val age = ObservationAge.label(status.at, Clock.System.now())
+                listOfNotNull(stringResource(Res.string.settings_gadgetbridge_last_sent, at), age).joinToString(" · ")
+            }
+        }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color =
+            if (status == GadgetbridgeStatus.NotInstalled) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        modifier = Modifier.testTag("gadgetbridge-status"),
+    )
 }
 
 /** The ways to reach the developer — the bug-report form and the idea form —

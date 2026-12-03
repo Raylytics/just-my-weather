@@ -103,7 +103,12 @@ class AppContainer private constructor(
             loadReading = { weatherRepository.load(it, remember = false) },
             loadForecast = { location, snapshot -> weatherRepository.watchForecast(location, snapshot) },
             send = gadgetbridgeBroadcaster::send,
+            recordSent = gadgetbridgeSettingsRepository::recordSent,
         )
+
+    /** Whether a Gadgetbridge build is installed, for App Settings to say
+     * so when the switch is on and nothing can receive. */
+    fun gadgetbridgeInstalled(): Boolean = gadgetbridgeBroadcaster.hasReceiver()
 
     // The ad and consent ids from app/ads.properties (via BuildConfig); blank
     // or placeholder in a clone without the file, which then runs ad-free.

@@ -230,6 +230,13 @@ fun App(
         Screen.APP_SETTINGS -> {
             BackHandler { screen = Screen.HOME }
             val gadgetbridgeEnabled by appSettingsViewModel.gadgetbridgeEnabled.collectAsStateWithLifecycle()
+            val gadgetbridgeStatus by appSettingsViewModel.gadgetbridgeStatus.collectAsStateWithLifecycle()
+            // Asked each time the screen comes to the front: Gadgetbridge is
+            // installed somewhere else, and the line under its switch should
+            // be right when the user comes back from doing that.
+            LaunchedEffect(lifecycle, appSettingsViewModel) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { appSettingsViewModel.checkGadgetbridge() }
+            }
             val refreshMinutes by appSettingsViewModel.refreshMinutes.collectAsStateWithLifecycle()
             val settingsAdsRemoved by appSettingsViewModel.adsRemoved.collectAsStateWithLifecycle()
             val removeAdsOffer by appSettingsViewModel.removeAdsOffer.collectAsStateWithLifecycle()
@@ -251,6 +258,7 @@ fun App(
             AppSettingsScreen(
                 gadgetbridgeEnabled = gadgetbridgeEnabled,
                 onSetGadgetbridgeEnabled = appSettingsViewModel::setGadgetbridgeEnabled,
+                gadgetbridgeStatus = gadgetbridgeStatus,
                 refreshMinutes = refreshMinutes,
                 onSetRefreshMinutes = appSettingsViewModel::setRefreshMinutes,
                 adsRemoved = settingsAdsRemoved,
