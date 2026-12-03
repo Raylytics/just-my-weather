@@ -546,7 +546,8 @@ private fun FieldRow(
         // Footprint on the glance grid — the non-gesture twin of dragging the
         // tile's corner in arrange mode. Only for shown fields: a hidden field
         // has no tile for the size to describe. Each row offers only the
-        // counts the module can fill: a phrase's width chips start at 2.
+        // counts the module can fill: the sun's and the forecast's width chips
+        // start at 2.
         if (setting.visible) {
             val min = setting.module.minSize
             SizeChips(

@@ -54,7 +54,7 @@ fun JustMyWeatherTheme(
 ) {
     val base = if (themeResolvesToDark(config)) DarkColors else LightColors
     MaterialTheme(
-        colorScheme = base.withAccent(accentColor(config.accent)),
+        colorScheme = base.withAccent(accentColor(config.accent), fallColor(config.accent)),
         typography = appTypography(fontFamily(config.type)),
         content = content,
     )
@@ -80,9 +80,13 @@ fun themeResolvesToDark(config: ThemeConfig): Boolean =
  * (`onPrimary`, purple in the dark scheme). Each is derived here so a new
  * accent recolours all of them at once.
  */
-private fun ColorScheme.withAccent(accent: Color): ColorScheme {
+private fun ColorScheme.withAccent(accent: Color, fall: Color): ColorScheme {
     val tint = accentTint(accent, surface)
     return copy(
+        // The fall colour (see [fallColor]). Material's tertiary role is
+        // otherwise unused here, and its default is the same stray purple.
+        tertiary = fall,
+        onTertiary = onAccent(fall),
         primary = accent,
         onPrimary = onAccent(accent),
         primaryContainer = tint,
@@ -118,6 +122,23 @@ fun accentColor(accent: AccentChoice): Color =
         AccentChoice.SKY -> AccentSky
         AccentChoice.SAGE -> AccentSage
         AccentChoice.VIOLET -> AccentViolet
+    }
+
+/**
+ * The colour a fall is drawn in, beside a rise drawn in the accent: Vs.
+ * yesterday's "↓3°" against its "↑5°". A hue from the other side of the
+ * wheel, from the same palette so it sits at the same calm saturation. The
+ * warm accents fall to sky blue (warmer up, cooler down, which is also how
+ * temperature reads); the cool ones fall to a warm partner. Red against green
+ * is avoided (Sage falls to violet, not rose) since the commonest colour
+ * blindness cannot tell them apart; the arrow carries the direction anyway.
+ */
+fun fallColor(accent: AccentChoice): Color =
+    when (accent) {
+        AccentChoice.AMBER, AccentChoice.TANGERINE, AccentChoice.ROSE -> AccentSky
+        AccentChoice.SKY -> AccentTangerine
+        AccentChoice.SAGE -> AccentViolet
+        AccentChoice.VIOLET -> Accent
     }
 
 @Composable

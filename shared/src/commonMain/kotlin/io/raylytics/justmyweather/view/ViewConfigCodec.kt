@@ -186,11 +186,23 @@ object ViewConfigCodec {
         val stored =
             when {
                 columns != null || rows != null -> ModuleSize(columns ?: default.columns, rows ?: default.rows)
-                span != null -> legacySize(span, module)
+                // Clamped to the floor those configs were always drawn at, so
+                // a layout the user never touched since does not change shape
+                // when a module's minimum later drops.
+                span != null -> legacySize(span, module).clamp(module.legacyMinSize)
                 else -> default
             }
         return stored.clamp(module.minSize)
     }
+
+    /**
+     * The minimum a module had while configs still stored a width token.
+     * Conditions stopped at two cells then (it reaches one cell now), and
+     * every legacy config with it narrowed has been drawn at 2×1 since.
+     * Vs. yesterday came after the tokens, so only Conditions differs.
+     */
+    private val ModuleKey.legacyMinSize: ModuleSize
+        get() = if (field == WeatherField.CONDITIONS) ModuleSize(2, 1) else minSize
 
     /**
      * A width-only config's footprint. Widths carry over as columns. Rows did

@@ -1017,7 +1017,15 @@ private fun ModuleTile(
                         zone = content.zone,
                         arranging = arranging,
                     )
-                is ModuleContent.Table -> TableModuleContent(content.rows, content.text)
+                is ModuleContent.Table ->
+                    TableModuleContent(
+                        rows = content.rows,
+                        text = content.text,
+                        changeColumn = content.changeColumn,
+                        // One cell wide has no room for the names; the
+                        // rows' order (high over low) says which is which.
+                        showNames = module.size.columns > 1,
+                    )
                 // Handled above: the forecast takes the whole shell.
                 is ModuleContent.Forecast -> Unit
             }

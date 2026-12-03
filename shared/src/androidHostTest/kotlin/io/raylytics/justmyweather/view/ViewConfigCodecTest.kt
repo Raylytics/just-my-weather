@@ -131,6 +131,12 @@ class ViewConfigCodecTest {
         val older = """{"items":[{"key":"sun","visible":true}]}"""
         assertFalse(ViewConfigCodec.decode(older).items.first { it.module == ModuleKey.Sun }.collapsible)
         // Clamped like the size: a flag the module cannot honour reads as off.
+        // Conditions and Vs. yesterday reach one cell now, but stay foldable:
+        // a fold users saved must survive the update.
+        listOf(reading(WeatherField.CONDITIONS), ModuleKey.VsYesterday).forEach { module ->
+            val stored = """{"items":[{"key":"${module.key}","visible":true,"collapsible":true}]}"""
+            assertTrue(ViewConfigCodec.decode(stored).items.first { it.module == module }.collapsible, module.key)
+        }
         val wind = """{"items":[{"key":"wind","visible":true,"collapsible":true}]}"""
         assertFalse(ViewConfigCodec.decode(wind).items.first { it.module == reading(WeatherField.WIND) }.collapsible)
     }
@@ -339,7 +345,9 @@ class ViewConfigCodecTest {
 
         fun sizeOf(module: ModuleKey) = decoded.items.first { it.module == module }.size
         assertEquals(ModuleSize(4, 2), sizeOf(reading(WeatherField.TEMPERATURE)))
-        // Narrowed below its minimum in the old model's terms: clamped up.
+        // Narrowed below its minimum in the old model's terms: clamped up, to
+        // the 2×1 it has always been drawn at, though Conditions reaches one
+        // cell now (a layout untouched since must not change shape).
         assertEquals(ModuleSize(2, 1), sizeOf(reading(WeatherField.CONDITIONS)))
         assertEquals(ModuleSize(2, 1), sizeOf(ModuleKey.Sun))
         // An unknown token (a size some other build knew) falls back to the
@@ -349,9 +357,9 @@ class ViewConfigCodecTest {
 
     @Test
     fun `a stored size outside what the module can fill is clamped, not rejected`() {
-        val stored = """{"items":[{"key":"conditions","visible":true,"columns":1,"rows":9}]}"""
-        val conditions = ViewConfigCodec.decode(stored).items.first { it.module == reading(WeatherField.CONDITIONS) }
-        assertEquals(ModuleSize(2, ModuleSize.MAX_ROWS), conditions.size)
+        val stored = """{"items":[{"key":"sun","visible":true,"columns":1,"rows":9}]}"""
+        val sun = ViewConfigCodec.decode(stored).items.first { it.module == ModuleKey.Sun }
+        assertEquals(ModuleSize(2, ModuleSize.MAX_ROWS), sun.size)
         // The new pair is what this build writes; the legacy token is not.
         val written = ViewConfigCodec.encode(ViewConfig.DEFAULT)
         assertTrue(written.contains("\"columns\":4"), written)

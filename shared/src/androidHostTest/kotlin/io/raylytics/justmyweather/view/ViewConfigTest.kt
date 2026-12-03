@@ -242,10 +242,11 @@ class ViewConfigTest {
 
     @Test
     fun `resize stops at the module's own minimum and at the lattice`() {
-        // Conditions is prose and will not go below two cells wide, however
-        // small a rectangle the finger draws.
-        val squeezed = ViewConfig.DEFAULT.resize(reading(WeatherField.CONDITIONS), ModuleSize(1, 1))
-        assertEquals(ModuleSize(2, 1), squeezed.items.first { it.module == reading(WeatherField.CONDITIONS) }.size)
+        // Conditions and Vs. yesterday reach a single cell.
+        val conditions = ViewConfig.DEFAULT.resize(reading(WeatherField.CONDITIONS), ModuleSize(1, 1))
+        assertEquals(ModuleSize.CELL, conditions.items.first { it.module == reading(WeatherField.CONDITIONS) }.size)
+        val vs = ViewConfig.DEFAULT.resize(ModuleKey.VsYesterday, ModuleSize(1, 1))
+        assertEquals(ModuleSize.CELL, vs.items.first { it.module == ModuleKey.VsYesterday }.size)
         // Sun needs its pair side by side.
         val sun = ViewConfig.DEFAULT.resize(ModuleKey.Sun, ModuleSize(1, 3))
         assertEquals(ModuleSize(2, 3), sun.items.first { it.module == ModuleKey.Sun }.size)
