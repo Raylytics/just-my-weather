@@ -190,6 +190,25 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 18, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+db77896 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (648 tests). Uploaded bundle 33,569,431 bytes.
+
+Tester notes: "0.5.1 test build 18: the watch now gets the weather on every
+app refresh, at your "Update every" setting (with the app closed, Android
+allows at most every 15 minutes). Build 17's once-an-hour sending is gone."
+
+### Changed
+- Build 17's send-only-on-a-new-observation rule is reverted: Evan wants
+  the watch to follow "Update every". Every glance refresh and every
+  background run now sends; the glance's old 15-minute hold on an
+  unchanged reading is gone too (db77896). Build 17's two keys
+  (`gadgetbridge_last_observed`, `gadgetbridge_last_place`) are no longer
+  read.
+
 ## 0.5.1 — versionCode 17, Play internal 2026-12-03
 
 Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
