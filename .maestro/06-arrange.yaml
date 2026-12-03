@@ -31,7 +31,7 @@ appId: io.raylytics.justmyweather
 # Wait for the glance. Arrange mode is not offered until there is something to
 # arrange, so this also proves the grid rendered.
 - extendedWaitUntil:
-    visible: "Customize"
+    visible: "Customize Modules"
     timeout: 60000
 - assertVisible:
     id: "module_temperature"
@@ -129,7 +129,7 @@ appId: io.raylytics.justmyweather
     permissions:
       all: allow
 - extendedWaitUntil:
-    visible: "Customize"
+    visible: "Customize Modules"
     timeout: 60000
 - assertVisible:
     id: "module_temperature"

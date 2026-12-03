@@ -26,7 +26,7 @@ class SupportMailTest {
     private val diagnostics =
         bugDiagnostics(
             app = app,
-            sourceScreen = "App Settings",
+            sourceScreen = "Settings",
             state = listOf("Gadgetbridge" to "true"),
             logs = listOf("10-02 12:00:00.000 I Weather: fetched"),
             timestamp = "2026-10-02T19:00:00Z",
@@ -47,7 +47,7 @@ class SupportMailTest {
         assertTrue("Version: 0.2.0 (build 7)" in diagnostics)
         assertTrue("Android: 15 (API 35)" in diagnostics)
         assertTrue("Model: Google Pixel 7" in diagnostics)
-        assertTrue("Source screen: App Settings" in diagnostics)
+        assertTrue("Source screen: Settings" in diagnostics)
         assertTrue("Gadgetbridge: true" in diagnostics)
         assertTrue("Weather: fetched" in diagnostics)
         assertTrue("Timestamp: 2026-10-02T19:00:00Z" in diagnostics)
@@ -55,15 +55,15 @@ class SupportMailTest {
 
     @Test
     fun `an empty log is said, not left as a dangling header`() {
-        val noLogs = bugDiagnostics(app, "App Settings", emptyList(), emptyList(), "t")
+        val noLogs = bugDiagnostics(app, "Settings", emptyList(), emptyList(), "t")
         assertTrue(noLogs.endsWith("--- Recent Logs (last 0 lines) ---\n(none)"))
     }
 
     @Test
     fun `an idea carries a short context and no diagnostics`() {
-        val context = ideaContext(app, sourceScreen = "Customize")
+        val context = ideaContext(app, sourceScreen = "Customize Modules")
         assertEquals(
-            "App: Just My Weather 0.2.0 (build 7)\nAndroid: 15\nDevice: Google Pixel 7\nScreen: Customize",
+            "App: Just My Weather 0.2.0 (build 7)\nAndroid: 15\nDevice: Google Pixel 7\nScreen: Customize Modules",
             context,
         )
         val mail = supportMail(SupportKind.IDEA, app, "  A pollen tile  ", context)

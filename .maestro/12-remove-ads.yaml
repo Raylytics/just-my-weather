@@ -21,10 +21,10 @@ appId: io.raylytics.justmyweather
 - runFlow: subflows/consent.yaml
 
 - extendedWaitUntil:
-    visible: "App Settings"
+    visible: "Settings"
     timeout: 60000
-- tapOn: "App Settings"
-- assertVisible: "App settings"
+- tapOn: "Settings"
+- assertVisible: "Settings"
 
 - scrollUntilVisible:
     element:

@@ -16,10 +16,10 @@ appId: io.raylytics.justmyweather
 
 # The preview needs a reading: wait for the glance to have one.
 - extendedWaitUntil:
-    visible: "Customize"
+    visible: "Customize Modules"
     timeout: 60000
-- tapOn: "Customize"
-- assertVisible: "Customize view"
+- tapOn: "Customize Modules"
+- assertVisible: "Customize modules"
 - scrollUntilVisible:
     element:
       id: "field_wind"

@@ -71,8 +71,8 @@ appId: io.raylytics.justmyweather
 # Turning the forecast off takes the tile AND its toggle with it: the calm
 # minimum is the glance by itself, which is what the old "Now" mode meant.
 # The switch is the module's own row in the field list, like every tile's.
-- tapOn: "Customize"
-- assertVisible: "Customize view"
+- tapOn: "Customize Modules"
+- assertVisible: "Customize modules"
 - scrollUntilVisible:
     element:
       id: "toggle_forecast"
@@ -93,7 +93,7 @@ appId: io.raylytics.justmyweather
     id: "module_temperature"
 
 # And it comes back, still framed the way it was left.
-- tapOn: "Customize"
+- tapOn: "Customize Modules"
 - scrollUntilVisible:
     element:
       id: "toggle_forecast"

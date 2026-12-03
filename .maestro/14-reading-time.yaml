@@ -34,8 +34,8 @@ appId: io.raylytics.justmyweather
 - assertNotVisible: "Source"
 
 # Both: the observed line joins the refreshed one.
-- tapOn: "App Settings"
-- assertVisible: "App settings"
+- tapOn: "Settings"
+- assertVisible: "Settings"
 # Advanced is folded behind its switch while nothing in it is changed.
 - scrollUntilVisible:
     element:
@@ -62,8 +62,8 @@ appId: io.raylytics.justmyweather
     text: "Observed .*"
 
 # Observed alone: the refreshed line goes.
-- tapOn: "App Settings"
-- assertVisible: "App settings"
+- tapOn: "Settings"
+- assertVisible: "Settings"
 # No tap on the switch this time: with Both chosen, Advanced opens by
 # itself, so a setting that is doing something is never hidden.
 - scrollUntilVisible:

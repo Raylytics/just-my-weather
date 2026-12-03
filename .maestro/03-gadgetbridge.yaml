@@ -29,10 +29,10 @@ tags:
 - runFlow: subflows/consent.yaml
 
 - extendedWaitUntil:
-    visible: "App Settings"
+    visible: "Settings"
     timeout: 60000
-- tapOn: "App Settings"
-- assertVisible: "App settings"
+- tapOn: "Settings"
+- assertVisible: "Settings"
 
 # The hand-off sits under Advanced, folded away until the switch opens it.
 - assertNotVisible: "Send to Gadgetbridge"
@@ -79,7 +79,7 @@ tags:
 # Advanced opens itself when something inside it is on, so an active
 # hand-off is never hidden.
 - tapOn: "Done"
-- tapOn: "App Settings"
+- tapOn: "Settings"
 - scrollUntilVisible:
     element:
       id: "gadgetbridge-toggle"

@@ -719,10 +719,11 @@ platform difference:
   customization layer has obvious files to drive.
 - **`ui/home/`** — the default glance: `HomeViewModel` exposes a single sealed
   `HomeUiState`; `HomeScreen` renders it.
-- **`ui/settings/`** — App Settings: settings about the app rather than the
-  canvas (the bug-report and idea entries; the Gadgetbridge hand-off, folded
-  under an Advanced switch). Customize stays about what the glance shows and
-  how it looks.
+- **`ui/settings/`** — Settings (named App Settings until 2026-12-03):
+  everything but the look and the modules — Glance (tap for details, which
+  clock, the safety banner), updates, ads, the bug-report and idea entries,
+  and the Gadgetbridge hand-off and Reading time folded under Advanced.
+  Customize Modules is the look (at the top) and the modules.
 - **`widget/`** + **`ui/widget/`** (app; Android only) — home screen widgets: one glance tile
   each. `WidgetConfig` = a `ViewConfig` with one visible module + a
   `ThemeConfig`, so the glance's render, codecs and Customize pickers are

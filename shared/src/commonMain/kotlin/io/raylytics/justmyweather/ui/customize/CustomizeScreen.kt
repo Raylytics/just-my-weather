@@ -46,7 +46,6 @@ import io.raylytics.justmyweather.resources.customize_hidden
 import io.raylytics.justmyweather.resources.customize_look
 import io.raylytics.justmyweather.resources.customize_modules
 import io.raylytics.justmyweather.resources.customize_name
-import io.raylytics.justmyweather.resources.customize_options
 import io.raylytics.justmyweather.resources.customize_order
 import io.raylytics.justmyweather.resources.customize_order_hint
 import io.raylytics.justmyweather.resources.customize_order_hint_full_width
@@ -56,7 +55,6 @@ import io.raylytics.justmyweather.resources.customize_preview_module
 import io.raylytics.justmyweather.resources.customize_preview_waiting
 import io.raylytics.justmyweather.resources.customize_safety_alerts
 import io.raylytics.justmyweather.resources.customize_show_fields_care_about
-import io.raylytics.justmyweather.resources.customize_show_times_in
 import io.raylytics.justmyweather.resources.customize_submit_idea_developer
 import io.raylytics.justmyweather.resources.customize_tap_tile_details
 import io.raylytics.justmyweather.resources.customize_tornado_severe_storm_hurricane
@@ -82,7 +80,6 @@ import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSetting
 import io.raylytics.justmyweather.view.ModuleSize
 import io.raylytics.justmyweather.view.ThemeConfig
-import io.raylytics.justmyweather.view.TimesIn
 import io.raylytics.justmyweather.view.ViewConfig
 import io.raylytics.justmyweather.view.canCollapse
 import io.raylytics.justmyweather.view.renderModule
@@ -102,10 +99,9 @@ private const val RELABEL_DEBOUNCE_MS = 400L
  * arrange mode's drag and tap do, for anyone who can't or won't long-press
  * (docs/modular-v2-evaluation.md, criterion 3).
  *
- * Two groups, in this order: the modules, then everything about the view as
- * a whole (tap-for-details, which clock, the look with its density, where a
- * safety banner sits). The modules lead because they are what people come
- * here to edit; the rest is set once and left.
+ * The look first (theme and density: how the whole glance is drawn), then
+ * the modules. Options about the view that are set once and left (tap for
+ * details, which clock, where a safety banner sits) are in Settings.
  */
 @Composable
 fun CustomizeScreen(
@@ -124,8 +120,6 @@ fun CustomizeScreen(
     onStepUp: (ModuleKey) -> Unit,
     onStepDown: (ModuleKey) -> Unit,
     onSetDensity: (Density) -> Unit,
-    onSetTapForDetails: (Boolean) -> Unit,
-    onSetTimesIn: (TimesIn) -> Unit,
     onSetDefaultForecastMode: (ForecastMode) -> Unit,
     onSetDailyStyle: (DailyStyle) -> Unit,
     onSetHourlyHours: (Int) -> Unit,
@@ -133,7 +127,6 @@ fun CustomizeScreen(
     onSetSunDays: (Int) -> Unit,
     onToggleForecastElement: (ForecastElement) -> Unit,
     onSetForecastTileLayout: (ForecastTileLayout) -> Unit,
-    onSetAlertBannerPosition: (AlertBannerPosition) -> Unit,
     theme: ThemeConfig,
     onThemeChange: (ThemeConfig) -> Unit,
     onSubmitIdea: () -> Unit,
@@ -167,6 +160,39 @@ fun CustomizeScreen(
             // Everything below the header scrolls as one page — the option
             // sections have outgrown a fixed header on small screens.
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                // The look leads: how the whole glance is drawn, then the
+                // modules it draws (Evan, 2026-12-03). The view-wide options
+                // that used to follow the modules (tap for details, which
+                // clock, the safety banner) live in Settings now.
+                // Density lives with the look: both are "how it is drawn",
+                // and a reader setting one is likely to want the other.
+                CollapsibleSection(
+                    title = stringResource(Res.string.customize_look),
+                    summary =
+                        listOf(theme.mood.label, theme.accent.label, theme.type.label, config.density.label)
+                            .joinToString(" · "),
+                    tag = "section_look",
+                ) {
+                    ThemePicker(theme = theme, onChange = onThemeChange, showTitle = false)
+                    Text(
+                        text = stringResource(Res.string.customize_density),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    DensityPicker(selected = config.density, onSelect = onSetDensity, showTitle = false)
+                    // The chips' names alone say little ("Comfortable" than
+                    // what?), so the choice is shown, drawn the way the
+                    // glance will draw it.
+                    Text(
+                        text = stringResource(Res.string.customize_preview),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    DensityPreview(density = config.density)
+                }
+                SectionDivider()
                 GroupHeading(stringResource(Res.string.customize_modules), tag = "group_modules")
                 config.items.forEach { setting ->
                     // Keyed by module so a field's open-or-folded state, and
@@ -232,57 +258,6 @@ fun CustomizeScreen(
                     SectionDivider()
                 }
 
-                // Under the modules, with more air above it than between
-                // folds: the rest is about the view as a whole, set once
-                // and left, and a heading says where the module list ends.
-                GroupHeading(stringResource(Res.string.customize_options), tag = "group_options")
-                TapForDetailsPicker(enabled = config.tapForDetails, onSet = onSetTapForDetails)
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
-                CollapsibleSection(
-                    title = stringResource(Res.string.customize_show_times_in),
-                    summary = config.timesIn.label,
-                    tag = "section_times",
-                ) {
-                    TimesInPicker(timesIn = config.timesIn, onSet = onSetTimesIn, showTitle = false)
-                }
-                SectionDivider()
-                // Density lives with the look: both are "how it is drawn",
-                // and a reader setting one is likely to want the other.
-                CollapsibleSection(
-                    title = stringResource(Res.string.customize_look),
-                    summary =
-                        listOf(theme.mood.label, theme.accent.label, theme.type.label, config.density.label)
-                            .joinToString(" · "),
-                    tag = "section_look",
-                ) {
-                    ThemePicker(theme = theme, onChange = onThemeChange, showTitle = false)
-                    Text(
-                        text = stringResource(Res.string.customize_density),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    DensityPicker(selected = config.density, onSelect = onSetDensity, showTitle = false)
-                    // The chips' names alone say little ("Comfortable" than
-                    // what?), so the choice is shown, drawn the way the
-                    // glance will draw it.
-                    Text(
-                        text = stringResource(Res.string.customize_preview),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    DensityPreview(density = config.density)
-                }
-                SectionDivider()
-                AlertBannerPicker(
-                    position = config.alertBannerPosition,
-                    onSelect = onSetAlertBannerPosition,
-                )
-                SectionDivider()
                 IdeaPrompt(onSubmitIdea = onSubmitIdea)
             }
         }
@@ -317,7 +292,7 @@ private fun IdeaPrompt(onSubmitIdea: () -> Unit) {
  * opinion about.
  */
 @Composable
-private fun AlertBannerPicker(
+internal fun AlertBannerPicker(
     position: AlertBannerPosition,
     onSelect: (AlertBannerPosition) -> Unit,
 ) {
@@ -373,7 +348,7 @@ private fun SizeChips(
  * it. On by default, because the sheet is where the fields a tile has no
  * room for live; off for a screen that should stay inert. */
 @Composable
-private fun TapForDetailsPicker(
+internal fun TapForDetailsPicker(
     enabled: Boolean,
     onSet: (Boolean) -> Unit,
 ) {

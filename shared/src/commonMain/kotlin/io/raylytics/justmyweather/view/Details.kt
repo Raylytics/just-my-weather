@@ -132,7 +132,7 @@ object Details {
         val refreshed = DetailRow("Refreshed", timeAndAge(refreshedTime, refreshedAge))
         val refreshedMeaning =
             "Refreshed is when the app last fetched the weather, at your “Update every” interval. " +
-                "App Settings → Advanced → Reading time chooses which of the two the glance shows."
+                "Settings → Advanced → Reading time chooses which of the two the glance shows."
         if (snapshot.fromForecast) {
             return Detail(
                 title = "Reading time",

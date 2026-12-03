@@ -50,6 +50,7 @@ import io.raylytics.justmyweather.data.nws.ActiveAlert
 import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.common_alerts
 import io.raylytics.justmyweather.resources.common_customize
+import io.raylytics.justmyweather.resources.common_settings
 import io.raylytics.justmyweather.resources.home_change_place
 import io.raylytics.justmyweather.resources.home_done_arranging
 import io.raylytics.justmyweather.resources.home_drag_move_drag_corner
@@ -547,7 +548,7 @@ fun ObservedLine(
      * in flight — formatting it at the new place's offset would put a time
      * on it that never happened. The screen passes the user's choice. */
     zone: TimeZone = snapshot.zone ?: TimeZone.currentSystemDefault(),
-    /** Which time the line shows (App Settings → Advanced → Reading time). Observed here,
+    /** Which time the line shows (Settings → Advanced → Reading time). Observed here,
      * the line's original meaning; the glance passes the user's choice. */
     readingTime: ReadingTime = ReadingTime.OBSERVED,
     /** The clock the refreshed time reads in: the screen's, since the fetch
@@ -672,9 +673,13 @@ private fun ActionBar(
             ) {
                 Text(stringResource(if (refreshing) Res.string.home_refreshing else Res.string.home_refresh))
             }
-            TextButton(onClick = onAppSettings, border = border, contentPadding = padding) { Text("App Settings") }
+            // Customize Modules before Settings: the glance's own controls
+            // first, the app's after (Evan, 2026-12-03).
             TextButton(onClick = onCustomize, border = border, contentPadding = padding) {
                 Text(stringResource(Res.string.common_customize))
+            }
+            TextButton(onClick = onAppSettings, border = border, contentPadding = padding) {
+                Text(stringResource(Res.string.common_settings))
             }
             TextButton(onClick = onAlerts, border = border, contentPadding = padding) {
                 Text(stringResource(Res.string.common_alerts))
@@ -683,7 +688,7 @@ private fun ActionBar(
     }
 }
 
-/** No reading yet and the fetch failed. App Settings stays one tap away:
+/** No reading yet and the fetch failed. Settings stays one tap away:
  * the purchase, Restore purchases and Privacy choices live there and need
  * no weather, and without this a first launch with the weather services
  * failing (or offline) had no way to them at all. App Review looks for the
@@ -706,7 +711,9 @@ private fun ErrorView(
             textAlign = TextAlign.Center,
         )
         TextButton(onClick = onRefresh, border = subtleBorder()) { Text(stringResource(Res.string.home_try_again)) }
-        TextButton(onClick = onAppSettings, border = subtleBorder()) { Text("App Settings") }
+        TextButton(onClick = onAppSettings, border = subtleBorder()) {
+            Text(stringResource(Res.string.common_settings))
+        }
     }
 }
 
