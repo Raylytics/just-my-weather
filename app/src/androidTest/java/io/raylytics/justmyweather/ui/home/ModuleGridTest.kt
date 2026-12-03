@@ -249,12 +249,12 @@ class ModuleGridTest {
 
     @Test
     fun resizeActionsStopAtTheGridAndAtTheModulesMinimum() {
-        // The hero at full width cannot go wider; conditions at its 2-wide
+        // The hero at full width cannot go wider; conditions at its one-cell
         // floor cannot go narrower, and at one row cannot go shorter. An
         // action that would do nothing is absent, not merely ignored.
         show(
             module(WeatherField.TEMPERATURE, 4, 2),
-            module(WeatherField.CONDITIONS, 2),
+            module(WeatherField.CONDITIONS, 1),
         )
         val hero = actionsOn(WeatherField.TEMPERATURE).map { it.label }
         assertTrue("$hero", "Wider" !in hero && "Narrower" in hero && "Taller" in hero && "Shorter" in hero)
