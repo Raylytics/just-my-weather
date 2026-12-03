@@ -410,9 +410,11 @@ class ViewConfigTest {
     }
 
     @Test
-    fun `only a module that cannot shrink to a cell can be made collapsible`() {
-        // The phrase, the table, the forecast grid and the two-line
-        // comparison stop above one cell; every number already fits one.
+    fun `only a non-numeric module can be made collapsible`() {
+        // Every module but a numeric reading folds: the phrase, the table,
+        // the forecast grid and the comparison. Conditions and Vs. yesterday
+        // reach one cell now and stay foldable all the same; a number is
+        // made small by resizing it.
         assertEquals(
             listOf(reading(WeatherField.CONDITIONS), ModuleKey.Sun, ModuleKey.Forecast, ModuleKey.VsYesterday),
             ModuleKey.catalog.filter { it.canCollapse },

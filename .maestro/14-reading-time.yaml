@@ -30,7 +30,18 @@ appId: io.raylytics.justmyweather
 - assertVisible: "Source"
 - assertVisible:
     text: ".*Refreshed is when.*"
-- back
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # No Back key on iPhone: a tap on the scrim above a sheet closes it.
+      - tapOn:
+          point: "50%,8%"
 - assertNotVisible: "Source"
 
 # Both: the observed line joins the refreshed one.
