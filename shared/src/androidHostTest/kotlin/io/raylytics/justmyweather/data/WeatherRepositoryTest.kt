@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -359,6 +360,19 @@ class WeatherRepositoryTest {
         // before its own fetch returns.
         val remembered = repo(RoutingTransport(), snapshots = snapshots).lastReading(location)
         assertEquals(loaded, remembered)
+    }
+
+    @Test
+    fun `a reading carries when it was fetched, and a remembered one keeps that time`() = runTest {
+        // The glance's "Refreshed" line: a reading painted from memory on a
+        // later start must say when it was fetched, not when it was painted.
+        val snapshots = InMemorySnapshotCache()
+        val location = WeatherLocation(40.71, -74.0, label = "Home")
+        val fetched = Instant.parse("2026-06-24T18:05:00Z")
+        assertEquals(fetched, repo(RoutingTransport(), snapshots = snapshots, now = fetched).load(location).fetchedAt)
+
+        val later = repo(RoutingTransport(), snapshots = snapshots, now = fetched + 3.hours)
+        assertEquals(fetched, later.lastReading(location)?.fetchedAt)
     }
 
     @Test

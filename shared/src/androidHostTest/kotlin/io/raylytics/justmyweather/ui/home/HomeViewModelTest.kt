@@ -55,6 +55,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -200,6 +201,7 @@ class HomeViewModelTest {
         clock: () -> Instant = { NOW },
         zone: () -> TimeZone = { TimeZone.of("America/New_York") },
         dayHistory: DayRangeHistory? = null,
+        staleAfter: () -> Duration = { STALE_AFTER },
     ): Harness {
         val transport = RoutingTransport(points)
         val configStore = FakePreferencesDataStore()
@@ -227,6 +229,7 @@ class HomeViewModelTest {
                 clock = clock,
                 zone = zone,
                 dayHistory = dayHistory,
+                staleAfter = staleAfter,
             )
         backgroundScope.launch { vm.state.collect {} }
         return Harness(transport, vm, configStore, configRepository)
@@ -265,6 +268,25 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `the user's Update every decides when a fetch is due, and a change applies at once`() = runTest(dispatcher) {
+        var now = NOW
+        var every = 60.minutes
+        val h = harness(clock = { now }, staleAfter = { every })
+        advanceUntilIdle()
+
+        now = NOW + 59.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.observationFetches, "an hour was asked for: not yet")
+
+        // Changed to a quarter hour in App Settings: the very next tick fetches.
+        every = 15.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches)
+    }
+
+    @Test
     fun `a failed fetch is not retried on every tick`() = runTest(dispatcher) {
         var now = NOW
         val h = harness(clock = { now })
@@ -279,6 +301,148 @@ class HomeViewModelTest {
         h.vm.tick()
         advanceUntilIdle()
         assertEquals(2, h.transport.observationFetches, "waits out the window before asking again")
+    }
+
+    @Test
+    fun `a slow hand-off does not hold up what the refresh fetches after it`() = runTest(dispatcher) {
+        // The hand-off (the watch) makes network calls of its own. Awaited, it
+        // sat between the reading and the safety alerts and forecast behind
+        // it: here it never returns at all (roborev 7801).
+        val parked = CompletableDeferred<Unit>()
+        val h = harness(onSnapshotLoaded = { parked.await() })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertEquals(1, h.transport.hourlyFetches)
+
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches, "the refresh went on to the forecast")
+        assertNotNull(h.vm.ready().hourly)
+        parked.complete(Unit)
+    }
+
+    @Test
+    fun `a stale refetch keeps the forecast on screen until its replacement lands`() = runTest(dispatcher) {
+        // Nobody pressed Refresh: blanking the grid under someone reading it,
+        // and losing their place in it, is not the app's to do (roborev 7797).
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly)
+
+        val gate = CompletableDeferred<Unit>()
+        h.transport.gateObservation = gate
+        h.transport.hourly = HOURLY_THREE
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly, "still there while the refetch is in flight")
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches, "and it was refetched, not merely kept")
+        assertEquals(3, h.vm.ready().hourly?.size)
+    }
+
+    @Test
+    fun `a stale refetch that fails leaves the forecast it had, with no error over it`() = runTest(dispatcher) {
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        val before = h.vm.ready().hourly
+        assertNotNull(before)
+
+        h.transport.failHourly = true
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches)
+        assertEquals(before, h.vm.ready().hourly)
+        assertNull(h.vm.ready().forecastError)
+    }
+
+    @Test
+    fun `a stale refetch for a new place does not keep the old place's forecast`() = runTest(dispatcher) {
+        // Keeping the forecast is right for the same place only. Someone who
+        // travels and reopens the app gets a new fix; if its forecast fetch
+        // then fails, the old place's hours must not sit under the new
+        // place's reading with nothing said (roborev 7802).
+        var now = NOW
+        var place: WeatherLocation? = null
+        val h = harness(clock = { now }, place = { place })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly)
+
+        h.transport.westLatPrefix = "47.6"
+        place = WeatherLocation(47.6, -122.3, "Seattle, WA")
+        h.transport.failHourly = true
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertNull(h.vm.ready().hourly, "the other place's hours are gone")
+        assertNotNull(h.vm.ready().forecastError, "and the failure is said")
+    }
+
+    @Test
+    fun `a stale refetch of the Daily framing keeps its days, and MET's, when the fetches fail`() =
+        runTest(dispatcher) {
+            var now = NOW
+            val h =
+                harness(
+                    config = ViewConfig.DEFAULT.setDefaultForecastMode(ForecastMode.DAILY).setDailyDays(9),
+                    clock = { now },
+                )
+            advanceUntilIdle()
+            val daily = h.vm.ready().daily
+            val extended = h.vm.ready().extendedDaily
+            assertNotNull(daily)
+            assertEquals(2, extended?.size)
+
+            // A refetch that works asks for both again.
+            now += STALE_AFTER
+            h.vm.tick()
+            advanceUntilIdle()
+            assertEquals(2, h.transport.dailyFetches)
+            assertEquals(2, h.transport.extendedFetches)
+
+            // One that fails leaves both as they were, with no error over them.
+            h.transport.failDaily = true
+            h.transport.failMet = true
+            now += STALE_AFTER
+            h.vm.tick()
+            advanceUntilIdle()
+            assertEquals(3, h.transport.dailyFetches)
+            assertEquals(daily, h.vm.ready().daily)
+            assertEquals(extended, h.vm.ready().extendedDaily)
+            assertNull(h.vm.ready().forecastError)
+        }
+
+    @Test
+    fun `a stale refetch drops the framing nobody is looking at, so entering it fetches fresh`() = runTest(dispatcher) {
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.DAILY)
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertEquals(1, h.transport.dailyFetches)
+
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.dailyFetches, "not fetched for a framing that is off screen")
+
+        h.vm.setForecastMode(ForecastMode.DAILY)
+        advanceUntilIdle()
+        assertEquals(2, h.transport.dailyFetches, "but not left stale either")
     }
 
     @Test

@@ -10,6 +10,7 @@ import okio.IOException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -46,15 +47,19 @@ class GadgetbridgeExporterTest {
         var readings = 0
         var forecasts = 0
         val sent = mutableListOf<String>()
+        val recorded = mutableListOf<Instant>()
+        var clock = Instant.parse("2026-12-01T18:00:00Z")
     }
 
     private fun exporter(
         calls: Calls,
         enabled: Boolean = true,
+        installed: Boolean = true,
         loadReading: suspend () -> WeatherSnapshot = { reading(55.0) },
         loadForecast: suspend () -> WatchForecast = { forecast },
     ) = GadgetbridgeExporter(
         enabled = { enabled },
+        hasReceiver = { installed },
         locate = { place },
         loadReading = {
             calls.readings++
@@ -68,7 +73,8 @@ class GadgetbridgeExporterTest {
             calls.sent += payload
             listOf("nodomain.freeyourgadget.gadgetbridge")
         },
-        clock = { now },
+        recordSent = { calls.recorded += it },
+        clock = { calls.clock },
     )
 
     private fun kelvin(payload: String, field: String) =
@@ -122,5 +128,44 @@ class GadgetbridgeExporterTest {
         val broken = exporter(calls, loadReading = { throw IllegalStateException("bad json") })
         assertEquals(GadgetbridgeExporter.Outcome.DONE, broken.sync())
         assertTrue(calls.sent.isEmpty())
+    }
+
+    @Test
+    fun `with no Gadgetbridge installed, nothing is fetched`() = runTest {
+        // The switch's own text promises it does nothing then, and a fetch
+        // sends the place's coordinates to the weather services (roborev 7801).
+        val calls = Calls()
+        val none = exporter(calls, installed = false)
+        assertEquals(GadgetbridgeExporter.Outcome.DONE, none.sync())
+        none.export(reading(55.0))
+        assertEquals(0, calls.readings)
+        assertEquals(0, calls.forecasts)
+        assertTrue(calls.sent.isEmpty())
+    }
+
+    @Test
+    fun `each hand-off that reaches Gadgetbridge is recorded, for App Settings to show`() = runTest {
+        val calls = Calls()
+        exporter(calls).sync()
+        assertEquals(listOf(now), calls.recorded)
+
+        // Nothing went anywhere, so nothing is claimed.
+        val none = Calls()
+        exporter(none, installed = false).sync()
+        exporter(none, enabled = false).sync()
+        assertTrue(none.recorded.isEmpty())
+    }
+
+    @Test
+    fun `every refresh is handed on, even with nothing new from the station`() = runTest {
+        // The watch follows "Update every": each glance refresh and each
+        // background run sends, whatever the station reported.
+        val calls = Calls()
+        val watch = exporter(calls)
+        watch.export(reading(55.0))
+        calls.clock += 1.minutes
+        watch.export(reading(55.0))
+        watch.sync()
+        assertEquals(3, calls.sent.size)
     }
 }

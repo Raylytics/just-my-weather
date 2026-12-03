@@ -13,9 +13,10 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Keeps a paired watch current while the app is closed: fetch the reading and
- * hand it to Gadgetbridge every [SYNC_MINUTES], for as long as the user has
- * the hand-off switched on, and never otherwise. The work itself is
- * [GadgetbridgeExporter.sync]; this is only when it runs.
+ * hand it to Gadgetbridge as often as the user's "Update every" choice, or
+ * every quarter hour when the choice is shorter (RefreshInterval.background),
+ * for as long as the hand-off is switched on, and never otherwise. The work itself is [GadgetbridgeExporter.sync]; this is only
+ * when it runs.
  *
  * Shaped like AlertWorker on purpose, so the app's two periodic jobs read the
  * same way.
@@ -34,13 +35,6 @@ class GadgetbridgeWorker(
         private const val UNIQUE_NAME = "gadgetbridge-sync"
 
         /**
-         * Half an hour: NWS stations report about hourly, so sooner sends the
-         * same reading again, and a Bangle.js drops weather it has held for
-         * two hours, so this leaves room for a run or two deferred by Doze.
-         */
-        private const val SYNC_MINUTES = 30L
-
-        /**
          * Schedule the periodic sync while the switch is on, cancel it when
          * it is off: an install with no watch does no background work.
          *
@@ -49,16 +43,17 @@ class GadgetbridgeWorker(
          * the API 35 emulator, 2026-12-01), so the watch shows the app's
          * reading as soon as there is a network. UPDATE keeps the running
          * schedule when nothing changed, so re-asserting it on every launch
-         * neither restarts the period nor sends again.
+         * neither restarts the period nor sends again, while a changed
+         * [minutes] takes effect.
          */
-        fun sync(context: Context, enabled: Boolean) {
+        fun sync(context: Context, enabled: Boolean, minutes: Int) {
             val work = WorkManager.getInstance(context)
             if (!enabled) {
                 work.cancelUniqueWork(UNIQUE_NAME)
                 return
             }
             val request =
-                PeriodicWorkRequestBuilder<GadgetbridgeWorker>(SYNC_MINUTES, TimeUnit.MINUTES)
+                PeriodicWorkRequestBuilder<GadgetbridgeWorker>(minutes.toLong(), TimeUnit.MINUTES)
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                     .build()
             work.enqueueUniquePeriodicWork(UNIQUE_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)

@@ -92,6 +92,19 @@ class ViewConfigCodecTest {
     }
 
     @Test
+    fun `reading time round-trips, and an absent or unknown key reads as Refreshed`() {
+        ReadingTime.entries.forEach { choice ->
+            val back = ViewConfigCodec.decode(ViewConfigCodec.encode(ViewConfig.DEFAULT.setReadingTime(choice)))
+            assertEquals(choice, back.readingTime)
+        }
+        // A config from before the choice existed: Refreshed, as on a fresh install.
+        val older = """{"items":[{"key":"temperature","visible":true}]}"""
+        assertEquals(ReadingTime.REFRESHED, ViewConfigCodec.decode(older).readingTime)
+        val unknown = """{"readingTime":"sundial","items":[{"key":"temperature","visible":true}]}"""
+        assertEquals(ReadingTime.REFRESHED, ViewConfigCodec.decode(unknown).readingTime)
+    }
+
+    @Test
     fun `daily days round-trip, default to a week, and clamp a stored value`() {
         assertEquals(3, ViewConfigCodec.decode(ViewConfigCodec.encode(ViewConfig.DEFAULT.setDailyDays(3))).dailyDays)
         val older = """{"items":[{"key":"temperature","visible":true}]}"""

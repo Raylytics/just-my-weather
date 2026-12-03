@@ -46,6 +46,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import okio.IOException
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -57,9 +58,9 @@ private val MEASURED_DAY_SETTLE = 2.hours
 
 /**
  * How old the glance's last fetch may be before coming back to the app
- * fetches again. NWS stations report about hourly and the hourly forecast
- * turns over on the hour, so much sooner buys nothing; the widgets refresh on
- * the same quarter hour.
+ * fetches again, when no host says otherwise. The apps pass the user's
+ * "Update every" choice (RefreshInterval); this is the fallback for a
+ * ViewModel built without one, and what the tests step the clock by.
  */
 internal val STALE_AFTER = 15.minutes
 
@@ -106,6 +107,9 @@ class HomeViewModel(
     /** The app's record of past days' forecast ranges, for the vs. yesterday
      * module. Null (tests, mostly) leaves that module showing a dash. */
     private val dayHistory: DayRangeHistory? = null,
+    /** How old the last fetch may be before [tick] fetches again: the user's
+     * "Update every" choice, read each time so a change applies at once. */
+    private val staleAfter: () -> Duration = { STALE_AFTER },
 ) : ViewModel() {
     private val weather = MutableStateFlow<WeatherLoad>(WeatherLoad.Loading)
     private val forecasts = MutableStateFlow(ForecastLoad())
@@ -165,6 +169,10 @@ class HomeViewModel(
      * module; fetched only while that module is on the grid. */
     private val vsYesterday = MutableStateFlow<DayComparison?>(null)
     private var vsYesterdayKey: String? = null
+
+    /** The place the last refresh was for, so a refetch keeps the forecast on
+     * screen only when it is still that place's (see [refresh]). */
+    private var forecastKey: String? = null
     private var vsYesterdayJob: Job? = null
 
     // One fetch per framing at a time; re-entering a mode whose data already
@@ -385,7 +393,22 @@ class HomeViewModel(
         }
     }
 
-    fun refresh() {
+    fun refresh() = refresh(keepForecast = false)
+
+    /**
+     * [keepForecast] is the refetch nobody asked for ([refreshIfStale]): the
+     * forecast on screen stays until its replacement lands, and stays for
+     * good if the fetch fails. The button's own refresh clears first, which
+     * is its acknowledgement of the press; done unasked, the same clear
+     * blanked the grid under someone reading it, reset their place in it,
+     * and offline swapped a forecast they had for an error (roborev 7797).
+     *
+     * Kept only for the SAME place ([forecastKey]). A device that has moved
+     * resolves somewhere new, and the old place's forecast must not sit under
+     * the new place's reading, least of all silently when its own fetch
+     * fails: then the refetch clears first, as the button does (roborev 7802).
+     */
+    private fun refresh(keepForecast: Boolean) {
         lastRefreshAt = clock()
         weather.value =
             when (val current = weather.value) {
@@ -401,8 +424,11 @@ class HomeViewModel(
             // happens under the mutex: an in-flight mode fetch holds it across
             // its network call, so the clear serialises after that write and
             // pre-refresh data can never be resurrected past the clear.
-            forecastMutex.withLock { forecasts.value = ForecastLoad() }
             val location = currentLocation()
+            val key = PointCacheKey.of(location)
+            val keep = keepForecast && key == forecastKey
+            forecastKey = key
+            if (!keep) forecastMutex.withLock { forecasts.value = ForecastLoad() }
             // Best-effort, and before the fetch: the region is about the
             // phone and the place, not the weather, so a dead network must
             // not stop units following someone who has just landed abroad.
@@ -466,7 +492,12 @@ class HomeViewModel(
                     // two must never reach the screen separately.
                     if (placeTimes.value.zone != learned) publishPlaceTimes(learned)
                 }
-                runCatching { onSnapshotLoaded(snapshot) }
+                // Launched, not awaited. The hand-off may make network calls
+                // of its own (the watch's forecast), and awaited it sat
+                // between this reading and the safety alerts and forecast
+                // below: a standing tornado warning waited on a watch
+                // (roborev 7801).
+                viewModelScope.launch { runCatching { onSnapshotLoaded(snapshot) } }
             }
             // Alerts are a side dish: a fetch that fails leaves the glance
             // intact and the banner simply absent.
@@ -480,7 +511,7 @@ class HomeViewModel(
             safetyAlerts.value =
                 runCatching { SafetyAlerts.filter(repository.loadActiveAlerts(location)) }
                     .getOrDefault(emptyList())
-            ensureForecast(forecast.value)
+            ensureForecast(forecast.value, refetch = keep)
             if (configRepository.config.first().shows(ModuleKey.VsYesterday)) loadVsYesterday(location)
         }
     }
@@ -502,7 +533,7 @@ class HomeViewModel(
     fun refreshSunTimes() = publishPlaceTimes(placeTimes.value.zone)
 
     /**
-     * Fetch again when the last fetch is older than [STALE_AFTER].
+     * Fetch again when the last fetch is older than [staleAfter].
      *
      * The glance used to fetch at launch, on the button and on a permission
      * grant, and never because time had passed: the app reopened from recents
@@ -518,7 +549,7 @@ class HomeViewModel(
                 is WeatherLoad.Ready -> current.refreshing
                 is WeatherLoad.Error -> false
             }
-        if (!busy && clock() - last >= STALE_AFTER) refresh()
+        if (!busy && clock() - last >= staleAfter()) refresh(keepForecast = true)
     }
 
     /**
@@ -664,23 +695,34 @@ class HomeViewModel(
      * user whose default framing is Daily would otherwise never have hours to
      * borrow from (found in review). Each fetch fails on its own: an hourly
      * failure must never cost the Daily view the periods it did load.
+     *
+     * [refetch] asks again for what the framing on screen already has,
+     * replacing each list only when its fetch succeeds. What is NOT on
+     * screen is dropped instead, so entering it later fetches fresh rather
+     * than showing a list from before the refetch.
      */
-    private suspend fun ensureForecast(choice: ForecastChoice?) {
-        if (choice == null || !choice.shown) return
+    private suspend fun ensureForecast(choice: ForecastChoice?, refetch: Boolean = false) {
+        if (choice == null || !choice.shown) {
+            if (refetch) forecastMutex.withLock { forecasts.value = ForecastLoad() }
+            return
+        }
         val needs =
             when (choice.mode) {
                 ForecastMode.HOURLY -> listOf(ForecastMode.HOURLY)
                 ForecastMode.DAILY -> listOf(ForecastMode.DAILY, ForecastMode.HOURLY)
             }
         forecastMutex.withLock {
+            if (refetch && ForecastMode.DAILY !in needs) {
+                forecasts.value = forecasts.value.copy(daily = null, dailyError = null, extended = null)
+            }
             for (framing in needs) {
                 val current = forecasts.value
-                val needed =
+                val held =
                     when (framing) {
-                        ForecastMode.HOURLY -> current.hourly == null
-                        ForecastMode.DAILY -> current.daily == null
+                        ForecastMode.HOURLY -> current.hourly
+                        ForecastMode.DAILY -> current.daily
                     }
-                if (!needed) continue
+                if (held != null && !refetch) continue
                 val location = currentLocation()
                 runCatching {
                     forecasts.value =
@@ -691,6 +733,9 @@ class HomeViewModel(
                                 current.copy(daily = repository.loadDailyForecast(location), dailyError = null)
                         }
                 }.onFailure { e ->
+                    // A refetch that fails leaves the list it meant to
+                    // replace, and says nothing over it.
+                    if (held != null) return@onFailure
                     forecasts.value =
                         when (framing) {
                             ForecastMode.HOURLY -> current.copy(hourlyError = e.toUserMessage())
@@ -709,7 +754,8 @@ class HomeViewModel(
             val abroad = daily?.isEmpty() == true
             val lastNight = daily != null && choice.combinedDays > 0 && lacksLastNight(daily, choice.combinedDays)
             val wanted = choice.extended || abroad || lastNight
-            if (choice.mode == ForecastMode.DAILY && wanted && forecasts.value.extended == null) {
+            val heldExtended = forecasts.value.extended
+            if (choice.mode == ForecastMode.DAILY && wanted && (heldExtended == null || refetch)) {
                 val location = currentLocation()
                 runCatching { repository.loadExtendedDaily(location) }
                     .onSuccess { days ->
@@ -724,7 +770,9 @@ class HomeViewModel(
                         // null keeps the chip's tap-to-retry working.
                         val current = forecasts.value
                         forecasts.value =
-                            if (abroad) {
+                            if (heldExtended != null) {
+                                current // a refetch: the days it had stand
+                            } else if (abroad) {
                                 current.copy(dailyError = e.toUserMessage())
                             } else {
                                 current.copy(extended = emptyList())

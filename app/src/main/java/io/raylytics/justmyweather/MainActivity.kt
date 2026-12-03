@@ -35,6 +35,7 @@ import io.raylytics.justmyweather.ui.theme.ThemeViewModel
 import io.raylytics.justmyweather.widget.WidgetRefreshWorker
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.minutes
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as JustMyWeatherApp).container }
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
                     // fix — never the fallback city (roborev 5424).
                     onPlaceResolved = { container.regionRepository.refresh(container.locationResolver.resolveKnown()) },
                     dayHistory = container.dayRangeHistory,
+                    staleAfter = { container.refreshMinutes.value.minutes },
                 )
             }
         }
@@ -67,7 +69,14 @@ class MainActivity : ComponentActivity() {
 
     private val appSettingsViewModel: AppSettingsViewModel by viewModels {
         viewModelFactory {
-            initializer { AppSettingsViewModel(container.gadgetbridgeSettingsRepository, container.removeAdsManager) }
+            initializer {
+                AppSettingsViewModel(
+                    container.gadgetbridgeSettingsRepository,
+                    container.removeAdsManager,
+                    container.refreshSettingsRepository,
+                    gadgetbridgeInstalled = container::gadgetbridgeInstalled,
+                )
+            }
         }
     }
 

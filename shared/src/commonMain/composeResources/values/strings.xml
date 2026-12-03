@@ -73,6 +73,8 @@
     <string name="customize_safety_alerts">Safety alerts</string>
     <string name="customize_show_fields_care_about">Show the fields you care about, in the order you read them. Size is prominence: the widest, tallest tile is the big one. You can also long-press any tile on the glance to drag and resize it in place.</string>
     <string name="customize_show_times_in">Show times in</string>
+    <string name="settings_reading_time">Reading time</string>
+    <string name="settings_reading_time_detail">The time under the reading. Observed is when the weather station took it; stations report on their own schedule, often hourly. Refreshed is when the app last fetched it, at your “Update every” interval.</string>
     <string name="customize_times_read_in_that_clock">The forecast hours, sun times and observed time read in that clock: the phone's where it is, or the weather's where it is.</string>
     <string name="customize_submit_idea_developer">Submit your idea to the developer.</string>
     <string name="customize_sun_shows_1_day">Sun shows 1 day</string>
@@ -131,7 +133,7 @@
     <string name="settings_change_what_agreed_about">Change what you agreed to about ads.</string>
     <string name="settings_checking_google_play">Checking with Google Play…</string>
     <string name="settings_checking_google_play_ios">Checking with the App Store…</string>
-    <string name="settings_hands_each_new_reading">Sends the weather and forecast to Gadgetbridge, which passes them to a paired watch, and keeps them current in the background. Does nothing if Gadgetbridge isn't installed.</string>
+    <string name="settings_hands_each_new_reading">Sends the weather and forecast to Gadgetbridge, which passes them to a paired watch, and keeps them current in the background as often as “Update every” above, though no more often than every 15 minutes. Does nothing if Gadgetbridge isn't installed.</string>
     <string name="settings_help">Help</string>
     <string name="settings_if_has_earned_place">If it has earned a place on your phone, a rating on Google Play helps others find it.</string>
     <string name="settings_if_has_earned_place_ios">If it has earned a place on your phone, a rating on the App Store helps others find it.</string>
@@ -150,7 +152,13 @@
     <string name="settings_restore_purchases">Restore purchases</string>
     <string name="settings_restore_purchases_detail">Bought it before, on this Google account? Ask Google Play again.</string>
     <string name="settings_restore_purchases_detail_ios">Bought it on another device, or before a reinstall? Ask the App Store again.</string>
+    <string name="settings_gadgetbridge_last_sent">Last sent %1$s</string>
+    <string name="settings_gadgetbridge_not_installed">Gadgetbridge isn't installed on this phone, so nothing is sent.</string>
+    <string name="settings_gadgetbridge_nothing_sent">Nothing sent yet.</string>
     <string name="settings_send_gadgetbridge">Send to Gadgetbridge</string>
+    <string name="settings_updates">Weather updates</string>
+    <string name="settings_update_every">Update every</string>
+    <string name="settings_update_every_detail">How often the app fetches the weather again while it is open. Weather stations report about once an hour, a few every 5 to 20 minutes, so the shorter choices mostly fetch the same reading. Refresh on the glance fetches it at once.</string>
     <string name="settings_something_wrong_email_developer">Something wrong? Email the developer, with your app version and device attached.</string>
     <string name="settings_store_unavailable">Google Play isn't available right now. Try again later.</string>
     <string name="settings_store_unavailable_ios">The App Store isn't available right now. Try again later.</string>
@@ -207,6 +215,10 @@
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_dismiss">Got it</string>
     <string name="whats_new_open_customize">Open Customize</string>
+    <string name="whats_new_0_5_1_updates_title">Choose how often it updates</string>
+    <string name="whats_new_0_5_1_updates_body">App Settings → Update every, from every minute to every hour.</string>
+    <string name="whats_new_0_5_1_reading_time_title">See when it last refreshed</string>
+    <string name="whats_new_0_5_1_reading_time_body">The line under the temperature shows when the app last fetched the weather. App Settings → Advanced → Reading time switches it to the weather station's time, or both.</string>
     <string name="whats_new_0_5_0_preview_title">See a module before you place it</string>
     <string name="whats_new_0_5_0_preview_body">Open any module in Customize and switch on Preview: it is drawn with your weather, just as the glance will draw it, and it changes as you change its settings.</string>
     <string name="whats_new_0_5_0_yesterday_title">How today compares with yesterday</string>

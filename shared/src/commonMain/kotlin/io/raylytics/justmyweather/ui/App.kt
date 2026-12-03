@@ -230,6 +230,14 @@ fun App(
         Screen.APP_SETTINGS -> {
             BackHandler { screen = Screen.HOME }
             val gadgetbridgeEnabled by appSettingsViewModel.gadgetbridgeEnabled.collectAsStateWithLifecycle()
+            val gadgetbridgeStatus by appSettingsViewModel.gadgetbridgeStatus.collectAsStateWithLifecycle()
+            // Asked each time the screen comes to the front: Gadgetbridge is
+            // installed somewhere else, and the line under its switch should
+            // be right when the user comes back from doing that.
+            LaunchedEffect(lifecycle, appSettingsViewModel) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { appSettingsViewModel.checkGadgetbridge() }
+            }
+            val refreshMinutes by appSettingsViewModel.refreshMinutes.collectAsStateWithLifecycle()
             val settingsAdsRemoved by appSettingsViewModel.adsRemoved.collectAsStateWithLifecycle()
             val removeAdsOffer by appSettingsViewModel.removeAdsOffer.collectAsStateWithLifecycle()
             val removeAdsStatus by appSettingsViewModel.removeAdsStatus.collectAsStateWithLifecycle()
@@ -247,9 +255,17 @@ fun App(
                     ),
                     savedPlaces.places.size.takeIf { it > 0 }?.let { stringResource(Res.string.app_saved, it) },
                 ).joinToString(" · ")
+            // Reading time is stored with the glance's layout (ViewConfig), so
+            // it is read and written through Customize's view model.
+            val glanceConfig by customizeViewModel.config.collectAsStateWithLifecycle()
             AppSettingsScreen(
+                readingTime = glanceConfig.readingTime,
+                onSetReadingTime = customizeViewModel::setReadingTime,
                 gadgetbridgeEnabled = gadgetbridgeEnabled,
                 onSetGadgetbridgeEnabled = appSettingsViewModel::setGadgetbridgeEnabled,
+                gadgetbridgeStatus = gadgetbridgeStatus,
+                refreshMinutes = refreshMinutes,
+                onSetRefreshMinutes = appSettingsViewModel::setRefreshMinutes,
                 adsRemoved = settingsAdsRemoved,
                 canShowAds = canShowAds,
                 privacyOptionsRequired = privacyOptionsRequired,

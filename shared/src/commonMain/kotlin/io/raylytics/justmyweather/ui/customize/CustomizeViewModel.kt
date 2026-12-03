@@ -11,6 +11,7 @@ import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ForecastTileLayout
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSize
+import io.raylytics.justmyweather.view.ReadingTime
 import io.raylytics.justmyweather.view.TimesIn
 import io.raylytics.justmyweather.view.ViewConfig
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +48,8 @@ class CustomizeViewModel(
     fun setTapForDetails(enabled: Boolean) = edit { it.setTapForDetails(enabled) }
 
     fun setTimesIn(timesIn: TimesIn) = edit { it.setTimesIn(timesIn) }
+
+    fun setReadingTime(readingTime: ReadingTime) = edit { it.setReadingTime(readingTime) }
 
     fun setHourlyHours(hours: Int) = edit { it.setHourlyHours(hours) }
 

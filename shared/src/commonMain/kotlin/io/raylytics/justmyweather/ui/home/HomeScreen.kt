@@ -65,7 +65,8 @@ import io.raylytics.justmyweather.view.ForecastData
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSize
-import io.raylytics.justmyweather.view.ReadingHeading
+import io.raylytics.justmyweather.view.ReadingLines
+import io.raylytics.justmyweather.view.ReadingTime
 import io.raylytics.justmyweather.view.RenderedView
 import io.raylytics.justmyweather.view.ViewConfig
 import io.raylytics.justmyweather.view.render
@@ -467,13 +468,17 @@ private fun NowContent(
         // the time to be "just the number", but a number whose provenance is
         // undiscoverable is exactly what made this confusing, and one quiet
         // line is the smallest thing that fixes it.
-        ObservedLine(snapshot, zone = observedZone)
+        ObservedLine(snapshot, zone = observedZone, readingTime = config.readingTime, refreshedZone = zone)
     }
 }
 
 /**
  * "Observed 12:40 PM · 12 min ago" — when the station took the reading, and
- * how long ago that was.
+ * how long ago that was — or "Refreshed 1:05 PM · 3 min ago", when the app
+ * last fetched it, or both on two lines: the user's choice ([ReadingTime],
+ * Refreshed by default since 0.5.1). What follows is about the observed
+ * line, which was the only one until then; the refreshed time ages the same
+ * way and on the same tick.
  *
  * The age carries what the timestamp cannot. A station that stopped reporting
  * three hours ago and one that published a minute ago look identical when all
@@ -516,6 +521,12 @@ fun ObservedLine(
      * in flight — formatting it at the new place's offset would put a time
      * on it that never happened. The screen passes the user's choice. */
     zone: TimeZone = snapshot.zone ?: TimeZone.currentSystemDefault(),
+    /** Which time the line shows (App Settings → Advanced → Reading time). Observed here,
+     * the line's original meaning; the glance passes the user's choice. */
+    readingTime: ReadingTime = ReadingTime.OBSERVED,
+    /** The clock the refreshed time reads in: the screen's, since the fetch
+     * happened on the phone, not at the station. */
+    refreshedZone: TimeZone = zone,
     /** The wall clock, injectable so a test can decide when "now" is — the
      * defects this line has had were all in *when* it read the clock, which is
      * untestable while the read is hard-wired. Last, so a test's trailing
@@ -523,12 +534,16 @@ fun ObservedLine(
     clock: () -> Instant = Clock.System::now,
 ) {
     val observedAt = snapshot.observedAt
+    val fetchedAt = snapshot.fetchedAt
+    val shown = ReadingLines.choose(readingTime, snapshot.fromForecast, fetched = fetchedAt != null)
     var now by remember { mutableStateOf(clock()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(observedAt, lifecycle) {
+    LaunchedEffect(observedAt, fetchedAt, shown, lifecycle) {
         // Nothing to age when the station omitted its timestamp — don't tick.
-        // Nor for a forecast hour: it has a time it is FOR, not an age.
-        if (observedAt == null || snapshot.fromForecast) return@LaunchedEffect
+        // Nor for a forecast hour: it has a time it is FOR, not an age. A
+        // refreshed time always has an age.
+        val agesObserved = shown.observed && observedAt != null && !snapshot.fromForecast
+        if (!agesObserved && !shown.refreshed) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 now = clock()
@@ -536,19 +551,24 @@ fun ObservedLine(
             }
         }
     }
-    val heading = ReadingHeading.of(snapshot.fromForecast, observedLabel(snapshot, zone, LocalConventions.current))
-    // A forecast hour names its source where an observation shows its age.
-    val trailer =
-        if (snapshot.fromForecast) {
-            ReadingHeading.FORECAST_SOURCE
-        } else {
-            observedAt?.let { ObservationAge.label(it, now) }
+    val conventions = LocalConventions.current
+    val lines =
+        shown.render(
+            fromForecast = snapshot.fromForecast,
+            observedTime = observedLabel(snapshot, zone, conventions),
+            observedAge = observedAt?.let { ObservationAge.label(it, now) },
+            refreshedTime = fetchedAt?.let { conventions.clock(it, refreshedZone) },
+            refreshedAge = fetchedAt?.let { ObservationAge.label(it, now) },
+        )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        lines.forEach { line ->
+            Text(
+                text = line,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-    Text(
-        text = listOfNotNull(heading, trailer).joinToString(" · "),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    }
 }
 
 /**

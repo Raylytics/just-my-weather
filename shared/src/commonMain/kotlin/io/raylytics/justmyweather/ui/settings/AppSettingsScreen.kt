@@ -3,12 +3,15 @@ package io.raylytics.justmyweather.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import io.raylytics.justmyweather.Platform
 import io.raylytics.justmyweather.billing.RemoveAdsStatus
 import io.raylytics.justmyweather.currentPlatform
+import io.raylytics.justmyweather.data.RefreshInterval
 import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.common_done
 import io.raylytics.justmyweather.resources.common_places
@@ -44,6 +48,9 @@ import io.raylytics.justmyweather.resources.settings_banner_appears_once_app
 import io.raylytics.justmyweather.resources.settings_change_what_agreed_about
 import io.raylytics.justmyweather.resources.settings_checking_google_play
 import io.raylytics.justmyweather.resources.settings_checking_google_play_ios
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_last_sent
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_not_installed
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_nothing_sent
 import io.raylytics.justmyweather.resources.settings_hands_each_new_reading
 import io.raylytics.justmyweather.resources.settings_help
 import io.raylytics.justmyweather.resources.settings_if_has_earned_place
@@ -61,6 +68,8 @@ import io.raylytics.justmyweather.resources.settings_privacy_policy
 import io.raylytics.justmyweather.resources.settings_purchase_pending_banner
 import io.raylytics.justmyweather.resources.settings_purchase_pending_banner_ios
 import io.raylytics.justmyweather.resources.settings_rate_just_my_weather
+import io.raylytics.justmyweather.resources.settings_reading_time
+import io.raylytics.justmyweather.resources.settings_reading_time_detail
 import io.raylytics.justmyweather.resources.settings_remove_ads
 import io.raylytics.justmyweather.resources.settings_remove_ads_2
 import io.raylytics.justmyweather.resources.settings_restore_purchases
@@ -76,13 +85,22 @@ import io.raylytics.justmyweather.resources.settings_submit_idea_developer
 import io.raylytics.justmyweather.resources.settings_thank_banner_gone
 import io.raylytics.justmyweather.resources.settings_thank_banner_gone_ios
 import io.raylytics.justmyweather.resources.settings_tile_alert_or
+import io.raylytics.justmyweather.resources.settings_update_every
+import io.raylytics.justmyweather.resources.settings_update_every_detail
+import io.raylytics.justmyweather.resources.settings_updates
 import io.raylytics.justmyweather.resources.settings_version
 import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm
 import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm_ios
 import io.raylytics.justmyweather.resources.settings_weather_data_from_us
 import io.raylytics.justmyweather.resources.settings_where_law_asks_first
+import io.raylytics.justmyweather.ui.home.ObservationAge
+import io.raylytics.justmyweather.ui.theme.LocalConventions
+import io.raylytics.justmyweather.ui.theme.chipBorder
+import io.raylytics.justmyweather.view.ReadingTime
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 /**
  * Settings that are about the app, not the canvas. Customize is for what the
@@ -92,8 +110,16 @@ import org.jetbrains.compose.resources.stringResource
  */
 @Composable
 fun AppSettingsScreen(
+    /** Which time the line under the reading shows (Advanced). */
+    readingTime: ReadingTime,
+    onSetReadingTime: (ReadingTime) -> Unit,
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
+    /** What the hand-off last did, shown under its switch while it is on. */
+    gadgetbridgeStatus: GadgetbridgeStatus,
+    /** "Update every", in minutes: one of RefreshInterval.CHOICES. */
+    refreshMinutes: Int,
+    onSetRefreshMinutes: (Int) -> Unit,
     adsRemoved: Boolean,
     /** Whether Google's consent SDK says ads may run here. When not, there is
      * no banner, so no purchase to offer. */
@@ -160,6 +186,11 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                UpdatesSection(selected = refreshMinutes, onSelect = onSetRefreshMinutes)
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
                 AdsSection(
                     adsRemoved = adsRemoved,
                     canShowAds = canShowAds,
@@ -179,21 +210,56 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(top = 16.dp),
                 )
-                // Gadgetbridge is an Android app; the hand-off has no iOS
-                // counterpart (docs/PARITY.md, "Dropped").
-                if (currentPlatform == Platform.ANDROID) {
-                    AdvancedSection(
-                        gadgetbridgeEnabled = gadgetbridgeEnabled,
-                        onSetGadgetbridgeEnabled = onSetGadgetbridgeEnabled,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
+                AdvancedSection(
+                    readingTime = readingTime,
+                    onSetReadingTime = onSetReadingTime,
+                    gadgetbridgeEnabled = gadgetbridgeEnabled,
+                    onSetGadgetbridgeEnabled = onSetGadgetbridgeEnabled,
+                    gadgetbridgeStatus = gadgetbridgeStatus,
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
                 AboutSection(version = version)
             }
         }
+    }
+}
+
+/**
+ * How often the app refetches the weather unasked (RefreshInterval): the
+ * glance while the app is open, and on Android the watch hand-off's
+ * background sync. Chips, like the alert cadence on the Alerts screen, since
+ * it is the same kind of choice.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UpdatesSection(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(Res.string.settings_updates), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(Res.string.settings_update_every), style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RefreshInterval.CHOICES.forEach { minutes ->
+                FilterChip(
+                    selected = minutes == selected,
+                    border = chipBorder(minutes == selected),
+                    onClick = { onSelect(minutes) },
+                    label = { Text(RefreshInterval.label(minutes)) },
+                    // A stable handle for the UI flow, which reads the
+                    // chosen chip back after leaving the screen.
+                    modifier = Modifier.testTag("refresh-$minutes"),
+                )
+            }
+        }
+        Text(
+            text = stringResource(Res.string.settings_update_every_detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -414,13 +480,19 @@ private fun StoreNote(status: RemoveAdsStatus) {
  */
 @Composable
 private fun AdvancedSection(
+    readingTime: ReadingTime,
+    onSetReadingTime: (ReadingTime) -> Unit,
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
+    gadgetbridgeStatus: GadgetbridgeStatus,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    // Keyed on the value, not read once: the stored setting arrives a frame
-    // after the screen does, so an initial value would always read "off".
-    LaunchedEffect(gadgetbridgeEnabled) { if (gadgetbridgeEnabled) expanded = true }
+    // Keyed on the values, not read once: the stored settings arrive a frame
+    // after the screen does, so an initial value would always read "off". A
+    // Reading time other than the default counts as something switched on.
+    LaunchedEffect(gadgetbridgeEnabled, readingTime) {
+        if (gadgetbridgeEnabled || readingTime != ReadingTime.DEFAULT) expanded = true
+    }
     Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -435,8 +507,53 @@ private fun AdvancedSection(
             )
         }
         if (expanded) {
-            GadgetbridgeToggle(enabled = gadgetbridgeEnabled, onChange = onSetGadgetbridgeEnabled)
+            ReadingTimeChoice(selected = readingTime, onSelect = onSetReadingTime)
+            // Gadgetbridge is an Android app; the hand-off has no iOS
+            // counterpart (docs/PARITY.md, "Dropped").
+            if (currentPlatform == Platform.ANDROID) {
+                GadgetbridgeToggle(
+                    enabled = gadgetbridgeEnabled,
+                    onChange = onSetGadgetbridgeEnabled,
+                    status = gadgetbridgeStatus,
+                )
+            }
         }
+    }
+}
+
+/**
+ * Which time the line under the reading shows: when the app last refreshed
+ * (the default), when the station observed, or both (ReadingTime). Chips,
+ * like "Update every", with the two times explained underneath, since
+ * "observed" and "refreshed" sound alike until they disagree.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadingTimeChoice(
+    selected: ReadingTime,
+    onSelect: (ReadingTime) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(Res.string.settings_reading_time), style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReadingTime.entries.forEach { choice ->
+                FilterChip(
+                    selected = choice == selected,
+                    border = chipBorder(choice == selected),
+                    onClick = { onSelect(choice) },
+                    label = { Text(choice.label) },
+                    modifier = Modifier.testTag("reading_time_${choice.key}"),
+                )
+            }
+        }
+        Text(
+            text = stringResource(Res.string.settings_reading_time_detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -449,6 +566,7 @@ private fun AdvancedSection(
 private fun GadgetbridgeToggle(
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
+    status: GadgetbridgeStatus,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -471,7 +589,40 @@ private fun GadgetbridgeToggle(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (enabled) GadgetbridgeStatusLine(status)
     }
+}
+
+/**
+ * What the hand-off last did, shown only while it is on. A broadcast gets no
+ * reply, so without this line "is my watch being sent anything?" could only
+ * be answered from a computer. Gadgetbridge missing is the one state that
+ * needs the user to do something, so it alone takes the error colour.
+ */
+@Composable
+private fun GadgetbridgeStatusLine(status: GadgetbridgeStatus) {
+    val conventions = LocalConventions.current
+    val text =
+        when (status) {
+            GadgetbridgeStatus.NotInstalled -> stringResource(Res.string.settings_gadgetbridge_not_installed)
+            GadgetbridgeStatus.NothingSent -> stringResource(Res.string.settings_gadgetbridge_nothing_sent)
+            is GadgetbridgeStatus.Sent -> {
+                val at = conventions.clock(status.at, TimeZone.currentSystemDefault())
+                val age = ObservationAge.label(status.at, Clock.System.now())
+                listOfNotNull(stringResource(Res.string.settings_gadgetbridge_last_sent, at), age).joinToString(" · ")
+            }
+        }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color =
+            if (status == GadgetbridgeStatus.NotInstalled) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        modifier = Modifier.testTag("gadgetbridge-status"),
+    )
 }
 
 /** The ways to reach the developer — the bug-report form and the idea form —

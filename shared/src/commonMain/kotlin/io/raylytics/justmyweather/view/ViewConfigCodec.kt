@@ -79,6 +79,9 @@ object ViewConfigCodec {
         // resize. Defaulted false: an opt-in that switches itself on during an
         // app update is not opt-in.
         val showSunTimes: Boolean = false,
+        // Defaulted to Refreshed: a config written before the choice existed
+        // gets the default, the same as a fresh install.
+        val readingTime: String = ReadingTime.DEFAULT.key,
         val items: List<StoredSetting> = emptyList(),
     )
 
@@ -98,6 +101,7 @@ object ViewConfigCodec {
                 forecastTileLayout = config.forecastTileLayout.key,
                 dailyDays = config.dailyDays,
                 sunDays = config.sunDays,
+                readingTime = config.readingTime.key,
                 items =
                     config.items.map {
                         StoredSetting(
@@ -167,6 +171,7 @@ object ViewConfigCodec {
             ForecastTileLayout.byKey(stored.forecastTileLayout) ?: ForecastTileLayout.DEFAULT,
             stored.dailyDays,
             stored.sunDays,
+            ReadingTime.byKey(stored.readingTime) ?: ReadingTime.DEFAULT,
         )
     }
 

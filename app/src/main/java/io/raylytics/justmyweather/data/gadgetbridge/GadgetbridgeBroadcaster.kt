@@ -59,6 +59,10 @@ class GadgetbridgeBroadcaster(private val context: Context) {
         return installed
     }
 
+    /** Whether any Gadgetbridge build is installed, so a caller can skip
+     * the work of building a payload nobody would receive. */
+    fun hasReceiver(): Boolean = KNOWN_PACKAGES.any { isInstalled(it) }
+
     private fun isInstalled(pkg: String): Boolean =
         try {
             context.packageManager.getPackageInfo(pkg, 0)
