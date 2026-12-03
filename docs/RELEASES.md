@@ -190,6 +190,24 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 17, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+59cebb6 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (654 tests). Uploaded bundle 33,583,966 bytes.
+
+Tester notes: "0.5.1 test build 17: the watch hand-off now sends only when
+the weather station has a new reading (about hourly) instead of every 15
+minutes; the watch keeps itself current from Gadgetbridge's copy in
+between. Turning Send to Gadgetbridge on still sends at once."
+
+### Changed
+- The Gadgetbridge hand-off sends only a new observation or a different
+  place, from the glance and the background sync alike. The reading last
+  sent is stored (new keys `gadgetbridge_last_observed`,
+  `gadgetbridge_last_place`); turning the switch on clears it (59cebb6).
+
 ## 0.5.1 — versionCode 16, Play internal 2026-12-03
 
 Cut with Evan's go-ahead ("cutting hte new build is approved"), internal
