@@ -45,8 +45,10 @@ import kotlin.time.Instant
  * WHAT A MISSING NUMBER MEANS. Gadgetbridge's receiver reads every absent
  * number as zero and forwards it to the watch regardless. For humidity or a
  * chance of rain a zero is merely wrong; for a temperature it is 0 Kelvin,
- * which a watch face draws as about -460 F. So a temperature the watch will
- * show is never left out: see the fallbacks in [payloadFor].
+ * which a watch face draws as about -460 F; for a condition code it is a
+ * byte a Bangle.js cannot decode, which loses the whole reply. So a
+ * temperature the watch will show and every condition code are never left
+ * out: see the fallbacks in [payloadFor] and ConditionCodes.
  */
 object GadgetbridgeWeather {
     /** Compact output: this rides in an Intent extra, not a log. */
@@ -87,10 +89,16 @@ object GadgetbridgeWeather {
                 put("currentTemp", kelvin(tempF))
 
                 snapshot.conditions?.takeIf { it.isNotBlank() }?.let { put("currentCondition", it) }
-                // Omitted rather than guessed when the mapping has no entry —
-                // an unmapped code would put a confidently wrong icon on the
-                // watch. See ConditionCodes.
-                openWeatherMapCodeFor(snapshot.conditions)?.let { put("currentConditionCode", it) }
+                // Always sent: a missing code breaks the reply on a
+                // Bangle.js (ConditionCodes, choice 2). A station with no
+                // sky sensor reports no description at all, and then the
+                // forecast for the hour in progress is the best account of
+                // the sky there is.
+                put(
+                    "currentConditionCode",
+                    openWeatherMapCodeFor(snapshot.conditions)
+                        ?: conditionCodeFor(forecast?.hours?.firstOrNull()?.shortForecast),
+                )
 
                 snapshot.relativeHumidityPercent?.let { put("currentHumidity", it.roundToInt()) }
                 snapshot.windMph?.let { put("windSpeed", Units.mphToKmh(it)) }
@@ -127,7 +135,7 @@ object GadgetbridgeWeather {
         buildJsonObject {
             put("maxTemp", kelvin(day.highF))
             put("minTemp", kelvin(day.lowF))
-            openWeatherMapCodeFor(day.conditions)?.let { put("conditionCode", it) }
+            put("conditionCode", conditionCodeFor(day.conditions))
             day.precipPercent?.let { put("precipProbability", it.roundToInt()) }
             day.windMph?.let { put("windSpeed", Units.mphToKmh(it)) }
             Units.compassDegrees(day.windDirection)?.let { put("windDirection", it) }
@@ -138,7 +146,7 @@ object GadgetbridgeWeather {
         buildJsonObject {
             put("timestamp", hour.startTime.epochSeconds)
             hour.temperatureF?.let { put("temp", kelvin(it)) }
-            openWeatherMapCodeFor(hour.shortForecast)?.let { put("conditionCode", it) }
+            put("conditionCode", conditionCodeFor(hour.shortForecast))
             hour.relativeHumidityPercent?.let { put("humidity", it.roundToInt()) }
             hour.windMph?.let { put("windSpeed", Units.mphToKmh(it)) }
             Units.compassDegrees(hour.windDirection)?.let { put("windDirection", it) }
