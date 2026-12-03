@@ -99,11 +99,50 @@ class GadgetbridgeWeatherTest {
     }
 
     @Test
-    fun `an unmapped condition omits the code but keeps the text`() {
+    fun `an unmapped condition keeps the text and still carries a code`() {
+        // Gadgetbridge reads a missing code as 0 and its Bangle.js link then
+        // sends byte 255, which the watch's weather library cannot look up:
+        // the whole reply fails to decode. So a code always travels.
         val f = fields(GadgetbridgeWeather.payloadFor(snapshot(conditions = "Blowing Widgets"), now = now))
         assertEquals("Blowing Widgets", f["currentCondition"]!!.jsonPrimitive.content)
-        assertFalse(f.containsKey("currentConditionCode"))
+        assertEquals(UNKNOWN_CONDITION_CODE, int(f, "currentConditionCode"))
     }
+
+    @Test
+    fun `a station with no sky description borrows the code of the hour in progress`() {
+        val ahead = WatchForecast(null, null, null, emptyList(), listOf(hour("Light Snow")))
+        val f = fields(GadgetbridgeWeather.payloadFor(snapshot(conditions = null), ahead, now))
+        assertFalse(f.containsKey("currentCondition"))
+        assertEquals(600, int(f, "currentConditionCode"))
+    }
+
+    @Test
+    fun `every hour and day carries a code, mapped or not`() {
+        val ahead =
+            WatchForecast(
+                todayHighF = null,
+                todayLowF = null,
+                todayPrecipPercent = null,
+                days =
+                    listOf(
+                        WatchDay(50.0, 30.0, "Blowing Widgets", null, null, null),
+                        WatchDay(50.0, 30.0, null, null, null, null),
+                    ),
+                hours = listOf(hour("Blowing Widgets"), hour(null)),
+            )
+        val f = fields(GadgetbridgeWeather.payloadFor(snapshot(), ahead, now))
+        f["hourly"]!!.jsonArray.forEach { assertEquals(UNKNOWN_CONDITION_CODE, int(it.jsonObject, "conditionCode")) }
+        f["forecasts"]!!.jsonArray.forEach { assertEquals(UNKNOWN_CONDITION_CODE, int(it.jsonObject, "conditionCode")) }
+    }
+
+    private fun hour(shortForecast: String?) =
+        ForecastPoint(
+            startTime = now,
+            temperatureF = 30.0,
+            windMph = null,
+            precipProbabilityPercent = null,
+            shortForecast = shortForecast,
+        )
 
     @Test
     fun `no temperature means no payload at all`() {

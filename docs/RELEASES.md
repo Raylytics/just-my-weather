@@ -190,6 +190,105 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 19, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+02d1185 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (654 tests). Before the push, on a462b29: Maestro
+`14-reading-time` and `00-smoke` passed on the API 35 emulator; the iOS
+target compiled, iOS Maestro not run. Uploaded bundle 33,606,590 bytes.
+
+Tester notes: "0.5.1 test build 19: new Customize > Reading time choice
+for the line under the temperature: Refreshed (when the app last fetched,
+the default), Observed (when the weather station took the reading), or
+both. Outside the US a forecast reading still says it is a forecast."
+
+### Added
+- Customize → Reading time: Refreshed (default), Observed, or Both under
+  the reading (a462b29). New defaulted view-config field `readingTime`; a
+  layout saved earlier reads as Refreshed. The fetch time is
+  `WeatherSnapshot.fetchedAt`; a remembered reading takes the cache's save
+  time.
+
+### Fixed
+- A forecast reading (outside NWS territory) keeps "Forecast for … ·
+  MET Norway" under every choice (02d1185, roborev 7950).
+
+## 0.5.1 — versionCode 18, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+db77896 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (648 tests). Uploaded bundle 33,569,431 bytes.
+
+Tester notes: "0.5.1 test build 18: the watch now gets the weather on every
+app refresh, at your "Update every" setting (with the app closed, Android
+allows at most every 15 minutes). Build 17's once-an-hour sending is gone."
+
+### Changed
+- Build 17's send-only-on-a-new-observation rule is reverted: Evan wants
+  the watch to follow "Update every". Every glance refresh and every
+  background run now sends; the glance's old 15-minute hold on an
+  unchanged reading is gone too (db77896). Build 17's two keys
+  (`gadgetbridge_last_observed`, `gadgetbridge_last_place`) are no longer
+  read.
+
+## 0.5.1 — versionCode 17, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+59cebb6 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (654 tests). Uploaded bundle 33,583,966 bytes.
+
+Tester notes: "0.5.1 test build 17: the watch hand-off now sends only when
+the weather station has a new reading (about hourly) instead of every 15
+minutes; the watch keeps itself current from Gadgetbridge's copy in
+between. Turning Send to Gadgetbridge on still sends at once."
+
+### Changed
+- The Gadgetbridge hand-off sends only a new observation or a different
+  place, from the glance and the background sync alike. The reading last
+  sent is stored (new keys `gadgetbridge_last_observed`,
+  `gadgetbridge_last_place`); turning the switch on clears it (59cebb6).
+
+## 0.5.1 — versionCode 16, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("cutting hte new build is approved"), internal
+track only. Built from 2ceab2d on `feat/refresh-choices-watch-status`,
+which is NOT pushed, so CI has not run on it. In its place, on that commit:
+verify.sh 650 tests; `scripts/e2e.sh android` (CI's ui path) on the API 35
+emulator, 14/14 flows passed. The instrumented tests in that path were
+skipped, because Evan's phone was also attached over USB and the task
+cannot be pinned to one device; they compile in the pre-commit gate.
+Uploaded bundle 33,569,575 bytes.
+
+Tester notes: "0.5.1 test build 16: "Update every" now offers 1, 5, 10,
+15, 30 min or 1 hour (the watch sync in the background stays at 15 min or
+longer); a line under Send to Gadgetbridge shows when weather was last
+sent, or that Gadgetbridge isn't installed; every reading and forecast hour
+sent to a watch now carries a weather code a Bangle.js can read."
+
+Measured on Evan's Pixel 9 over adb before the cut, on versionCode 15:
+the background sync ran on its 15-minute schedule and logged "sent weather
+to nodomain.freeyourgadget.gadgetbridge"; Gadgetbridge's receiver and
+service were up and the watch connected. Evan reports the watch within
+2 F of the app. Gadgetbridge carries whole kelvin, so the watch cannot
+match every whole F (rounding on the watch: my-bangle-2oi).
+
+### Added
+- "Update every" offers 1, 5 and 10 minutes as well. The Gadgetbridge
+  background sync keeps the choice or 15 minutes, whichever is longer.
+- A line under Send to Gadgetbridge: when weather last went out, nothing
+  sent yet, or Gadgetbridge not installed (new key `gadgetbridge_last_sent`).
+
+### Fixed
+- Every slot sent to Gadgetbridge carries an OpenWeatherMap code its
+  Bangle.js link can encode. A missing code became byte 255, which breaks
+  the watch's forecast decode (313e737).
+- The glance does not re-send an unchanged observation within 15 minutes,
+  and a new place goes out at once (2ceab2d, roborev 7929).
+
 ## 0.5.1 — versionCode 15, Play internal 2026-12-01
 
 Cut with Evan's go-ahead ("approved to upload to internal test track"),

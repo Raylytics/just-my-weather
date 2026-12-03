@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.map
  * One number for everything that refetches unasked. While the app is in
  * front, the glance fetches again once its last fetch is this old
  * (HomeViewModel.tick). On Android, with the Gadgetbridge hand-off on, the
- * background sync that keeps a watch current runs this often.
+ * background sync that keeps a watch current runs this often, or every
+ * quarter hour when the choice is shorter ([background]).
  *
  * Not covered, each for its own reason: the home screen widgets refresh on
  * their own quarter hour, and the alert check has its own "Check every" on
@@ -23,15 +24,26 @@ import kotlinx.coroutines.flow.map
  */
 object RefreshInterval {
     /**
-     * A quarter hour is WorkManager's floor for periodic work, so nothing
-     * shorter can be promised in the background. An hour is the ceiling
-     * because a Bangle.js discards weather it has held for two: an hourly
-     * sync still leaves room for one run deferred by Doze.
+     * A minute to an hour (asked for by the owner, 2026-12-03).
+     *
+     * A minute is the floor because the glance looks at its age once a
+     * minute (HomeScreen's SUN_TICK). The choices under a quarter hour hold
+     * only while the app is open: see [background]. An hour is the ceiling
+     * because a Bangle.js discards weather it has held for two, and an
+     * hourly sync still leaves room for one run deferred by Doze.
      */
-    val CHOICES = listOf(15, 30, 60)
+    val CHOICES = listOf(1, 5, 10, 15, 30, 60)
 
-    /** NWS stations report about hourly; half an hour catches each report
-     * within thirty minutes for half the requests of a quarter hour. */
+    /** WorkManager will not run periodic work more often than this. */
+    const val BACKGROUND_FLOOR = 15
+
+    /** The period background work can actually keep for a choice of
+     * [minutes]: the choice, or WorkManager's floor when it is shorter. */
+    fun background(minutes: Int): Int = maxOf(minutes, BACKGROUND_FLOOR)
+
+    /** NWS stations report about hourly, a few every five to twenty minutes;
+     * half an hour catches each report within thirty minutes. The shorter
+     * choices mostly fetch a reading the app already has. */
     const val DEFAULT = 30
 
     /** A stored value this build does not offer reads as the default, so a

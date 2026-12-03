@@ -13,6 +13,10 @@ import io.raylytics.justmyweather.resources.whats_new_0_5_0_preview_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_0_preview_title
 import io.raylytics.justmyweather.resources.whats_new_0_5_0_yesterday_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_0_yesterday_title
+import io.raylytics.justmyweather.resources.whats_new_0_5_1_reading_time_body
+import io.raylytics.justmyweather.resources.whats_new_0_5_1_reading_time_title
+import io.raylytics.justmyweather.resources.whats_new_0_5_1_updates_body
+import io.raylytics.justmyweather.resources.whats_new_0_5_1_updates_title
 import org.jetbrains.compose.resources.StringResource
 
 /*
@@ -42,6 +46,18 @@ data class ReleaseNote(val version: AppVersion, val highlights: List<Highlight>)
 object ReleaseNotes {
     val all: List<ReleaseNote> =
         listOf(
+            // Both highlights exist on both platforms; the alert sound row and
+            // the Gadgetbridge sync are Android-only, so they are not here.
+            ReleaseNote(
+                AppVersion(0, 5, 1),
+                listOf(
+                    Highlight(Res.string.whats_new_0_5_1_updates_title, Res.string.whats_new_0_5_1_updates_body),
+                    Highlight(
+                        Res.string.whats_new_0_5_1_reading_time_title,
+                        Res.string.whats_new_0_5_1_reading_time_body,
+                    ),
+                ),
+            ),
             // Two entries, not one: iOS shipped 0.4.2 (App Review asked for
             // the Restore purchases row), Android never did. WhatsNew shows
             // every release newer than the one a user last saw, so an Android

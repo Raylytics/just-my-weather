@@ -2,7 +2,7 @@
 # unasked, in App Settings on both platforms.
 #
 # What this flow can honestly assert is that the control is there, offers its
-# three choices, takes a tap, and is still reachable after leaving the screen.
+# six choices, takes a tap, and is still reachable after leaving the screen.
 # Which chip is SELECTED is not asserted: Compose's FilterChip selection is not
 # reliably exposed to Maestro's `selected:` matcher (see 05-safety-alerts.yaml).
 # That the choice is stored, survives a reopened store and defaults safely is
@@ -28,6 +28,12 @@ appId: io.raylytics.justmyweather
       id: "refresh-15"
     centerElement: true
 - assertVisible: "Update every"
+- assertVisible:
+    id: "refresh-1"
+- assertVisible:
+    id: "refresh-5"
+- assertVisible:
+    id: "refresh-10"
 - assertVisible:
     id: "refresh-15"
 - assertVisible:

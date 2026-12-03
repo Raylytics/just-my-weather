@@ -13,9 +13,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Keeps a paired watch current while the app is closed: fetch the reading and
- * hand it to Gadgetbridge as often as the user's "Update every" choice
- * (RefreshInterval), for as long as the hand-off is switched on, and never
- * otherwise. The work itself is [GadgetbridgeExporter.sync]; this is only
+ * hand it to Gadgetbridge as often as the user's "Update every" choice, or
+ * every quarter hour when the choice is shorter (RefreshInterval.background),
+ * for as long as the hand-off is switched on, and never otherwise. The work itself is [GadgetbridgeExporter.sync]; this is only
  * when it runs.
  *
  * Shaped like AlertWorker on purpose, so the app's two periodic jobs read the

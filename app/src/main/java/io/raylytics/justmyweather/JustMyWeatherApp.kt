@@ -12,6 +12,7 @@ import io.raylytics.justmyweather.alerts.AlertNotifier
 import io.raylytics.justmyweather.alerts.AlertScheduling
 import io.raylytics.justmyweather.alerts.AlertWorker
 import io.raylytics.justmyweather.billing.PlayBillingGateway
+import io.raylytics.justmyweather.data.RefreshInterval
 import io.raylytics.justmyweather.data.WidgetConfigRepository
 import io.raylytics.justmyweather.data.WidgetDataStore
 import io.raylytics.justmyweather.data.gadgetbridge.GadgetbridgeBroadcaster
@@ -102,7 +103,12 @@ class AppContainer private constructor(
             loadReading = { weatherRepository.load(it, remember = false) },
             loadForecast = { location, snapshot -> weatherRepository.watchForecast(location, snapshot) },
             send = gadgetbridgeBroadcaster::send,
+            recordSent = gadgetbridgeSettingsRepository::recordSent,
         )
+
+    /** Whether a Gadgetbridge build is installed, for App Settings to say
+     * so when the switch is on and nothing can receive. */
+    fun gadgetbridgeInstalled(): Boolean = gadgetbridgeBroadcaster.hasReceiver()
 
     // The ad and consent ids from app/ads.properties (via BuildConfig); blank
     // or placeholder in a clone without the file, which then runs ad-free.
@@ -162,9 +168,13 @@ class JustMyWeatherApp : Application() {
             // the app runs takes effect at once. Turning it ON sends straight
             // away, with nothing more to do here: a newly enqueued periodic
             // job runs its first period immediately. The period is the
-            // user's "Update every", so changing that reschedules too.
-            combine(container.gadgetbridgeSettingsRepository.enabled, container.refreshMinutes, ::Pair)
-                .distinctUntilChanged()
+            // user's "Update every", so changing that reschedules too. It is
+            // held to what background work can keep BEFORE the comparison,
+            // so moving between two choices under a quarter hour does not
+            // reschedule a job whose period did not change.
+            combine(container.gadgetbridgeSettingsRepository.enabled, container.refreshMinutes) { enabled, minutes ->
+                enabled to RefreshInterval.background(minutes)
+            }.distinctUntilChanged()
                 .collect { (enabled, minutes) -> GadgetbridgeWorker.sync(this@JustMyWeatherApp, enabled, minutes) }
         }
         appScope.launch {

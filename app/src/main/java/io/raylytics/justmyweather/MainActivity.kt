@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
                     container.gadgetbridgeSettingsRepository,
                     container.removeAdsManager,
                     container.refreshSettingsRepository,
+                    gadgetbridgeInstalled = container::gadgetbridgeInstalled,
                 )
             }
         }

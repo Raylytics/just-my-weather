@@ -45,12 +45,20 @@ class GadgetbridgeExporter(
     private val loadForecast: suspend (WeatherLocation, WeatherSnapshot) -> WatchForecast,
     /** Broadcasts a payload; returns the packages it went to. */
     private val send: (String) -> List<String>,
+    /** Told each time a payload reached at least one Gadgetbridge build, so
+     * App Settings can say when that last happened. */
+    private val recordSent: suspend (Instant) -> Unit = {},
     private val clock: () -> Instant = Clock.System::now,
 ) {
     /** Whether a background [sync] is finished or should be tried again. */
     enum class Outcome { DONE, RETRY }
 
-    /** Hand on a reading the app has just fetched. */
+    /**
+     * Hand on a reading the app has just fetched. Every refresh is sent, so
+     * the watch follows the user's "Update every" choice exactly: that
+     * setting is the one control over how often the watch hears from the
+     * app.
+     */
     suspend fun export(snapshot: WeatherSnapshot) {
         if (!enabled() || !hasReceiver()) return
         deliver(snapshot, locate())
@@ -85,8 +93,16 @@ class GadgetbridgeExporter(
             } catch (_: Exception) {
                 null
             }
-        val payload = GadgetbridgeWeather.payloadFor(snapshot, forecast, clock()) ?: return
-        send(payload)
+        val now = clock()
+        val payload = GadgetbridgeWeather.payloadFor(snapshot, forecast, now) ?: return
+        if (send(payload).isEmpty()) return
+        // Best-effort: a store that will not write must not undo a send.
+        try {
+            recordSent(now)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 }
 

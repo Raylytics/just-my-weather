@@ -58,6 +58,8 @@ data class ViewConfig(
     val forecastElements: Set<ForecastElement> = ForecastElement.DEFAULT,
     /** Which clock the screen's times read in. */
     val timesIn: TimesIn = TimesIn.DEFAULT,
+    /** Which time the line under the reading shows: observed, refreshed, or both. */
+    val readingTime: ReadingTime = ReadingTime.DEFAULT,
     /** How a forecast tile arranges its zones. */
     val forecastTileLayout: ForecastTileLayout = ForecastTileLayout.DEFAULT,
     /** Where a safety-alert banner sits on the days there is one. */
@@ -167,6 +169,8 @@ data class ViewConfig(
 
     fun setTimesIn(timesIn: TimesIn): ViewConfig = copy(timesIn = timesIn)
 
+    fun setReadingTime(readingTime: ReadingTime): ViewConfig = copy(readingTime = readingTime)
+
     fun setForecastTileLayout(layout: ForecastTileLayout): ViewConfig = copy(forecastTileLayout = layout)
 
     fun toggleForecastElement(element: ForecastElement): ViewConfig =
@@ -263,6 +267,7 @@ data class ViewConfig(
             forecastTileLayout: ForecastTileLayout = ForecastTileLayout.DEFAULT,
             dailyDays: Int = DailyDays.DEFAULT,
             sunDays: Int = SunDays.DEFAULT,
+            readingTime: ReadingTime = ReadingTime.DEFAULT,
         ): ViewConfig {
             val seen = LinkedHashMap<ModuleKey, ModuleSetting>()
             settings.forEach { setting -> seen.getOrPut(setting.module) { setting } }
@@ -282,6 +287,7 @@ data class ViewConfig(
                 forecastTileLayout = forecastTileLayout,
                 dailyDays = DailyDays.clamp(dailyDays),
                 sunDays = SunDays.clamp(sunDays),
+                readingTime = readingTime,
             )
         }
     }

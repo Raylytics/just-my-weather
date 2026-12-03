@@ -48,10 +48,6 @@ object WhatsNew {
      * version came from here. */
     val BASELINE = AppVersion(0, 4, 0)
 
-    /** At most this many releases at once, newest first: someone who skipped
-     * a year of updates wants the latest, not a history lesson. */
-    const val MAX_RELEASES = 3
-
     /**
      * @param current the running app's version label.
      * @param lastSeen the version recorded the last time, or null if none was.
@@ -74,7 +70,10 @@ object WhatsNew {
                 !hadEarlierData -> return WhatsNewDecision(emptyList(), recordNow = true)
                 else -> BASELINE
             }
-        val show = withNotes.filter { it > since && it <= now }.sortedDescending().take(MAX_RELEASES)
+        // Every release skipped, newest first, with no cap: Evan, 2026-12-03,
+        // for 0.5.1, which takes Android production from 0.4.1 past 0.4.2
+        // and 0.5.0. The sheet scrolls, so a long list still fits.
+        val show = withNotes.filter { it > since && it <= now }.sortedDescending()
         // Nothing new to say (a release with no notes, or a downgrade): keep
         // the record current so the next comparison starts from here.
         return WhatsNewDecision(show, recordNow = show.isEmpty() && seen != now)

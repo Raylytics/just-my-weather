@@ -54,11 +54,16 @@ class RefreshSettingsRepositoryTest {
     }
 
     @Test
-    fun `every choice is one WorkManager can run and a Bangle will not outlast`() {
+    fun `the choices run from a minute to an hour`() {
+        assertEquals(listOf(1, 5, 10, 15, 30, 60), RefreshInterval.CHOICES)
+        assertEquals(listOf("1m", "5m", "10m", "15m", "30m", "1h"), RefreshInterval.CHOICES.map(RefreshInterval::label))
+        assertEquals(true, RefreshInterval.DEFAULT in RefreshInterval.CHOICES)
+    }
+
+    @Test
+    fun `background work keeps the choice, or a quarter hour when the choice is shorter`() {
         // 15 minutes is WorkManager's floor for periodic work; a Bangle.js
         // discards weather it has held for two hours.
-        assertEquals(listOf(15, 30, 60), RefreshInterval.CHOICES)
-        assertEquals(listOf("15m", "30m", "1h"), RefreshInterval.CHOICES.map(RefreshInterval::label))
-        assertEquals(true, RefreshInterval.DEFAULT in RefreshInterval.CHOICES)
+        assertEquals(listOf(15, 15, 15, 15, 30, 60), RefreshInterval.CHOICES.map(RefreshInterval::background))
     }
 }
