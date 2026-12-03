@@ -53,6 +53,14 @@ data class WeatherSnapshot(
      * passes for a measurement.
      */
     val fromForecast: Boolean = false,
+    /**
+     * When the app fetched this reading, as opposed to [observedAt], when
+     * the weather service took it. Set by the repository on every load, and
+     * from the saved time for a reading remembered across a restart. Not
+     * stored with the snapshot itself: the cache's own save time is it.
+     * Null only for a snapshot built outside the repository.
+     */
+    val fetchedAt: Instant? = null,
 ) {
     /**
      * The place's zone, or null if unknown or unparseable.

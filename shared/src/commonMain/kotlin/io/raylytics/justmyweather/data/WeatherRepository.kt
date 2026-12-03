@@ -110,7 +110,7 @@ class WeatherRepository(
      * with the blank first paint this cache exists to prevent.
      */
     suspend fun load(location: WeatherLocation, remember: Boolean = true): WeatherSnapshot {
-        val snapshot =
+        val built =
             when (val resolved = resolve(location)) {
                 is ResolvedPoint.Nws -> {
                     val point = resolved.point
@@ -171,6 +171,8 @@ class WeatherRepository(
                     )
                 }
             }
+        val fetchedAt = clock()
+        val snapshot = built.copy(fetchedAt = fetchedAt)
         // Remember it for the next cold start. A failure to persist must never
         // cost the caller its reading — the worst case is one blank first paint.
         if (remember) {
@@ -180,7 +182,7 @@ class WeatherRepository(
                         snapshot = snapshot,
                         latitude = location.latitude,
                         longitude = location.longitude,
-                        savedAt = clock(),
+                        savedAt = fetchedAt,
                     ),
                 )
             }
@@ -199,7 +201,7 @@ class WeatherRepository(
         runCatching { snapshotCache.get() }
             .getOrNull()
             ?.takeIf { it.isUsableFor(location, clock()) }
-            ?.snapshot
+            ?.let { it.snapshot.copy(fetchedAt = it.savedAt) }
 
     /**
      * The hourly forecast for a location, for forecast-window alerts. Goes

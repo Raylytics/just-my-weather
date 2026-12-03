@@ -5,7 +5,7 @@
 # run (the dialog is nondeterministic — Android stops showing it after repeated
 # denials). With or without a device fix the app resolves a US location and
 # fetches live data, so we assert the Ready-state shape (a temperature and the
-# "Observed" provenance line) rather than a specific city.
+# "Refreshed" time line, the default) rather than a specific city.
 appId: io.raylytics.justmyweather
 ---
 - launchApp:
@@ -24,7 +24,7 @@ appId: io.raylytics.justmyweather
 - assertVisible:
     text: ".*°"
 - assertVisible:
-    text: "Observed.*"
+    text: "Refreshed.*"
 
 # Refresh: the button flips to the disabled "Refreshing…" label during the
 # re-fetch, so waiting for it to reappear as "Refresh" genuinely spans a fetch

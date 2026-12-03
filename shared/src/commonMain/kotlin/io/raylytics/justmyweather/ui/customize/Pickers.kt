@@ -24,6 +24,7 @@ import io.raylytics.justmyweather.resources.customize_each_day_shows
 import io.raylytics.justmyweather.resources.customize_hourly_shows_hours
 import io.raylytics.justmyweather.resources.customize_look
 import io.raylytics.justmyweather.resources.customize_opens
+import io.raylytics.justmyweather.resources.customize_reading_time_detail
 import io.raylytics.justmyweather.resources.customize_show_times_in
 import io.raylytics.justmyweather.resources.customize_sun_shows_1_day
 import io.raylytics.justmyweather.resources.customize_sun_shows_days
@@ -42,6 +43,7 @@ import io.raylytics.justmyweather.view.ForecastElement
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ForecastTileLayout
 import io.raylytics.justmyweather.view.HourlyHours
+import io.raylytics.justmyweather.view.ReadingTime
 import io.raylytics.justmyweather.view.SunDays
 import io.raylytics.justmyweather.view.ThemeConfig
 import io.raylytics.justmyweather.view.ThemeMood
@@ -215,6 +217,36 @@ fun TimesInPicker(
         )
         Text(
             text = stringResource(Res.string.customize_times_read_in_that_clock),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * Which time the line under the reading shows: observed, refreshed, or both
+ * (ReadingTime). Chips, like the clock choice beside it, with the two times
+ * explained underneath, since "observed" and "refreshed" sound alike until
+ * they disagree.
+ */
+@Composable
+fun ReadingTimePicker(
+    readingTime: ReadingTime,
+    onSet: (ReadingTime) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        ChipRow(
+            options = ReadingTime.entries,
+            selected = readingTime,
+            label = { it.label },
+            onSelect = onSet,
+            tag = { "reading_time_${it.key}" },
+        )
+        Text(
+            text = stringResource(Res.string.customize_reading_time_detail),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

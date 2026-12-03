@@ -209,6 +209,7 @@ fun App(
                 onSetDensity = customizeViewModel::setDensity,
                 onSetTapForDetails = customizeViewModel::setTapForDetails,
                 onSetTimesIn = customizeViewModel::setTimesIn,
+                onSetReadingTime = customizeViewModel::setReadingTime,
                 onSetDefaultForecastMode = customizeViewModel::setDefaultForecastMode,
                 onSetDailyStyle = customizeViewModel::setDailyStyle,
                 onSetHourlyHours = customizeViewModel::setHourlyHours,

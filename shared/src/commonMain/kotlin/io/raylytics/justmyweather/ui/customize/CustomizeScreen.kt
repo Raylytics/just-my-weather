@@ -54,6 +54,7 @@ import io.raylytics.justmyweather.resources.customize_order_hint_hidden
 import io.raylytics.justmyweather.resources.customize_preview
 import io.raylytics.justmyweather.resources.customize_preview_module
 import io.raylytics.justmyweather.resources.customize_preview_waiting
+import io.raylytics.justmyweather.resources.customize_reading_time
 import io.raylytics.justmyweather.resources.customize_safety_alerts
 import io.raylytics.justmyweather.resources.customize_show_fields_care_about
 import io.raylytics.justmyweather.resources.customize_show_times_in
@@ -81,6 +82,7 @@ import io.raylytics.justmyweather.view.ForecastTileLayout
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSetting
 import io.raylytics.justmyweather.view.ModuleSize
+import io.raylytics.justmyweather.view.ReadingTime
 import io.raylytics.justmyweather.view.ThemeConfig
 import io.raylytics.justmyweather.view.TimesIn
 import io.raylytics.justmyweather.view.ViewConfig
@@ -126,6 +128,7 @@ fun CustomizeScreen(
     onSetDensity: (Density) -> Unit,
     onSetTapForDetails: (Boolean) -> Unit,
     onSetTimesIn: (TimesIn) -> Unit,
+    onSetReadingTime: (ReadingTime) -> Unit,
     onSetDefaultForecastMode: (ForecastMode) -> Unit,
     onSetDailyStyle: (DailyStyle) -> Unit,
     onSetHourlyHours: (Int) -> Unit,
@@ -247,6 +250,14 @@ fun CustomizeScreen(
                     tag = "section_times",
                 ) {
                     TimesInPicker(timesIn = config.timesIn, onSet = onSetTimesIn, showTitle = false)
+                }
+                SectionDivider()
+                CollapsibleSection(
+                    title = stringResource(Res.string.customize_reading_time),
+                    summary = config.readingTime.label,
+                    tag = "section_reading_time",
+                ) {
+                    ReadingTimePicker(readingTime = config.readingTime, onSet = onSetReadingTime)
                 }
                 SectionDivider()
                 // Density lives with the look: both are "how it is drawn",

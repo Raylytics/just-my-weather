@@ -1,0 +1,82 @@
+# Reading time: the line under the reading shows when the app last fetched
+# ("Refreshed", the default), when the station took the reading ("Observed"),
+# or both. Customize → Reading time, on both platforms.
+#
+# The glance's own text is what changes, so that is what this asserts: the
+# default line, then both lines once "Both" is chosen, then the observed line
+# alone. That the choice is stored and that an older config reads as
+# Refreshed is covered by ViewConfigCodecTest.
+appId: io.raylytics.justmyweather
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
+
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 60000
+- assertVisible:
+    text: "Refreshed .*"
+- assertNotVisible:
+    text: "Observed .*"
+
+# Both: the observed line joins the refreshed one.
+- tapOn: "Customize"
+- extendedWaitUntil:
+    visible: "Customize view"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "section_reading_time"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "section_reading_time"
+- scrollUntilVisible:
+    element:
+      id: "reading_time_both"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "reading_time_both"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 20000
+- assertVisible:
+    text: "Refreshed .*"
+- assertVisible:
+    text: "Observed .*"
+
+# Observed alone: the refreshed line goes.
+- tapOn: "Customize"
+- extendedWaitUntil:
+    visible: "Customize view"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "section_reading_time"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "section_reading_time"
+- scrollUntilVisible:
+    element:
+      id: "reading_time_observed"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "reading_time_observed"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 20000
+- assertVisible:
+    text: "Observed .*"
+- assertNotVisible:
+    text: "Refreshed .*"
