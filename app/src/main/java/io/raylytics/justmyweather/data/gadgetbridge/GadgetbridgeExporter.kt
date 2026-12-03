@@ -54,6 +54,9 @@ class GadgetbridgeExporter(
 ) {
     // What the last hand-off carried and when, for [export]'s "already sent"
     // check. In memory on purpose: a new process sends once and learns it.
+    // The place is part of it: two places can share a station, and stations
+    // often report on the same minute (roborev 7929).
+    private var lastPlace: String? = null
     private var lastObservedAt: Instant? = null
     private var lastSentAt: Instant? = null
 
@@ -62,7 +65,8 @@ class GadgetbridgeExporter(
 
     /**
      * Hand on a reading the app has just fetched, unless the watch already
-     * has it: the same observation is not sent again within [RESEND_AFTER].
+     * has it: the same observation for the same place is not sent again
+     * within [RESEND_AFTER].
      *
      * With "Update every" at a minute the glance fetches sixty times an hour
      * and the station reports once or twice. Each hand-off costs the watch a
@@ -74,7 +78,11 @@ class GadgetbridgeExporter(
         val observedAt = snapshot.observedAt
         val sentAt = lastSentAt
         val alreadySent =
-            observedAt != null && observedAt == lastObservedAt && sentAt != null && clock() - sentAt < RESEND_AFTER
+            observedAt != null &&
+                observedAt == lastObservedAt &&
+                snapshot.locationLabel == lastPlace &&
+                sentAt != null &&
+                clock() - sentAt < RESEND_AFTER
         if (alreadySent) return
         deliver(snapshot, locate())
     }
@@ -111,6 +119,7 @@ class GadgetbridgeExporter(
         val now = clock()
         val payload = GadgetbridgeWeather.payloadFor(snapshot, forecast, now) ?: return
         if (send(payload).isEmpty()) return
+        lastPlace = snapshot.locationLabel
         lastObservedAt = snapshot.observedAt
         lastSentAt = now
         // Best-effort: a store that will not write must not undo a send.

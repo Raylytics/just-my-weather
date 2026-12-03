@@ -184,4 +184,17 @@ class GadgetbridgeExporterTest {
         assertEquals(2, calls.sent.size)
         assertEquals(287, kelvin(calls.sent.last(), "currentTemp"))
     }
+
+    @Test
+    fun `a different place is handed on at once, even with the same observation time`() = runTest {
+        // Two saved places near one station, or two stations reporting on the
+        // same minute: the watch must not keep the last place's name and
+        // forecast for a quarter hour (roborev 7929).
+        val calls = Calls()
+        val watch = exporter(calls)
+        watch.export(reading(55.0))
+        calls.clock += 1.minutes
+        watch.export(reading(55.0).copy(locationLabel = "Frisco, TX"))
+        assertEquals(2, calls.sent.size)
+    }
 }
