@@ -65,7 +65,7 @@ import io.raylytics.justmyweather.view.ForecastData
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSize
-import io.raylytics.justmyweather.view.ReadingHeading
+import io.raylytics.justmyweather.view.ReadingLines
 import io.raylytics.justmyweather.view.ReadingTime
 import io.raylytics.justmyweather.view.RenderedView
 import io.raylytics.justmyweather.view.ViewConfig
@@ -535,18 +535,15 @@ fun ObservedLine(
 ) {
     val observedAt = snapshot.observedAt
     val fetchedAt = snapshot.fetchedAt
-    // A snapshot with no fetch time (built outside the repository) has only
-    // its observation to state, whatever the choice.
-    val showRefreshed = readingTime.showsRefreshed && fetchedAt != null
-    val showObserved = readingTime.showsObserved || !showRefreshed
+    val shown = ReadingLines.choose(readingTime, snapshot.fromForecast, fetched = fetchedAt != null)
     var now by remember { mutableStateOf(clock()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(observedAt, fetchedAt, showObserved, showRefreshed, lifecycle) {
+    LaunchedEffect(observedAt, fetchedAt, shown, lifecycle) {
         // Nothing to age when the station omitted its timestamp — don't tick.
         // Nor for a forecast hour: it has a time it is FOR, not an age. A
         // refreshed time always has an age.
-        val agesObserved = showObserved && observedAt != null && !snapshot.fromForecast
-        if (!agesObserved && !showRefreshed) return@LaunchedEffect
+        val agesObserved = shown.observed && observedAt != null && !snapshot.fromForecast
+        if (!agesObserved && !shown.refreshed) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 now = clock()
@@ -556,31 +553,13 @@ fun ObservedLine(
     }
     val conventions = LocalConventions.current
     val lines =
-        buildList {
-            if (showObserved) {
-                val heading = ReadingHeading.of(snapshot.fromForecast, observedLabel(snapshot, zone, conventions))
-                // A forecast hour names its source where an observation shows its age.
-                val trailer =
-                    if (snapshot.fromForecast) {
-                        ReadingHeading.FORECAST_SOURCE
-                    } else {
-                        observedAt?.let { ObservationAge.label(it, now) }
-                    }
-                add(listOfNotNull(heading, trailer).joinToString(" · "))
-            }
-            if (showRefreshed) {
-                // MET Norway's attribution rides here when the forecast line
-                // above is not shown: its data is shown, so it is named.
-                val source = if (snapshot.fromForecast && !showObserved) ReadingHeading.FORECAST_SOURCE else null
-                val parts =
-                    listOfNotNull(
-                        "Refreshed ${conventions.clock(fetchedAt, refreshedZone)}",
-                        ObservationAge.label(fetchedAt, now),
-                        source,
-                    )
-                add(parts.joinToString(" · "))
-            }
-        }
+        shown.render(
+            fromForecast = snapshot.fromForecast,
+            observedTime = observedLabel(snapshot, zone, conventions),
+            observedAge = observedAt?.let { ObservationAge.label(it, now) },
+            refreshedTime = fetchedAt?.let { conventions.clock(it, refreshedZone) },
+            refreshedAge = fetchedAt?.let { ObservationAge.label(it, now) },
+        )
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         lines.forEach { line ->
             Text(
