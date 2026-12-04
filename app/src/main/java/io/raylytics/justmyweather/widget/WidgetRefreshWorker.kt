@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.raylytics.justmyweather.JustMyWeatherApp
 import io.raylytics.justmyweather.data.metno.ExtendedDay
+import io.raylytics.justmyweather.ui.home.lacksLastNight
 import io.raylytics.justmyweather.ui.home.weatherErrorMessage
 import io.raylytics.justmyweather.view.Conventions
 import java.util.concurrent.TimeUnit
@@ -113,8 +114,13 @@ class WidgetRefreshWorker(
             )
         // Outside NWS territory the periods come back empty and MET's whole
         // days ARE the Daily view, so they are needed whenever the periods
-        // are — not only past NWS's seven days.
-        val needsExtended = needs.extended || (needs.periods && periods?.items?.isEmpty() == true)
+        // are — not only past NWS's seven days. Inside them MET is still
+        // asked when the last day shown has no night from NWS (every
+        // evening): it holds the one low that row lacks (forecastDays).
+        val abroad = periods?.items?.isEmpty() == true
+        val lastNight =
+            needs.combinedDays > 0 && periods?.items?.let { lacksLastNight(it, needs.combinedDays) } == true
+        val needsExtended = needs.extended || (needs.periods && (abroad || lastNight))
         val extended =
             settle(
                 needsExtended,

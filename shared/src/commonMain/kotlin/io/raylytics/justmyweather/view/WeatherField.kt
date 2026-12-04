@@ -59,18 +59,14 @@ enum class WeatherField(
             }
 
     /**
-     * The smallest footprint this field can be shrunk to. A number with its
-     * unit fits one cell — the value is fitted to its tile, so "30.12 inHg"
-     * wraps onto two small lines rather than spilling — but a conditions
-     * phrase is prose, and prose in one cell is a column of broken words.
+     * The smallest footprint this field can be shrunk to: one cell, for
+     * every field. A number with its unit is fitted to its tile, so "30.12
+     * inHg" wraps onto two small lines rather than spilling; a conditions
+     * phrase does the same, smaller ("Mostly Cloudy" over two lines). It
+     * stopped at two cells until users asked for a one-cell Conditions.
      */
     val minSize: ModuleSize
-        get() =
-            when (this) {
-                CONDITIONS -> ModuleSize(2, 1)
-                TEMPERATURE, FEELS_LIKE, WIND, PRECIPITATION, PRESSURE, HUMIDITY, DEW_POINT, VISIBILITY ->
-                    ModuleSize.CELL
-            }
+        get() = ModuleSize.CELL
 
     /** Whether the hourly forecast carries this field, so a forecast-window
      * alert ("overnight low", "dew point above 70° today") can be built on

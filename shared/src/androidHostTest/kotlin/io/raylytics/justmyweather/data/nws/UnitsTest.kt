@@ -60,6 +60,24 @@ class UnitsTest {
     }
 
     @Test
+    fun `pressure, visibility and compass conversions for the watch hand-off`() {
+        // Standard atmosphere: 29.92 inHg is 1013.25 mb.
+        assertEquals(1013.2, Units.inchesOfMercuryToMillibars(29.92), 0.1)
+        // Ten statute miles, the usual "unlimited" report, in metres.
+        assertEquals(16093.44, Units.milesToMeters(10.0), tol)
+        assertEquals(0, Units.compassDegrees("N"))
+        assertEquals(225, Units.compassDegrees("SW"))
+        assertEquals(225, Units.compassDegrees(" sw "))
+        assertEquals(338, Units.compassDegrees("NNW"))
+        assertNull(Units.compassDegrees("Calm"))
+        assertNull(Units.compassDegrees(null))
+        // The inverse of compassPoint for every point.
+        for (degrees in listOf(0.0, 45.0, 90.0, 180.0, 270.0, 315.0)) {
+            assertEquals(degrees.toInt(), Units.compassDegrees(Units.compassPoint(degrees)))
+        }
+    }
+
+    @Test
     fun `toFahrenheit honours unit code and nulls`() {
         assertEquals(50.0, Units.toFahrenheit(10.0, "wmoUnit:degC")!!, tol)
         assertEquals(10.0, Units.toFahrenheit(10.0, "wmoUnit:degF")!!, tol)

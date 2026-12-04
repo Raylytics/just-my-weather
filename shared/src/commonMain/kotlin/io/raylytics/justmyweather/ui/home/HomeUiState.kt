@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.ui.home
 
+import io.raylytics.justmyweather.data.DayComparison
 import io.raylytics.justmyweather.data.SunDay
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.data.metno.ExtendedDay
@@ -61,6 +62,13 @@ sealed interface HomeUiState {
          * be null: above the Arctic circle the sun may not rise for months.
          */
         val sunDays: List<SunDay> = emptyList(),
+        /** The sun rows whether or not the module is on the glance, for
+         * Customize's preview of a module not yet switched on. */
+        val previewSunDays: List<SunDay> = emptyList(),
+        /** Each framing's own failure, so a preview in the other framing
+         * never shows this framing's message. */
+        val hourlyError: String? = null,
+        val dailyError: String? = null,
         /**
          * The CURRENT place's zone, from the NWS point lookup, falling back to
          * the device's when unknown. A saved place can be hours away, and
@@ -82,6 +90,12 @@ sealed interface HomeUiState {
          * the next launch finds it folded again.
          */
         val expanded: Set<ModuleKey> = emptySet(),
+        /** Today's forecast range against yesterday's, while the vs.
+         * yesterday module is shown and its data has loaded. */
+        val vsYesterday: DayComparison? = null,
+        /** The comparison whether or not the module is on the glance, for
+         * Customize's preview ([HomeViewModel.previewVsYesterday] loads it). */
+        val previewVsYesterday: DayComparison? = null,
     ) : HomeUiState
 
     /** Network or NWS failure, with a short plain-language message. */

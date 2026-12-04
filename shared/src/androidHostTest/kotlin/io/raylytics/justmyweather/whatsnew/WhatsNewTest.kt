@@ -42,9 +42,19 @@ class WhatsNewTest {
     }
 
     @Test
-    fun `skipped releases show newest first, at most three`() {
+    fun `skipped releases all show, newest first`() {
+        // Evan, 2026-12-03: someone who jumped several releases sees every
+        // note they missed, not only the latest few.
         val d = WhatsNew.decide("0.7.0", lastSeen = "0.4.0", hadEarlierData = true, withNotes = notes)
-        assertEquals(listOf(v("0.7.0"), v("0.6.0"), v("0.5.0")), d.show)
+        assertEquals(listOf(v("0.7.0"), v("0.6.0"), v("0.5.0"), v("0.4.1")), d.show)
+    }
+
+    @Test
+    fun `the 0_5_1 update from production 0_4_1 shows every release since`() {
+        // Production was 0.4.1 when 0.5.1 shipped; 0.4.2 and 0.5.0 never
+        // reached Android production, so those users read all three.
+        val d = WhatsNew.decide("0.5.1 (build 20)", "0.4.1", hadEarlierData = true, withNotes = ReleaseNotes.versions)
+        assertEquals(listOf(v("0.5.1"), v("0.5.0"), v("0.4.2")), d.show)
     }
 
     @Test
@@ -68,5 +78,6 @@ class WhatsNewTest {
         assertTrue(ReleaseNotes.all.all { it.highlights.isNotEmpty() })
         assertTrue(AppVersion(0, 4, 1) in versions)
         assertTrue(AppVersion(0, 4, 2) in versions)
+        assertTrue(AppVersion(0, 5, 0) in versions)
     }
 }

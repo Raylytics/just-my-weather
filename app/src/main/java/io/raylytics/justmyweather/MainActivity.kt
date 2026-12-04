@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.raylytics.justmyweather.ads.AdBanner
 import io.raylytics.justmyweather.alerts.AlertWorker
+import io.raylytics.justmyweather.alerts.openAlertSoundSettings
 import io.raylytics.justmyweather.support.AppInfo
 import io.raylytics.justmyweather.support.SupportMail
 import io.raylytics.justmyweather.support.composeSupportMail
@@ -34,6 +35,7 @@ import io.raylytics.justmyweather.ui.theme.ThemeViewModel
 import io.raylytics.justmyweather.widget.WidgetRefreshWorker
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.minutes
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as JustMyWeatherApp).container }
@@ -50,6 +52,8 @@ class MainActivity : ComponentActivity() {
                     // The region refreshes from a place the user chose or a
                     // fix — never the fallback city (roborev 5424).
                     onPlaceResolved = { container.regionRepository.refresh(container.locationResolver.resolveKnown()) },
+                    dayHistory = container.dayRangeHistory,
+                    staleAfter = { container.refreshMinutes.value.minutes },
                 )
             }
         }
@@ -65,7 +69,14 @@ class MainActivity : ComponentActivity() {
 
     private val appSettingsViewModel: AppSettingsViewModel by viewModels {
         viewModelFactory {
-            initializer { AppSettingsViewModel(container.gadgetbridgeSettingsRepository, container.removeAdsManager) }
+            initializer {
+                AppSettingsViewModel(
+                    container.gadgetbridgeSettingsRepository,
+                    container.removeAdsManager,
+                    container.refreshSettingsRepository,
+                    gadgetbridgeInstalled = container::gadgetbridgeInstalled,
+                )
+            }
         }
     }
 
@@ -166,8 +177,17 @@ class MainActivity : ComponentActivity() {
                 onPrivacyChoices = { container.adsConsent.showPrivacyOptions(this@MainActivity) },
                 onBuyRemoveAds = { appSettingsViewModel.buyRemoveAds(this@MainActivity) },
                 onRateApp = { openStoreListing() },
+                // The sound lives on the notification channel, and channels
+                // start at API 26: below that there is no page to open, so
+                // the row is not offered.
+                onChooseAlertSound =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        { openAlertSoundSettings() }
+                    } else {
+                        null
+                    },
                 version = "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
-                adBanner = { AdBanner() },
+                adBanner = { AdBanner(container.appodealAds) },
                 support = supportHost,
                 // The bars sit on the app-painted background, and the user can
                 // force a mood against the system setting — so bar icon contrast

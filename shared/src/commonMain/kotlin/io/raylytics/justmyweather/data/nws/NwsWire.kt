@@ -2,6 +2,7 @@ package io.raylytics.justmyweather.data.nws
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Raw NWS wire shapes for kotlinx.serialization. These mirror the JSON the API
@@ -62,6 +63,18 @@ data class NwsStationsResponse(
     )
 }
 
+/** A station's observations over a time range, newest first: one feature
+ * per report, each with the same properties as the latest one. */
+@Serializable
+data class NwsObservationsResponse(
+    val features: List<Feature> = emptyList(),
+) {
+    @Serializable
+    data class Feature(
+        val properties: NwsObservationResponse.ObservationProps? = null,
+    )
+}
+
 @Serializable
 data class NwsObservationResponse(
     val properties: ObservationProps? = null,
@@ -69,6 +82,10 @@ data class NwsObservationResponse(
     @Serializable
     data class ObservationProps(
         val timestamp: String? = null,
+        /** "KNUQ" and "Mountain View, Moffett Field": which station this is,
+         * for the reading-time sheet. */
+        val stationId: String? = null,
+        val stationName: String? = null,
         val temperature: NwsValue? = null,
         val precipitationLastHour: NwsValue? = null,
         val windSpeed: NwsValue? = null,
@@ -91,6 +108,10 @@ data class NwsObservationResponse(
         val dewpoint: NwsValue? = null,
         /** `wmoUnit:m`; the glance reads it in miles or kilometres. */
         val visibility: NwsValue? = null,
+        /** What is falling or obscuring, one entry per phenomenon; an empty
+         * list from a station that describes the sky means nothing is. Only
+         * its emptiness is read, so the entries stay unparsed. */
+        val presentWeather: List<JsonElement>? = null,
     )
 }
 

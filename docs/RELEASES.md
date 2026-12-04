@@ -44,6 +44,77 @@ A version that reaches both stores gets an entry in each.
 
 # iOS (App Store)
 
+## 0.5.0 — build 7, App Store Connect 2026-11-29
+
+Delivery 58eadc76-83cf-4634-bb61-b66fac3d88ab, cut from 1f415bd on
+`fix/app-review-info-needed` with Evan's go-ahead ("upload build 7"). The
+build for the resubmission after App Review rejected 0.5.0 (6) on
+2026-11-28 under 2.1 (could not find the ATT request; asked for a screen
+recording) and 2.1(b) (could not find the Remove ads purchase). Over
+build 6:
+
+### Fixed
+- Remove ads is offered in App Settings in every state until it is
+  bought, also while no banner can show (33cbf71): build 6 hid it after a
+  consent decline, which is all a reviewer could reach.
+- The weather error view links to App Settings (9badd73), so a failed
+  first load no longer leaves the purchase unreachable.
+- The TCF form's first-layer AGREE works (bd1917b): the CMP's nib sends
+  the action up the responder chain from Compose's focused input view,
+  which never reached the CMP; the app resigns that focus while the form
+  is up. ATT requested while the app is inactive now waits for it to be
+  active instead of being dropped.
+- The location prompt no longer promises the location never reaches the ad.
+
+### Internal
+- Gates: verify.sh (603), `:shared:allTests`, App Store Connect
+  validation; US consent flow (accept and swipe-away) and App Settings >
+  Ads checked on JMW iPhone (iOS 27).
+- Owner actions before resubmitting: just-my-weather-0m0 (screen
+  recording, IAP review screenshot, App Privacy labels, Paid Apps
+  Agreement).
+
+Open: the AGREE fix is unverified over an EEA network (just-my-weather-2c8);
+the screen recording on a real iPhone (just-my-weather-d3u) checks it.
+
+## 0.5.0 — build 6, App Store Connect 2026-11-15
+
+Delivery d972cbbf-0e39-4e4c-9c74-72535b928dff, cut from c328611 on
+`release/0.5.0` with Evan's go-ahead ("upload build 6"). The build for
+the resubmission after App Review rejected 0.4.2 (4) on 2026-11-15 under
+5.1.1(iv) (submission b4b3ba3e): the GDPR form appeared after the ATT
+request. Build 5 does not carry the fix. Over build 5:
+
+### Fixed
+- ATT and Appodeal start only after this launch's CMP answer, never on
+  the 15 s offline timeout (f54be1c, 239df2c, 37884bd): the cause of the
+  rejection, on build 4's slow first load.
+- A first launch asks for location before the consent flow (1904176):
+  the CMP's page asked WebKit for geolocation itself and put the system
+  prompt over its form. Order now: location, consent form, ATT, ad SDK.
+
+### Internal
+- Reviewer notes item 5 states the order and the regional variations
+  (EEA: TCF form; US privacy states: opt-out notice; elsewhere: ATT only).
+- Gates: verify.sh (603), `:shared:allTests`, App Store Connect
+  validation; consent flow checked on JMW iPhone (iOS 27) on a US network
+  with the CMP delayed past the timeout, and over a German VPN (agree,
+  reject, location granted and denied).
+
+Open: the TCF form's first-layer AGREE did not respond to Maestro taps on
+the simulator (just-my-weather-2c8); check by hand on this build over an
+EEA VPN before submitting. The InMobi consent region is a Premium trial
+feature until 2027-01-31 (just-my-weather-57r).
+
+## 0.5.0 — build 5, TestFlight 2026-11-12
+
+Delivery b4769e9a-1875-40c4-b715-bb986462a784, cut from f928095 with Evan's
+go-ahead. Over build 4 (0.4.2) it adds the Customize preview and the vs.
+yesterday module; What's new lists 0.5.0 alone for a user already on 0.4.2.
+Gates: `:shared:allTests`, StoreKit XCTests 17/17 (second run after boot,
+as documented), Maestro on JMW iPhone (iOS 27) 10/11 with 07-forecast a
+missed toggle tap that passed 2/2 alone.
+
 ## 0.4.2 — build 4, App Store Connect 2026-11-04
 
 Cut from cf2b5f7 on `main` with Evan's go-ahead ("upload build 4"), by
@@ -118,6 +189,240 @@ arrange-bar fix (nyt.13), the App Store product id
 ---
 
 # Android (Google Play)
+
+## 0.5.1 — versionCode 19, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+02d1185 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (654 tests). Before the push, on a462b29: Maestro
+`14-reading-time` and `00-smoke` passed on the API 35 emulator; the iOS
+target compiled, iOS Maestro not run. Uploaded bundle 33,606,590 bytes.
+
+Tester notes: "0.5.1 test build 19: new Customize > Reading time choice
+for the line under the temperature: Refreshed (when the app last fetched,
+the default), Observed (when the weather station took the reading), or
+both. Outside the US a forecast reading still says it is a forecast."
+
+### Added
+- Customize → Reading time: Refreshed (default), Observed, or Both under
+  the reading (a462b29). New defaulted view-config field `readingTime`; a
+  layout saved earlier reads as Refreshed. The fetch time is
+  `WeatherSnapshot.fetchedAt`; a remembered reading takes the cache's save
+  time.
+
+### Fixed
+- A forecast reading (outside NWS territory) keeps "Forecast for … ·
+  MET Norway" under every choice (02d1185, roborev 7950).
+
+## 0.5.1 — versionCode 18, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+db77896 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (648 tests). Uploaded bundle 33,569,431 bytes.
+
+Tester notes: "0.5.1 test build 18: the watch now gets the weather on every
+app refresh, at your "Update every" setting (with the app closed, Android
+allows at most every 15 minutes). Build 17's once-an-hour sending is gone."
+
+### Changed
+- Build 17's send-only-on-a-new-observation rule is reverted: Evan wants
+  the watch to follow "Update every". Every glance refresh and every
+  background run now sends; the glance's old 15-minute hold on an
+  unchanged reading is gone too (db77896). Build 17's two keys
+  (`gadgetbridge_last_observed`, `gadgetbridge_last_place`) are no longer
+  read.
+
+## 0.5.1 — versionCode 17, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
+59cebb6 on `feat/refresh-choices-watch-status`, pushed to PR #23 just
+before the cut; CI had not finished on it at upload. verify.sh passed in
+the cut (654 tests). Uploaded bundle 33,583,966 bytes.
+
+Tester notes: "0.5.1 test build 17: the watch hand-off now sends only when
+the weather station has a new reading (about hourly) instead of every 15
+minutes; the watch keeps itself current from Gadgetbridge's copy in
+between. Turning Send to Gadgetbridge on still sends at once."
+
+### Changed
+- The Gadgetbridge hand-off sends only a new observation or a different
+  place, from the glance and the background sync alike. The reading last
+  sent is stored (new keys `gadgetbridge_last_observed`,
+  `gadgetbridge_last_place`); turning the switch on clears it (59cebb6).
+
+## 0.5.1 — versionCode 16, Play internal 2026-12-03
+
+Cut with Evan's go-ahead ("cutting hte new build is approved"), internal
+track only. Built from 2ceab2d on `feat/refresh-choices-watch-status`,
+which is NOT pushed, so CI has not run on it. In its place, on that commit:
+verify.sh 650 tests; `scripts/e2e.sh android` (CI's ui path) on the API 35
+emulator, 14/14 flows passed. The instrumented tests in that path were
+skipped, because Evan's phone was also attached over USB and the task
+cannot be pinned to one device; they compile in the pre-commit gate.
+Uploaded bundle 33,569,575 bytes.
+
+Tester notes: "0.5.1 test build 16: "Update every" now offers 1, 5, 10,
+15, 30 min or 1 hour (the watch sync in the background stays at 15 min or
+longer); a line under Send to Gadgetbridge shows when weather was last
+sent, or that Gadgetbridge isn't installed; every reading and forecast hour
+sent to a watch now carries a weather code a Bangle.js can read."
+
+Measured on Evan's Pixel 9 over adb before the cut, on versionCode 15:
+the background sync ran on its 15-minute schedule and logged "sent weather
+to nodomain.freeyourgadget.gadgetbridge"; Gadgetbridge's receiver and
+service were up and the watch connected. Evan reports the watch within
+2 F of the app. Gadgetbridge carries whole kelvin, so the watch cannot
+match every whole F (rounding on the watch: my-bangle-2oi).
+
+### Added
+- "Update every" offers 1, 5 and 10 minutes as well. The Gadgetbridge
+  background sync keeps the choice or 15 minutes, whichever is longer.
+- A line under Send to Gadgetbridge: when weather last went out, nothing
+  sent yet, or Gadgetbridge not installed (new key `gadgetbridge_last_sent`).
+
+### Fixed
+- Every slot sent to Gadgetbridge carries an OpenWeatherMap code its
+  Bangle.js link can encode. A missing code became byte 255, which breaks
+  the watch's forecast decode (313e737).
+- The glance does not re-send an unchanged observation within 15 minutes,
+  and a new place goes out at once (2ceab2d, roborev 7929).
+
+## 0.5.1 — versionCode 15, Play internal 2026-12-01
+
+Cut with Evan's go-ahead ("approved to upload to internal test track"),
+internal track only. Built from 2e9c2cd on `feat/refresh-interval`, the
+commit CI ran on (run 46736877705: build, test, pre-commit and the Maestro
+UI flows all green). Local gate in the cut: verify.sh 639 tests.
+
+The commit and the bundle: PR #22 was squash-merged (5996a60) and this
+checkout was switched to `fix/stale-refresh-keeps-forecast` by another
+session while the bundle was still building. 5996a60 has the same tree as
+2e9c2cd, the release Kotlin compile had finished before the switch, and the
+uploaded bundle was checked afterwards: `RefreshSettingsRepository` is in
+the R8 mapping, `refresh_minutes` is in the dex, the "Update every" strings
+are in the resources, and the size matches what Play received (33,548,627
+bytes). The version bump is committed on `fix/stale-refresh-keeps-forecast`.
+
+Tester notes: "0.5.1 test build: a new "Update every" setting in App
+Settings (15 min, 30 min, 1 hour); the glance refreshes itself when
+reopened and no longer shows past hours; Send to Gadgetbridge now runs in
+the background and sends the forecast and today's high and low; an Alert
+sound row on Alerts; the last forecast day shows its low."
+
+No What's new note for 0.5.1 (a patch release; an updating user from 0.4.1
+still gets 0.5.0's). Decide before a production promote whether it needs
+one: a promote moves this build, so a note means a new cut.
+
+### Added
+- "Update every" in App Settings: 15 minutes, 30 minutes or 1 hour, default
+  30 minutes. While the app is open the glance refetches once the reading
+  is that old; the Gadgetbridge background sync follows the same setting.
+  Widgets keep their own 15 minutes and alerts their own schedule (#22).
+- An "Alert sound" row on Alerts that opens Android's page for the personal
+  alerts channel (#16). Checked on two One UI 9.0 / Android 17 phones in
+  Samsung's Remote Test Lab (just-my-weather-cedq).
+
+### Fixed
+- The glance refetches when it is reopened with a stale reading, and the
+  hourly row drops hours that have passed (#19).
+- The last day of an evening forecast shows a low, borrowed from MET Norway
+  when NWS has none yet (#19).
+- Send to Gadgetbridge runs in the background while the switch is on, sends
+  once when it is turned on, and carries today's range, the chance of rain,
+  the daily forecast and the coming hours, so a watch no longer shows zeros
+  or goes stale (#20; just-my-weather-ky28, just-my-weather-5t9k). Not yet
+  confirmed on a real watch: the emulator has no Gadgetbridge.
+- An automatic refetch keeps the forecast on screen, and only for the same
+  place; the watch hand-off no longer delays the safety-alert check
+  (roborev 7797, 7801, 7802).
+- From the iOS review fixes on the same line, shared code: Remove ads is
+  offered in every state until it is bought (33cbf71), and the weather
+  error view links to App Settings (9badd73).
+
+### Settings gate
+- One new stored value, the integer key `refresh_minutes`; absent or
+  unknown reads as 30. No existing key changed. PreferencesCompatibilityTest
+  green on the 0.3.1 and 0.4.1 fixtures (production is 0.4.1).
+- Rule 6, the upgrade check over production 0.4.1, has NOT been run for this
+  build. Run it before a production promote.
+
+### Known
+- The hand-off sends to whichever Gadgetbridge package is installed without
+  checking its signer. Evan accepted this on 2026-12-01
+  (just-my-weather-l5cv, closed).
+
+## 0.5.0 — versionCode 14, Play internal 2026-11-12 (supersedes 13)
+
+versionCode 14 cut from cac2b21 with Evan's go-ahead, internal track only.
+Over 13: vs. yesterday from station observations with a detail sheet and
+the evening high-so-far fallback, gaps filled from nearby stations, the
+aligned table, the roborev fixes, and the Appodeal Android merge (cac2b21)
+from the google-ads-exit session. Gate on cac2b21: Maestro 12/12 on
+Pixel_7_API_35 (first pass, no retry) with instrumented tests, verify.sh
+603 tests, Android Lint clean. Not pushed, so CI has not run. Evan's
+Stage C phone checks (just-my-weather-b6p.3) run on this build. The
+What's new / release text about the ad change still needs his approval
+before production.
+
+### versionCode 13 (superseded)
+
+
+Opened 2026-11-11. Absorbs 0.4.2, which never reached Play (iOS 0.4.2
+build 4 went to App Review 2026-11-04). Cut from b79c8b6
+on `release/0.5.0` with Evan's go-ahead ("get into test tracks"), after
+origin/main was merged in (826ef26), so it carries main's ad work:
+google-ads-exit Stage A, so no banner on Android in this build. Not
+pushed, so CI's `ui` job has not seen it; the same suite ran locally
+instead: Android 12/12 flows + instrumented tests (Pixel_7_API_35), unit
+tests 556, Android Lint clean.
+
+Tester notes: "0.5.0 test build: a live Preview of each module in
+Customize; a new Vs. yesterday module (fills in from the second day); a
+Restore purchases row in App Settings; the collapse caret no longer
+overlaps wide values. No banner ad on Android in this build while the ad
+network change finishes."
+
+Known (fixed after this cut): vs. yesterday read "High —" when a day was
+first seen after NWS dropped "Today" (just-my-weather-292).
+
+### Added
+- Customize: a Preview switch in each module's fold draws the module as the
+  glance would, with the current weather, redrawn on every edit
+  (just-my-weather-8g8).
+- Vs. yesterday module: today's forecast high and low, each with its change
+  from yesterday's. In NWS territory yesterday is what the place's station
+  measured (its observations for that local day, if they cover at least 18
+  hours), fetched once and kept in the app's record (new store `day_ranges`,
+  in PreferencesCompatibilityTest's codec map). Abroad, or without a usable
+  station day, it is the forecast the record kept while yesterday was ahead,
+  so it fills in from the second day. When the forecast no longer lists
+  today (the evening), today's high is the warmest the station has
+  measured so far (just-my-weather-292). Drawn as aligned columns; a tap
+  opens a sheet saying which side was forecast and which measured
+  (just-my-weather-61q). Hidden from widget pickers (just-my-weather-ala).
+
+### Fixed
+- The glance fills what the nearest station does not report (a backyard
+  station has no sky description, visibility or rain gauge) from the next
+  two stations NWS lists, read at the same time; a full station's dry hour
+  is 0 in of rain, and with no heat index or wind chill it feels like the
+  air temperature (just-my-weather-rvl). Customize's previews show these
+  values too, and vs. yesterday's preview loads while the module is hidden.
+
+### Fixed (from 0.4.2)
+- A distinct Restore purchases row (iOS App Review).
+- The collapse caret shares the label line.
+
+### Settings gate
+- Rule 4: fixtures `0.4.1-01-customize`, `0.4.1-02-alerts` and
+  `0.4.1-08-places` from production 0.4.1 (v0.4.1 debug build, API 35
+  emulator, that build's own Maestro flows) are in
+  PreferencesCompatibilityTest (just-my-weather-5tr).
+- Rule 6, 2026-11-12: 0.4.1 with a saved place, then 0.5.0 installed over it
+  with `adb install -r`. The `saved_places` value read back byte for byte,
+  the glance opened on the same place, and What's new 0.5.0 showed.
 
 ## 0.4.1 — versionCode 12, Play internal 2026-10-18
 

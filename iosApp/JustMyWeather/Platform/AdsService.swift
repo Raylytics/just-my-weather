@@ -52,6 +52,23 @@ final class AdsService: NSObject, AdsBridge {
     /// A choice was made on the form; polling for the form to leave the
     /// screen, since the US notice sends no dismissed status of its own.
     private var closeWatch: DispatchWorkItem?
+    /// When a choice landed on the form now up; the close watch's 60 s cap
+    /// counts from here, and only once there is a choice.
+    private var choiceAt: Date?
+    /// The CMP's screens have been on screen since the form went visible;
+    /// until then an empty screen means "not presented yet", not "closed".
+    private var seenOnScreen = false
+    /// The form's screens leaving counts as its closing (see watchForClose).
+    private var closeWhenGone = false
+
+    /// The CMP has answered on this launch: loaded with no form to come, a
+    /// form closed, or an error. Until then the stored IAB keys are an
+    /// earlier launch's answer and may be stale (consent expired, a new
+    /// vendor list, the user moved), so they may size the banner's slot
+    /// (`bannerHeight`) but never start ATT or Appodeal — including when the
+    /// request settled on the offline timeout (roborev 6989/6991, the Android
+    /// twin's `answeredThisLaunch` in AdsRules.kt).
+    private var answered = false
 
     /// `startAdsIfAllowed` is in the tracking prompt; a second trigger waits.
     private var adsStarting = false
@@ -101,9 +118,10 @@ final class AdsService: NSObject, AdsBridge {
             }
             phase = .inFlight
             // No network on a first launch: the CMP cannot answer, and the
-            // rest of the launch sequence (the location prompt) must not wait
-            // forever. Before an answer there are no ads, so settling early
-            // is safe; the CMP keeps loading and its answer applies next time.
+            // `gather` callers must not wait forever. Before an answer there are no ads, so settling early
+            // is safe; the CMP keeps loading, and its answer, when it comes,
+            // starts ads on this launch (the late-load branch of cmpDidLoad,
+            // or formClosed).
             let item = DispatchWorkItem { [weak self] in self?.settle() }
             timeout = item
             DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: item)
@@ -178,8 +196,8 @@ final class AdsService: NSObject, AdsBridge {
 
     /// Once per request: the CMP has answered (or cannot). Where ads may run
     /// the tracking prompt follows, then the SDK starts; the callers waiting
-    /// on `gather` run after that, so a first launch's other prompts queue
-    /// behind the consent form and the ATT alert.
+    /// on `gather` run after that, so they read the answer the ATT prompt
+    /// left (the location prompt was asked before all of it, ComposeView).
     private func settle() {
         guard phase == .inFlight else { return }
         log.info("consent settled: canRequestAds=\(self.canRequestAds())")
@@ -206,7 +224,7 @@ final class AdsService: NSObject, AdsBridge {
             afterStart.append(then)
             return
         }
-        guard canRequestAds(), !sdkStarted else { return then() }
+        guard answered, canRequestAds(), !sdkStarted else { return then() }
         adsStarting = true
         afterStart.append(then)
         askToTrack { [weak self] in
@@ -221,8 +239,25 @@ final class AdsService: NSObject, AdsBridge {
 
     /// Apple's prompt, asked only once the consent platform allows ads at all
     /// — never on top of its form, and never where ads won't run.
+    ///
+    /// iOS shows it only to an active app: asked from an inactive one (a
+    /// system alert still up, the app switcher, a launch that went to the
+    /// background), it answers at once without asking, and nothing would ask
+    /// again until the next cold launch. So an inactive app waits for the
+    /// next activation and asks then; Appodeal waits with it.
     private func askToTrack(then: @escaping () -> Void) {
         guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { return then() }
+        guard UIApplication.shared.applicationState == .active else {
+            log.info("att: app not active; asking once it is")
+            var token: NSObjectProtocol?
+            token = NotificationCenter.default.addObserver(
+                forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                if let token { NotificationCenter.default.removeObserver(token) }
+                self?.askToTrack(then: then)
+            }
+            return
+        }
         ATTrackingManager.requestTrackingAuthorization { _ in DispatchQueue.main.async(execute: then) }
     }
 
@@ -265,8 +300,27 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
     /// the offline timeout since the page is loading over the network.
     func cmpDidLoad(info: PingResponse) {
         log.info("cmp loaded: gdprApplies=\(String(describing: info.gdprApplies)) usRegulation=\(info.usRegulationApplies) display=\(info.displayStatus.rawValue) status=\(info.cmpStatus.rawValue)")
+        let expected = formExpected(info)
+        if phase == .settled {
+            // Loaded after the request settled on the offline timeout. With no
+            // form expected, the same grace as below (a re-consent form, which
+            // formExpected cannot see, would show by then): if none shows,
+            // this is the launch's answer and ads may start now. A form that
+            // does show records the answer when it closes (formClosed).
+            guard !formVisible, !expected else { return }
+            let item = DispatchWorkItem { [weak self] in
+                guard let self, !self.formVisible else { return }
+                self.answered = true
+                self.startAdsIfAllowed { [weak self] in self?.notifyListeners() }
+            }
+            grace = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: item)
+            return
+        }
+        // With a form to come the CMP has not answered yet; formClosed does.
+        if !expected { answered = true }
         guard phase == .inFlight, !formVisible else { return }
-        if formExpected(info) {
+        if expected {
             timeout?.cancel()
             let item = DispatchWorkItem { [weak self] in self?.settle() }
             timeout = item
@@ -317,29 +371,87 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
 
     /// A choice landed while a form was up. The TCF form reports its own
     /// dismissal; the US notice does not (its confirmation alert closes
-    /// quietly), so the SDK's ping is polled until the form has left the
-    /// screen, and then the tracking prompt can follow without stacking.
-    /// A minute after the choice the request settles regardless: the choice
-    /// is made, so nothing can stack on a form still being answered, and a
-    /// ping that never clears must not hold the launch sequence forever.
+    /// quietly), so the CMP's screens are polled (cmpOnScreen) until they
+    /// have left, and then the tracking prompt can follow without stacking;
+    /// the SDK's ping is not used, as it reads not-visible too early.
+    /// A minute after the CHOICE the request settles regardless: the choice
+    /// is made, so nothing can stack on a form still being answered, and
+    /// screens that never clear must not hold the launch sequence forever.
+    /// A watch started by a non-visible UI status with no choice yet has no
+    /// cap: the user may read the form as long as they like (open-frame
+    /// roborev 7024).
     private func choiceMade() {
-        guard formVisible, closeWatch == nil else { return }
-        watchForClose(since: Date())
+        guard formVisible else { return }
+        if choiceAt == nil { choiceAt = Date() }
+        // A choice means the form was up, even if its screens are already
+        // gone by the time the callback lands.
+        seenOnScreen = true
+        closeWhenGone = true
+        if closeWatch == nil { watchForClose() }
     }
 
-    private func watchForClose(since choice: Date) {
+    /// Runs every half second for as long as a form is up (from its visible
+    /// status). It keeps the CMP's buttons working (releaseFocusUnderForm),
+    /// and it notices the form leaving after a choice, or after a non-visible
+    /// status that came while its screens were still up. A form up with no
+    /// choice yet is never closed on its screens alone: the TCF form moves
+    /// between its layers by dismissing one screen and presenting the next,
+    /// and a form swiped away reports it (the US notice sends "User
+    /// dismissed US regulation screen", seen 2026-11-28). The screens must
+    /// have been seen first, so a form not yet presented is not taken for
+    /// one already gone.
+    private func watchForClose() {
         closeWatch = nil
         guard formVisible else { return }
-        let stillUp = ChoiceCmp.shared.ping().displayStatus == .visible
-        if stillUp, Date().timeIntervalSince(choice) < 60 {
-            let item = DispatchWorkItem { [weak self] in self?.watchForClose(since: choice) }
+        let stillUp = Self.cmpOnScreen()
+        if stillUp {
+            seenOnScreen = true
+            Self.releaseFocusUnderForm()
+        }
+        let capped = choiceAt.map { Date().timeIntervalSince($0) >= 60 } ?? false
+        let gone = !stillUp && seenOnScreen
+        if !(gone && closeWhenGone), !capped {
+            let item = DispatchWorkItem { [weak self] in self?.watchForClose() }
             closeWatch = item
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: item)
             return
         }
-        log.info("cmp form closed after a choice\(stillUp ? " (ping still says visible a minute later; settling anyway)" : "")")
-        formVisible = false
+        let how = stillUp ? " (its screens still up a minute after the choice; settling anyway)"
+            : choiceAt == nil ? " (left without a choice)" : ""
+        log.info("cmp form closed\(how, privacy: .public)")
+        resetFormWatch()
         formClosed()
+    }
+
+    private func resetFormWatch() {
+        closeWatch?.cancel()
+        closeWatch = nil
+        choiceAt = nil
+        seenOnScreen = false
+        closeWhenGone = false
+        formVisible = false
+    }
+
+    /// The TCF form's first-layer AGREE sends its action to no target (the
+    /// SDK loads that screen's nib without an owner), so UIKit delivers it
+    /// along the responder chain from the window's first responder. Compose
+    /// keeps its own input view first responder, under the form, and that
+    /// chain never reaches the CMP's controller: the tap was dropped
+    /// (just-my-weather-2c8; DISAGREE and More options have real targets,
+    /// which is why they worked). With no first responder UIKit starts from
+    /// the button itself and reaches the controller. A first responder of
+    /// the CMP's own (a search field in its vendor list) is left alone.
+    static func releaseFocusUnderForm() {
+        FirstResponder.current = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.jmwReportFirstResponder), to: nil, from: nil, for: nil)
+        guard let responder = FirstResponder.current else { return }
+        FirstResponder.current = nil
+        var owner: UIResponder? = responder
+        while let current = owner {
+            if String(reflecting: type(of: current)).hasPrefix("InMobiCMP.") { return }
+            owner = current.next
+        }
+        responder.resignFirstResponder()
     }
 
     func didReceiveActionButtonTap(action: ActionButtons) {}
@@ -354,20 +466,56 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
         log.info("cmp ui: display=\(info.displayStatus.rawValue) regulation=\(info.regulationShown.rawValue) message=\(info.displayMessage, privacy: .public)")
         switch info.displayStatus {
         case .visible:
+            if !formVisible {
+                seenOnScreen = false
+                closeWhenGone = false
+            }
             formVisible = true
             timeout?.cancel()
             timeout = nil
             grace?.cancel()
             grace = nil
-        case .hidden, .disabled, .dismissed:
-            formVisible = false
-            closeWatch?.cancel()
-            closeWatch = nil
-            formClosed()
-        @unknown default:
-            formVisible = false
+            if closeWatch == nil { watchForClose() }
+        default: // hidden, disabled, dismissed
+            // Trust it only once the CMP's screens are really gone: its status
+            // and its UI disagree (see cmpOnScreen); otherwise watch until
+            // they leave.
+            if formVisible, Self.cmpOnScreen() {
+                seenOnScreen = true
+                closeWhenGone = true
+                if closeWatch == nil { watchForClose() }
+                return
+            }
+            resetFormWatch()
             formClosed()
         }
+    }
+
+    /// Whether any of the CMP's screens is on screen: a view controller from
+    /// the InMobiCMP module (MSPAViewController for the US notice,
+    /// MainPrivacyController for the TCF form, ...) anywhere in a visible
+    /// window's presentation chain or its children. Seen in open-frame on the
+    /// iOS 27 simulator 2026-11-05 (same SDK, same logic as here): after
+    /// Accept all, `ping().displayStatus` read not-visible while the US
+    /// notice and then its "choices saved" alert were still up, so Apple's
+    /// tracking prompt was stacked on the notice and Appodeal started before
+    /// the user had closed it.
+    static func cmpOnScreen() -> Bool {
+        func isCmp(_ vc: UIViewController) -> Bool {
+            if String(reflecting: type(of: vc)).hasPrefix("InMobiCMP.") { return true }
+            return vc.children.contains(where: isCmp)
+        }
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows where !window.isHidden {
+                var vc = window.rootViewController
+                while let current = vc {
+                    if isCmp(current) { return true }
+                    vc = current.presentedViewController
+                }
+            }
+        }
+        return false
     }
 
     /// An error is an answer too: no form will come. Ads stay off unless a
@@ -375,6 +523,7 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
     /// persisted on an earlier launch).
     func cmpDidError(error: Error) {
         log.error("cmp error: \(error.localizedDescription, privacy: .public)")
+        resetFormWatch()
         formClosed()
     }
 
@@ -382,6 +531,7 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
     /// answer: ads start where they now may, then every `gather` caller is
     /// told (the shared state re-reads), then the privacy-options follow-up.
     private func formClosed() {
+        answered = true
         if phase == .inFlight {
             settle()
             return
@@ -398,4 +548,16 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
     /// re-evaluated and will show its form on the next request. Nothing to
     /// do now: what applies is re-read whenever `canRequestAds` is asked.
     func userDidMoveToOtherState() {}
+}
+
+/// Where `releaseFocusUnderForm` learns the current first responder: UIKit
+/// has no public getter, but an action sent to no target is delivered to it.
+private enum FirstResponder {
+    static weak var current: UIResponder?
+}
+
+extension UIResponder {
+    @objc fileprivate func jmwReportFirstResponder() {
+        FirstResponder.current = self
+    }
 }

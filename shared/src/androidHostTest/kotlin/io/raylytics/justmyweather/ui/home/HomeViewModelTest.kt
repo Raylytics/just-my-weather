@@ -4,8 +4,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import io.raylytics.justmyweather.data.CachedSnapshot
+import io.raylytics.justmyweather.data.DayComparison
+import io.raylytics.justmyweather.data.DayRange
+import io.raylytics.justmyweather.data.DayRangeHistory
 import io.raylytics.justmyweather.data.InMemoryLastLocationStore
 import io.raylytics.justmyweather.data.InMemorySnapshotCache
+import io.raylytics.justmyweather.data.PointCacheKey
 import io.raylytics.justmyweather.data.SnapshotCache
 import io.raylytics.justmyweather.data.ViewConfigRepository
 import io.raylytics.justmyweather.data.WeatherLocation
@@ -17,6 +21,7 @@ import io.raylytics.justmyweather.data.nws.HttpTransport
 import io.raylytics.justmyweather.data.nws.NwsClient
 import io.raylytics.justmyweather.location.LocationResolver
 import io.raylytics.justmyweather.location.LocationSource
+import io.raylytics.justmyweather.view.DailyStyle
 import io.raylytics.justmyweather.view.Density
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
@@ -50,6 +55,9 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -98,11 +106,18 @@ class HomeViewModelTest {
          * one — how a test gets two places in two different zones. */
         var westLatPrefix: String? = null
 
+        var observationFetches = 0
         var hourlyFetches = 0
         var dailyFetches = 0
         var extendedFetches = 0
         var failDaily = false
         var failHourly = false
+
+        /** What NWS answers for the daily forecast: a whole day by default. */
+        var daily = DAILY
+
+        /** What NWS answers for the hourly forecast: one hour by default. */
+        var hourly = HOURLY
         var failObservation = false
 
         /** NWS answers /points with "not my territory": the place is abroad. */
@@ -111,16 +126,27 @@ class HomeViewModelTest {
         var gateDaily: CompletableDeferred<Unit>? = null
         var gateObservation: CompletableDeferred<Unit>? = null
 
+        /** The station's reports over a range: yesterday's, for vs. yesterday. */
+        var observedRange = """{"features":[]}"""
+        var observedRangeFetches = 0
+        var failObservedRange = false
+
         override suspend fun get(url: String, headers: Map<String, String>): HttpResult {
             val body =
                 when {
                     "/observations/latest" in url -> {
+                        observationFetches++
                         gateObservation?.let { gate ->
                             gateObservation = null
                             gate.await()
                         }
                         if (failObservation) return HttpResult(500, "boom", null)
                         OBSERVATION
+                    }
+                    "/observations?" in url -> {
+                        observedRangeFetches++
+                        if (failObservedRange) return HttpResult(500, "boom", null)
+                        observedRange
                     }
                     url.endsWith("/stations") -> STATIONS
                     "/points/" in url -> {
@@ -135,7 +161,7 @@ class HomeViewModelTest {
                     url.endsWith("/forecast/hourly") -> {
                         hourlyFetches++
                         if (failHourly) return HttpResult(500, "boom", null)
-                        HOURLY
+                        hourly
                     }
                     url.endsWith("/forecast") -> {
                         dailyFetches++
@@ -145,7 +171,7 @@ class HomeViewModelTest {
                             gate.await()
                         }
                         if (failDaily) return HttpResult(500, "boom", null)
-                        DAILY
+                        daily
                     }
                     else -> error("unexpected url $url")
                 }
@@ -174,6 +200,8 @@ class HomeViewModelTest {
         // keep reading its variable, not a copy taken at construction.
         clock: () -> Instant = { NOW },
         zone: () -> TimeZone = { TimeZone.of("America/New_York") },
+        dayHistory: DayRangeHistory? = null,
+        staleAfter: () -> Duration = { STALE_AFTER },
     ): Harness {
         val transport = RoutingTransport(points)
         val configStore = FakePreferencesDataStore()
@@ -200,12 +228,241 @@ class HomeViewModelTest {
                 onSnapshotLoaded = onSnapshotLoaded,
                 clock = clock,
                 zone = zone,
+                dayHistory = dayHistory,
+                staleAfter = staleAfter,
             )
         backgroundScope.launch { vm.state.collect {} }
         return Harness(transport, vm, configStore, configRepository)
     }
 
     private fun HomeViewModel.ready(): HomeUiState.Ready = state.value as HomeUiState.Ready
+
+    @Test
+    fun `coming back after a while fetches again, coming back at once does not`() = runTest(dispatcher) {
+        // The app reopened from recents is the same ViewModel: nothing used
+        // to fetch then, so the morning's reading stood all day and the
+        // hand-off (the watch) heard nothing new.
+        var now = NOW
+        val handed = mutableListOf<WeatherSnapshot>()
+        val h = harness(clock = { now }, onSnapshotLoaded = { handed += it })
+        advanceUntilIdle()
+        assertEquals(1, h.transport.observationFetches)
+        assertEquals(1, handed.size)
+
+        now = NOW + STALE_AFTER - 1.seconds
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.observationFetches, "still fresh")
+
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches, "stale: fetched")
+        assertEquals(2, handed.size, "and handed on")
+
+        // The next tick a minute later finds a fresh fetch and leaves it.
+        now += 1.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches)
+    }
+
+    @Test
+    fun `the user's Update every decides when a fetch is due, and a change applies at once`() = runTest(dispatcher) {
+        var now = NOW
+        var every = 60.minutes
+        val h = harness(clock = { now }, staleAfter = { every })
+        advanceUntilIdle()
+
+        now = NOW + 59.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.observationFetches, "an hour was asked for: not yet")
+
+        // Changed to a quarter hour in App Settings: the very next tick fetches.
+        every = 15.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches)
+    }
+
+    @Test
+    fun `a failed fetch is not retried on every tick`() = runTest(dispatcher) {
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.transport.failObservation = true
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches)
+
+        now += 1.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.observationFetches, "waits out the window before asking again")
+    }
+
+    @Test
+    fun `a slow hand-off does not hold up what the refresh fetches after it`() = runTest(dispatcher) {
+        // The hand-off (the watch) makes network calls of its own. Awaited, it
+        // sat between the reading and the safety alerts and forecast behind
+        // it: here it never returns at all (roborev 7801).
+        val parked = CompletableDeferred<Unit>()
+        val h = harness(onSnapshotLoaded = { parked.await() })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertEquals(1, h.transport.hourlyFetches)
+
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches, "the refresh went on to the forecast")
+        assertNotNull(h.vm.ready().hourly)
+        parked.complete(Unit)
+    }
+
+    @Test
+    fun `a stale refetch keeps the forecast on screen until its replacement lands`() = runTest(dispatcher) {
+        // Nobody pressed Refresh: blanking the grid under someone reading it,
+        // and losing their place in it, is not the app's to do (roborev 7797).
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly)
+
+        val gate = CompletableDeferred<Unit>()
+        h.transport.gateObservation = gate
+        h.transport.hourly = HOURLY_THREE
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly, "still there while the refetch is in flight")
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches, "and it was refetched, not merely kept")
+        assertEquals(3, h.vm.ready().hourly?.size)
+    }
+
+    @Test
+    fun `a stale refetch that fails leaves the forecast it had, with no error over it`() = runTest(dispatcher) {
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        val before = h.vm.ready().hourly
+        assertNotNull(before)
+
+        h.transport.failHourly = true
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(2, h.transport.hourlyFetches)
+        assertEquals(before, h.vm.ready().hourly)
+        assertNull(h.vm.ready().forecastError)
+    }
+
+    @Test
+    fun `a stale refetch for a new place does not keep the old place's forecast`() = runTest(dispatcher) {
+        // Keeping the forecast is right for the same place only. Someone who
+        // travels and reopens the app gets a new fix; if its forecast fetch
+        // then fails, the old place's hours must not sit under the new
+        // place's reading with nothing said (roborev 7802).
+        var now = NOW
+        var place: WeatherLocation? = null
+        val h = harness(clock = { now }, place = { place })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly)
+
+        h.transport.westLatPrefix = "47.6"
+        place = WeatherLocation(47.6, -122.3, "Seattle, WA")
+        h.transport.failHourly = true
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertNull(h.vm.ready().hourly, "the other place's hours are gone")
+        assertNotNull(h.vm.ready().forecastError, "and the failure is said")
+    }
+
+    @Test
+    fun `a stale refetch of the Daily framing keeps its days, and MET's, when the fetches fail`() =
+        runTest(dispatcher) {
+            var now = NOW
+            val h =
+                harness(
+                    config = ViewConfig.DEFAULT.setDefaultForecastMode(ForecastMode.DAILY).setDailyDays(9),
+                    clock = { now },
+                )
+            advanceUntilIdle()
+            val daily = h.vm.ready().daily
+            val extended = h.vm.ready().extendedDaily
+            assertNotNull(daily)
+            assertEquals(2, extended?.size)
+
+            // A refetch that works asks for both again.
+            now += STALE_AFTER
+            h.vm.tick()
+            advanceUntilIdle()
+            assertEquals(2, h.transport.dailyFetches)
+            assertEquals(2, h.transport.extendedFetches)
+
+            // One that fails leaves both as they were, with no error over them.
+            h.transport.failDaily = true
+            h.transport.failMet = true
+            now += STALE_AFTER
+            h.vm.tick()
+            advanceUntilIdle()
+            assertEquals(3, h.transport.dailyFetches)
+            assertEquals(daily, h.vm.ready().daily)
+            assertEquals(extended, h.vm.ready().extendedDaily)
+            assertNull(h.vm.ready().forecastError)
+        }
+
+    @Test
+    fun `a stale refetch drops the framing nobody is looking at, so entering it fetches fresh`() = runTest(dispatcher) {
+        var now = NOW
+        val h = harness(clock = { now })
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.DAILY)
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertEquals(1, h.transport.dailyFetches)
+
+        now = NOW + STALE_AFTER
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.dailyFetches, "not fetched for a framing that is off screen")
+
+        h.vm.setForecastMode(ForecastMode.DAILY)
+        advanceUntilIdle()
+        assertEquals(2, h.transport.dailyFetches, "but not left stale either")
+    }
+
+    @Test
+    fun `forecast hours that are over leave the glance with the clock, not with a fetch`() = runTest(dispatcher) {
+        // Five to one: the noon hour is still in progress when it is fetched.
+        var now = Instant.parse("2026-07-31T12:55:00Z")
+        val h = harness(clock = { now })
+        h.transport.hourly = HOURLY_THREE
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        assertEquals(listOf(72.0, 73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
+
+        // Ten minutes on, into the next hour: too soon to fetch, and noon is gone.
+        now = Instant.parse("2026-07-31T13:05:00Z")
+        h.vm.tick()
+        advanceUntilIdle()
+        assertEquals(1, h.transport.hourlyFetches)
+        assertEquals(listOf(73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
+    }
 
     @Test
     fun `entering a framing fetches once and re-entering does not refetch`() = runTest(dispatcher) {
@@ -260,6 +517,30 @@ class HomeViewModelTest {
         advanceUntilIdle()
         assertEquals(0, hourly.transport.extendedFetches)
     }
+
+    @Test
+    fun `inside NWS's week the extended source is asked for the night an evening forecast lacks`() =
+        runTest(dispatcher) {
+            // Seven days, high and low: the last row is an afternoon with no
+            // night, and MET has the low it lacks.
+            val evening = harness(config = ViewConfig.DEFAULT.setDefaultForecastMode(ForecastMode.DAILY))
+            evening.transport.daily = DAILY_EVENING
+            advanceUntilIdle()
+            assertEquals(1, evening.transport.extendedFetches)
+            assertNotNull(evening.vm.ready().extendedDaily)
+            // Cut to one day, the lone afternoon is still the last row shown.
+            // Day and night tiles have no low to fill: nothing is asked.
+            val halfDay =
+                harness(
+                    config =
+                        ViewConfig.DEFAULT
+                            .setDefaultForecastMode(ForecastMode.DAILY)
+                            .setDailyStyle(DailyStyle.HALF_DAY),
+                )
+            halfDay.transport.daily = DAILY_EVENING
+            advanceUntilIdle()
+            assertEquals(0, halfDay.transport.extendedFetches)
+        }
 
     @Test
     fun `abroad a failed MET fetch is the Daily view's error, and tapping Daily retries it`() =
@@ -585,6 +866,221 @@ class HomeViewModelTest {
         val on = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.Sun))
         advanceUntilIdle()
         assertTrue(on.vm.ready().sunDays.isNotEmpty(), "switched on, the glance carries them")
+    }
+
+    /** A record already holding NOW's day and the day before, at the
+     * default location — as if the app had been opened yesterday. */
+    private suspend fun recordedHistory(store: FakePreferencesDataStore = FakePreferencesDataStore()): DayRangeHistory {
+        val history = DayRangeHistory(store)
+        val key = PointCacheKey.of(WeatherLocation.DEFAULT)
+        history.record(key, listOf(DayRange(LocalDate(2026, 7, 30), 84.0, 66.0)), LocalDate(2026, 7, 30))
+        history.record(key, listOf(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0)), LocalDate(2026, 7, 30))
+        return history
+    }
+
+    @Test
+    fun `vs yesterday is published once its module is switched on, and only then`() = runTest(dispatcher) {
+        val h = harness(dayHistory = recordedHistory())
+        advanceUntilIdle()
+        assertNull(h.vm.ready().vsYesterday, "hidden: nothing")
+        h.configRepository.update { it.toggle(ModuleKey.VsYesterday) }
+        advanceUntilIdle()
+        assertEquals(
+            DayComparison(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0), DayRange(LocalDate(2026, 7, 30), 84.0, 66.0)),
+            h.vm.ready().vsYesterday,
+        )
+    }
+
+    /** A record holding only today, at the default location: as if the app
+     * were first opened this morning, with no yesterday of its own. */
+    private suspend fun todayOnlyHistory(): DayRangeHistory {
+        val history = DayRangeHistory(FakePreferencesDataStore())
+        history.record(
+            PointCacheKey.of(WeatherLocation.DEFAULT),
+            listOf(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0)),
+            LocalDate(2026, 7, 31),
+        )
+        return history
+    }
+
+    @Test
+    fun `yesterday comes from what the station measured, even on the first day`() = runTest(dispatcher) {
+        val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = todayOnlyHistory())
+        h.transport.observedRange = YESTERDAY_OBSERVED
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true), h.vm.ready().vsYesterday?.yesterday)
+        assertFalse(h.vm.ready().vsYesterday!!.todayHighSoFar, "the forecast had a high; nothing borrowed")
+    }
+
+    @Test
+    fun `a measured yesterday outranks the recorded forecast, and is fetched once`() = runTest(dispatcher) {
+        val h = harness(dayHistory = recordedHistory())
+        h.transport.observedRange = YESTERDAY_OBSERVED
+        advanceUntilIdle()
+        h.configRepository.update { it.toggle(ModuleKey.VsYesterday) }
+        advanceUntilIdle()
+        assertEquals(DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true), h.vm.ready().vsYesterday?.yesterday)
+        val fetches = h.transport.observedRangeFetches
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(fetches, h.transport.observedRangeFetches, "a finished day is not fetched again")
+    }
+
+    @Test
+    fun `no measured day is recorded while the place's own zone is unknown`() = runTest(dispatcher) {
+        // No zone from NWS and none on the place: the device's zone would cut
+        // the wrong calendar day, and a measured day is never corrected.
+        val h =
+            harness(
+                config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday),
+                points = POINTS_NO_ZONE,
+                zone = { TimeZone.of("Pacific/Honolulu") },
+                dayHistory = todayOnlyHistory(),
+            )
+        h.transport.observedRange = YESTERDAY_OBSERVED
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(0, h.transport.observedRangeFetches)
+    }
+
+    @Test
+    fun `yesterday is not measured until its last reports have had time to arrive`() = runTest(dispatcher) {
+        // 1am in New York: the 11pm report may not be in the API yet.
+        var now = Instant.parse("2026-07-31T05:00:00Z")
+        val h =
+            harness(
+                config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday),
+                clock = { now },
+                dayHistory = todayOnlyHistory(),
+            )
+        h.transport.observedRange = YESTERDAY_OBSERVED
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(0, h.transport.observedRangeFetches, "too early")
+        now = Instant.parse("2026-07-31T07:00:00Z")
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true), h.vm.ready().vsYesterday?.yesterday)
+    }
+
+    @Test
+    fun `with no measurement the record's own yesterday stands in`() = runTest(dispatcher) {
+        val failing = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = recordedHistory())
+        failing.transport.failObservedRange = true
+        failing.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(DayRange(LocalDate(2026, 7, 30), 84.0, 66.0), failing.vm.ready().vsYesterday?.yesterday)
+
+        // A station that reported only part of the day is no better.
+        val partial = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = recordedHistory())
+        partial.transport.observedRange = observedFor(hours = 8..20)
+        partial.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(DayRange(LocalDate(2026, 7, 30), 84.0, 66.0), partial.vm.ready().vsYesterday?.yesterday)
+    }
+
+    @Test
+    fun `Customize's preview loads the comparison with the module still hidden`() = runTest(dispatcher) {
+        val h = harness(dayHistory = recordedHistory())
+        advanceUntilIdle()
+        assertNull(h.vm.ready().previewVsYesterday, "nothing loaded for a hidden module")
+        h.vm.previewVsYesterday()
+        advanceUntilIdle()
+        assertEquals(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0), h.vm.ready().previewVsYesterday?.today)
+        assertNull(h.vm.ready().vsYesterday, "the glance still does not show it")
+    }
+
+    @Test
+    fun `with no forecast high for today, it is the warmest the station has measured so far`() = runTest(dispatcher) {
+        // As if first opened in the evening: the record has tonight's low
+        // but no high for today.
+        val history = DayRangeHistory(FakePreferencesDataStore())
+        history.record(
+            PointCacheKey.of(WeatherLocation.DEFAULT),
+            listOf(DayRange(LocalDate(2026, 7, 31), lowF = 70.0)),
+            LocalDate(2026, 7, 31),
+        )
+        val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = history)
+        // Two reports so far today (6am and 7am in New York); now is 8:05am.
+        h.transport.observedRange =
+            """{"features":[
+                {"properties":{"timestamp":"2026-07-31T10:00:00Z","temperature":{"value":28.0,"unitCode":"wmoUnit:degC"}}},
+                {"properties":{"timestamp":"2026-07-31T11:00:00Z","temperature":{"value":30.0,"unitCode":"wmoUnit:degC"}}}
+            ]}"""
+        h.vm.refresh()
+        advanceUntilIdle()
+        val compared = h.vm.ready().vsYesterday!!
+        assertEquals(86.0, compared.today.highF!!, 0.01)
+        assertTrue(compared.todayHighSoFar)
+    }
+
+    @Test
+    fun `a refresh of the same place keeps the comparison on screen`() = runTest(dispatcher) {
+        val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = recordedHistory())
+        advanceUntilIdle()
+        val shown = h.vm.ready().vsYesterday
+        assertTrue(shown != null)
+        val seen = mutableListOf<DayComparison?>()
+        backgroundScope.launch { h.vm.state.collect { (it as? HomeUiState.Ready)?.let { r -> seen += r.vsYesterday } } }
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertTrue(seen.none { it == null }, "never blanked: $seen")
+        assertEquals(shown, h.vm.ready().vsYesterday)
+    }
+
+    @Test
+    fun `a load cut short by a newer one does not blank the comparison`() = runTest(dispatcher) {
+        val store = FakePreferencesDataStore()
+        val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = recordedHistory(store))
+        advanceUntilIdle()
+        val shown = h.vm.ready().vsYesterday
+        assertTrue(shown != null)
+        val seen = mutableListOf<DayComparison?>()
+        backgroundScope.launch { h.vm.state.collect { (it as? HomeUiState.Ready)?.let { r -> seen += r.vsYesterday } } }
+        // The first refresh's load parks on its write to the record (a real
+        // DataStore suspends there too); the second refresh cancels it while
+        // it is genuinely in flight.
+        val gate = CompletableDeferred<Unit>()
+        store.gate = gate
+        h.vm.refresh()
+        advanceUntilIdle()
+        h.vm.refresh()
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(seen.none { it == null }, "never blanked: $seen")
+        assertEquals(shown, h.vm.ready().vsYesterday)
+    }
+
+    @Test
+    fun `a hidden sun module still has rows for Customize's preview`() = runTest(dispatcher) {
+        val h = harness()
+        advanceUntilIdle()
+        assertTrue(h.vm.ready().sunDays.isEmpty(), "the glance does not carry them")
+        assertTrue(h.vm.ready().previewSunDays.isNotEmpty(), "the preview does")
+    }
+
+    @Test
+    fun `a forecast preview fetches its framing even with the grid hidden`() = runTest(dispatcher) {
+        val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.Forecast))
+        advanceUntilIdle()
+        assertEquals(0, h.transport.dailyFetches, "hidden: nothing fetched for the glance")
+        h.vm.previewForecast(ForecastMode.DAILY)
+        advanceUntilIdle()
+        assertEquals(1, h.transport.dailyFetches)
+        assertTrue(h.vm.ready().daily != null, "the preview's framing has its days")
+    }
+
+    @Test
+    fun `each framing's failure is its own, for a preview in the other framing`() = runTest(dispatcher) {
+        val h = harness()
+        h.transport.failDaily = true
+        advanceUntilIdle()
+        h.vm.previewForecast(ForecastMode.DAILY)
+        advanceUntilIdle()
+        assertTrue(h.vm.ready().dailyError != null)
+        assertEquals(null, h.vm.ready().hourlyError, "the glance's hourly loaded fine")
     }
 
     @Test
@@ -955,6 +1451,13 @@ class HomeViewModelTest {
             """{"properties":{"periods":[{"startTime":"2026-07-31T12:00:00+00:00",
                 "temperature":72,"temperatureUnit":"F","windSpeed":"5 mph"}]}}"""
 
+        /** Noon, 1 pm and 2 pm UTC, for watching hours go by. */
+        const val HOURLY_THREE =
+            """{"properties":{"periods":[
+                {"startTime":"2026-07-31T12:00:00+00:00","temperature":72,"temperatureUnit":"F","windSpeed":"5 mph"},
+                {"startTime":"2026-07-31T13:00:00+00:00","temperature":73,"temperatureUnit":"F","windSpeed":"5 mph"},
+                {"startTime":"2026-07-31T14:00:00+00:00","temperature":74,"temperatureUnit":"F","windSpeed":"5 mph"}]}}"""
+
         /** Eight six-hour blocks, Sep 29 00Z through Sep 30 18Z. In New
          * York (the points fixture's zone) that is a full Sep 29 and a Sep 30
          * covered to the evening — two days — plus a lone Sep 28 block that
@@ -971,8 +1474,35 @@ class HomeViewModelTest {
         const val NOT_NWS =
             """{"type":"https://api.weather.gov/problems/InvalidPoint","status":404}"""
 
+        /** KNYC's reports for July 30 in New York (UTC-4): one an hour over
+         * the local [hours], 30 °C (86 °F) at 3pm, 20 °C (68 °F) at 5am, 25 °C
+         * otherwise. */
+        fun observedFor(hours: IntRange = 0..23): String =
+            hours.joinToString(",", prefix = """{"features":[""", postfix = "]}") { hour ->
+                val at = Instant.parse("2026-07-30T04:00:00Z") + hour.hours
+                val c = when (hour) {
+                    15 -> 30.0
+                    5 -> 20.0
+                    else -> 25.0
+                }
+                """{"properties":{"timestamp":"$at","temperature":{"value":$c,"unitCode":"wmoUnit:degC"}}}"""
+            }
+
+        val YESTERDAY_OBSERVED = observedFor()
+
+        /** A morning forecast: it ends on a night, so every day has a low. */
         const val DAILY =
             """{"properties":{"periods":[{"name":"Today","isDaytime":true,
+                "temperature":81,"temperatureUnit":"F","shortForecast":"Sunny"},
+                {"name":"Tonight","isDaytime":false,
+                "temperature":64,"temperatureUnit":"F","shortForecast":"Clear"}]}}"""
+
+        /** An evening forecast: it ends on an afternoon NWS has given no
+         * night for, as its fourteen half-days from "Tonight" always do. */
+        const val DAILY_EVENING =
+            """{"properties":{"periods":[{"name":"Tonight","isDaytime":false,
+                "temperature":64,"temperatureUnit":"F","shortForecast":"Clear"},
+                {"name":"Tuesday","isDaytime":true,
                 "temperature":81,"temperatureUnit":"F","shortForecast":"Sunny"}]}}"""
     }
 }

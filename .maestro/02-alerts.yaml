@@ -13,6 +13,8 @@ appId: io.raylytics.justmyweather
     clearState: true
     permissions:
       all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
 
 - extendedWaitUntil:
     visible: "Refresh"
@@ -131,6 +133,40 @@ appId: io.raylytics.justmyweather
       - assertVisible:
           id: "quietHours"
           checked: true
+
+# Alert sound, Android only: the sound belongs to the notification channel, so
+# the row opens the system's page for "Personal alerts" instead of picking one
+# itself. iOS has no such page and draws no row (docs/PARITY.md). The row sits
+# directly above quiet hours, so it is on screen or one nudge up from here.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "alertSound"
+          direction: UP
+      - tapOn:
+          id: "alertSound"
+      # The system's page, titled with the channel's name. Seeing it is the
+      # check: the app-level page would list the channels under the app's name.
+      - extendedWaitUntil:
+          visible: "Personal alerts"
+          timeout: 10000
+      - back
+      - extendedWaitUntil:
+          visible:
+            id: "alertSound"
+          timeout: 10000
+# The other half of the same claim: on iPhone the row is not offered. Quiet
+# hours is centred on screen here, and the row would sit directly above it.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertNotVisible:
+          id: "alertSound"
+      - assertNotVisible: "Alert sound"
 
 # Removing the last rule returns the calm empty state.
 - scrollUntilVisible:

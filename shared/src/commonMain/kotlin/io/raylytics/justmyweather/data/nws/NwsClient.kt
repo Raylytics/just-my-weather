@@ -61,6 +61,8 @@ class NwsClient(
             // Null when the station omits a timestamp — never substitute the
             // current clock, which would render absent data as freshly observed.
             observedAt = props.timestamp?.let(Instant::parse),
+            stationId = props.stationId?.takeIf(String::isNotBlank) ?: stationId,
+            stationName = props.stationName?.takeIf(String::isNotBlank),
             temperatureF = Units.toFahrenheit(temp?.value, temp?.unitCode ?: ""),
             precipitationIn = Units.toInches(precip?.value, precip?.unitCode ?: ""),
             windMph = Units.toMph(wind?.value, wind?.unitCode ?: ""),
@@ -86,6 +88,7 @@ class NwsClient(
                     ?: Units.toFahrenheit(props.windChill?.value, props.windChill?.unitCode ?: ""),
             dewpointF = Units.toFahrenheit(props.dewpoint?.value, props.dewpoint?.unitCode ?: ""),
             visibilityMi = Units.toMiles(props.visibility?.value, props.visibility?.unitCode ?: ""),
+            reportsNoWeather = !props.textDescription.isNullOrBlank() && props.presentWeather?.isEmpty() == true,
         )
     }
 
@@ -136,6 +139,23 @@ class NwsClient(
         }
     }
 
+    /**
+     * Every temperature [stationId] reported from [start] (inclusive) to
+     * [end] (exclusive). NWS keeps only the last few days, which is all the
+     * vs. yesterday module asks for. Reports with no temperature or no time
+     * are dropped; the order is whatever NWS sends (newest first).
+     */
+    suspend fun getObservedTemperatures(stationId: String, start: Instant, end: Instant): List<ObservedTemperature> {
+        val body = getJson<NwsObservationsResponse>("/stations/$stationId/observations?start=$start&end=$end")
+        return body.features.mapNotNull { feature ->
+            val props = feature.properties ?: return@mapNotNull null
+            val at = props.timestamp?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: return@mapNotNull null
+            val temp = props.temperature
+            val f = Units.toFahrenheit(temp?.value, temp?.unitCode ?: "") ?: return@mapNotNull null
+            ObservedTemperature(at, f).takeIf { at >= start && at < end }
+        }
+    }
+
     /** The daily forecast: half-day periods NWS pre-names ("Tonight",
      * "Friday"), a daytime high or overnight low each. Periods missing a name
      * are dropped — the name is the whole point of this framing. */
@@ -159,11 +179,13 @@ class NwsClient(
         }
     }
 
-    private suspend fun firstStation(lat: Double, lon: Double): String {
-        val body = getJson<NwsStationsResponse>("/points/$lat,$lon/stations")
-        return body.features.firstOrNull()?.properties?.stationIdentifier
-            ?: error("no observation stations near $lat,$lon")
-    }
+    private suspend fun firstStation(lat: Double, lon: Double): String =
+        nearbyStations(lat, lon).firstOrNull() ?: error("no observation stations near $lat,$lon")
+
+    /** The observation stations NWS lists for a point, nearest first. */
+    suspend fun nearbyStations(lat: Double, lon: Double): List<String> =
+        getJson<NwsStationsResponse>("/points/$lat,$lon/stations").features
+            .mapNotNull { it.properties?.stationIdentifier?.takeIf(String::isNotBlank) }
 
     /** City/state from the /points block, or null when NWS omits it (offshore
      * points, lat/lon outside CONUS). */

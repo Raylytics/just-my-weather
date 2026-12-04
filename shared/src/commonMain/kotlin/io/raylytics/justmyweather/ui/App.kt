@@ -32,6 +32,7 @@ import io.raylytics.justmyweather.ui.alerts.AlertsViewModel
 import io.raylytics.justmyweather.ui.customize.CustomizeScreen
 import io.raylytics.justmyweather.ui.customize.CustomizeViewModel
 import io.raylytics.justmyweather.ui.home.HomeScreen
+import io.raylytics.justmyweather.ui.home.HomeUiState
 import io.raylytics.justmyweather.ui.home.HomeViewModel
 import io.raylytics.justmyweather.ui.home.SUN_TICK
 import io.raylytics.justmyweather.ui.places.PlacesScreen
@@ -105,6 +106,9 @@ fun App(
     support: SupportHost,
     /** How dependably background alert checks run on this phone. */
     backgroundAlerts: BackgroundAlerts = BackgroundAlerts.RELIABLE,
+    /** Opens the system's page for the personal-alert sound; null where the
+     * system has none, and the Alerts screen then leaves the row out. */
+    onChooseAlertSound: (() -> Unit)? = null,
     /** The app state a bug report attaches, read fresh from the stores. */
     loadBugReportState: suspend () -> List<Pair<String, String>>,
     /** Release notes to show once over the glance, or none (whatsnew/). */
@@ -120,10 +124,12 @@ fun App(
     // goes back to whichever one opened it.
     var placesFrom by rememberSaveable { mutableStateOf(Screen.HOME) }
 
-    // Keep "next sunrise / next sunset" actually next. The value decays with
-    // the clock rather than with the data, so nothing about a fetch would
-    // catch it: a glance left open — or backgrounded at 5am and reopened at
-    // 9am — would otherwise name a sunrise that has already happened.
+    // Keep the glance current with the clock. Some of it decays with time
+    // rather than with the data: a glance left open — or backgrounded at 5am
+    // and reopened at 9am — would otherwise name a sunrise that has already
+    // happened and list forecast hours that are over. And the data itself
+    // goes stale: the tick refetches once the last fetch is a quarter hour
+    // old (HomeViewModel.tick).
     //
     // Gated on RESUMED so it re-works the moment the user comes back and
     // costs nothing while they are elsewhere. Driven from here rather than
@@ -133,7 +139,7 @@ fun App(
     LaunchedEffect(lifecycle, homeViewModel) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                homeViewModel.refreshSunTimes()
+                homeViewModel.tick()
                 delay(SUN_TICK)
             }
         }
@@ -188,8 +194,12 @@ fun App(
             // System back returns to the glance rather than exiting the app.
             BackHandler { screen = Screen.HOME }
             val config by customizeViewModel.config.collectAsStateWithLifecycle()
+            val homeState by homeViewModel.state.collectAsStateWithLifecycle()
             CustomizeScreen(
                 config = config,
+                weather = homeState as? HomeUiState.Ready,
+                onPreviewForecast = homeViewModel::previewForecast,
+                onPreviewVsYesterday = homeViewModel::previewVsYesterday,
                 onToggle = customizeViewModel::toggle,
                 onRelabel = customizeViewModel::relabel,
                 onResize = customizeViewModel::resize,
@@ -197,8 +207,6 @@ fun App(
                 onStepUp = customizeViewModel::stepUp,
                 onStepDown = customizeViewModel::stepDown,
                 onSetDensity = customizeViewModel::setDensity,
-                onSetTapForDetails = customizeViewModel::setTapForDetails,
-                onSetTimesIn = customizeViewModel::setTimesIn,
                 onSetDefaultForecastMode = customizeViewModel::setDefaultForecastMode,
                 onSetDailyStyle = customizeViewModel::setDailyStyle,
                 onSetHourlyHours = customizeViewModel::setHourlyHours,
@@ -206,7 +214,6 @@ fun App(
                 onSetSunDays = customizeViewModel::setSunDays,
                 onToggleForecastElement = customizeViewModel::toggleForecastElement,
                 onSetForecastTileLayout = customizeViewModel::setForecastTileLayout,
-                onSetAlertBannerPosition = customizeViewModel::setAlertBannerPosition,
                 theme = themeConfig,
                 onThemeChange = onThemeChange,
                 onSubmitIdea = {
@@ -220,6 +227,14 @@ fun App(
         Screen.APP_SETTINGS -> {
             BackHandler { screen = Screen.HOME }
             val gadgetbridgeEnabled by appSettingsViewModel.gadgetbridgeEnabled.collectAsStateWithLifecycle()
+            val gadgetbridgeStatus by appSettingsViewModel.gadgetbridgeStatus.collectAsStateWithLifecycle()
+            // Asked each time the screen comes to the front: Gadgetbridge is
+            // installed somewhere else, and the line under its switch should
+            // be right when the user comes back from doing that.
+            LaunchedEffect(lifecycle, appSettingsViewModel) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { appSettingsViewModel.checkGadgetbridge() }
+            }
+            val refreshMinutes by appSettingsViewModel.refreshMinutes.collectAsStateWithLifecycle()
             val settingsAdsRemoved by appSettingsViewModel.adsRemoved.collectAsStateWithLifecycle()
             val removeAdsOffer by appSettingsViewModel.removeAdsOffer.collectAsStateWithLifecycle()
             val removeAdsStatus by appSettingsViewModel.removeAdsStatus.collectAsStateWithLifecycle()
@@ -237,9 +252,24 @@ fun App(
                     ),
                     savedPlaces.places.size.takeIf { it > 0 }?.let { stringResource(Res.string.app_saved, it) },
                 ).joinToString(" · ")
+            // Reading time and the Glance options are stored with the
+            // glance's layout (ViewConfig), so they are read and written
+            // through Customize's view model.
+            val glanceConfig by customizeViewModel.config.collectAsStateWithLifecycle()
             AppSettingsScreen(
+                tapForDetails = glanceConfig.tapForDetails,
+                onSetTapForDetails = customizeViewModel::setTapForDetails,
+                timesIn = glanceConfig.timesIn,
+                onSetTimesIn = customizeViewModel::setTimesIn,
+                alertBannerPosition = glanceConfig.alertBannerPosition,
+                onSetAlertBannerPosition = customizeViewModel::setAlertBannerPosition,
+                readingTime = glanceConfig.readingTime,
+                onSetReadingTime = customizeViewModel::setReadingTime,
                 gadgetbridgeEnabled = gadgetbridgeEnabled,
                 onSetGadgetbridgeEnabled = appSettingsViewModel::setGadgetbridgeEnabled,
+                gadgetbridgeStatus = gadgetbridgeStatus,
+                refreshMinutes = refreshMinutes,
+                onSetRefreshMinutes = appSettingsViewModel::setRefreshMinutes,
                 adsRemoved = settingsAdsRemoved,
                 canShowAds = canShowAds,
                 privacyOptionsRequired = privacyOptionsRequired,
@@ -281,7 +311,7 @@ fun App(
                     withContext(Dispatchers.IO) {
                         bugDiagnostics(
                             app = app,
-                            sourceScreen = "App Settings",
+                            sourceScreen = "Settings",
                             state = loadBugReportState(),
                             logs = support.recentLogLines(),
                             timestamp = Clock.System.now().toString(),
@@ -302,7 +332,7 @@ fun App(
         Screen.SUBMIT_IDEA -> {
             BackHandler { screen = ideaFrom }
             val app = remember { support.appInfo() }
-            val sourceScreen = if (ideaFrom == Screen.APP_SETTINGS) "App Settings" else "Customize"
+            val sourceScreen = if (ideaFrom == Screen.APP_SETTINGS) "Settings" else "Customize Modules"
             val attached = remember { ideaContext(app, sourceScreen = sourceScreen) }
             SupportScreen(
                 kind = SupportKind.IDEA,
@@ -383,6 +413,7 @@ fun App(
                 onDone = { screen = Screen.HOME },
                 events = alertsViewModel.events,
                 backgroundAlerts = backgroundAlerts,
+                onChooseSound = onChooseAlertSound,
             )
         }
     }

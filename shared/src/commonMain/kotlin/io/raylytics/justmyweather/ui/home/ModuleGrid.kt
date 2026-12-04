@@ -493,7 +493,18 @@ fun ModuleGrid(
                             // Decided BEFORE the mode flips: a hold that opens
                             // the mode is a hold on a tile, not on a handle
                             // that was not there to be held.
-                            val (field, kind) = dragAt(rootPos) ?: return@detectDragGesturesAfterLongPress
+                            val hit = dragAt(rootPos)
+                            if (hit == null) {
+                                // An empty cell is empty ground: the hold
+                                // opens arrange mode, as it does around the
+                                // grid (HomeScreen), with nothing to drag.
+                                if (!isArranging) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    startArranging()
+                                }
+                                return@detectDragGesturesAfterLongPress
+                            }
+                            val (field, kind) = hit
                             val wasArranging = isArranging
                             if (!wasArranging) {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -736,6 +747,9 @@ private fun ModuleTile(
     onOpenDetail: ((Detail) -> Unit)?,
     onSetExpanded: (ModuleKey, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** False for a picture of the tile (Customize's preview): it is offered
+     * no move, resize or fold actions, since none of them would act. */
+    interactive: Boolean = true,
 ) {
     // The screen-reader actions' names, read here because the semantics block
     // below is not composable.
@@ -809,6 +823,7 @@ private fun ModuleTile(
                     stateDescription = if (module.collapsed) a11y.collapsed else size.label
                     customActions =
                         buildList {
+                            if (!interactive) return@buildList
                             // The tap, for a user who cannot tap: offered
                             // only when the tap itself would do something.
                             // The forecast's hours and days are their own
@@ -1002,6 +1017,15 @@ private fun ModuleTile(
                         zone = content.zone,
                         arranging = arranging,
                     )
+                is ModuleContent.Table ->
+                    TableModuleContent(
+                        rows = content.rows,
+                        text = content.text,
+                        changeColumn = content.changeColumn,
+                        // One cell wide has no room for the names; the
+                        // rows' order (high over low) says which is which.
+                        showNames = module.size.columns > 1,
+                    )
                 // Handled above: the forecast takes the whole shell.
                 is ModuleContent.Forecast -> Unit
             }
@@ -1047,3 +1071,45 @@ private class TileActionLabels(
     val taller: String,
     val shorter: String,
 )
+
+/**
+ * One module drawn alone, by the same tile the glance draws it with, at its
+ * footprint on the same four-column lattice: Customize's preview of the
+ * module whose settings are open. A half-width module previews at half the
+ * width, as it would sit on the canvas.
+ *
+ * Not editable — no arranging, no detail sheet. The forecast's framing chips
+ * still work ([onSetForecastMode]), since flipping them is part of seeing
+ * what the module draws.
+ */
+@Composable
+fun ModulePreview(
+    module: ModuleValue,
+    spec: DensitySpec,
+    onSetForecastMode: (ForecastMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    CellGrid(
+        items = listOf(module),
+        size = { it.size },
+        gap = spec.moduleGap,
+        cellAspect = spec.cellAspect,
+        modifier = modifier,
+    ) { item, _, tileModifier ->
+        ModuleTile(
+            module = item,
+            arranging = false,
+            spec = spec,
+            index = 0,
+            lastIndex = 0,
+            onMove = { _, _ -> },
+            onResize = { _, _ -> },
+            onSetForecastMode = onSetForecastMode,
+            onOpenModule = null,
+            onOpenDetail = null,
+            onSetExpanded = { _, _ -> },
+            modifier = tileModifier,
+            interactive = false,
+        )
+    }
+}

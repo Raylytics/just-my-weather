@@ -1,6 +1,7 @@
 package io.raylytics.justmyweather.data.nws
 
 import kotlinx.datetime.format.DateTimeComponents
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -110,6 +111,23 @@ object Units {
     fun fahrenheitToKelvin(value: Double): Double = (value - 32.0) * 5.0 / 9.0 + 273.15
 
     fun mphToKmh(value: Double): Double = value * MI_TO_KM
+
+    /** Inches of mercury to millibars (hPa), WeatherSpec's pressure unit. */
+    fun inchesOfMercuryToMillibars(value: Double): Double = value * PA_PER_INHG / 100
+
+    /** Statute miles to metres, WeatherSpec's visibility unit. */
+    fun milesToMeters(value: Double): Double = value * MI_TO_KM * 1000
+
+    /**
+     * Degrees clockwise from north for a compass point ("SW" is 225), the
+     * inverse of [compassPoint], or null for anything that is not one of the
+     * sixteen points. The forecast carries wind direction as the word and
+     * WeatherSpec wants the number.
+     */
+    fun compassDegrees(point: String?): Int? {
+        val index = COMPASS_POINTS.indexOf(point?.trim()?.uppercase())
+        return if (index < 0) null else (index * 22.5).roundToInt()
+    }
 
     /**
      * Parse the NWS hourly-forecast wind format ("10 mph", "5 to 10 mph").

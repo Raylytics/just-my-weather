@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Instant
 
 /**
  * Exercises the client's parsing + retry against a fake transport — no network.
@@ -144,6 +145,65 @@ class NwsClientTest {
                 e
             }
         assertEquals(404, ex?.status)
+    }
+
+    @Test
+    fun `getObservedTemperatures asks for the range and keeps reports with a time and a temperature`() = runTest {
+        val body =
+            """{"features":[
+                {"properties":{"timestamp":"2026-11-11T20:00:00+00:00","temperature":{"value":20.0,"unitCode":"wmoUnit:degC"}}},
+                {"properties":{"timestamp":"2026-11-11T19:00:00+00:00","temperature":{"value":null,"unitCode":"wmoUnit:degC"}}},
+                {"properties":{"temperature":{"value":10.0,"unitCode":"wmoUnit:degC"}}},
+                {"properties":{"timestamp":"2026-11-12T09:00:00+00:00","temperature":{"value":0.0,"unitCode":"wmoUnit:degC"}}}
+            ]}"""
+        val (client, transport) = client(HttpResult(200, body, null))
+        val start = Instant.parse("2026-11-11T08:00:00Z")
+        val end = Instant.parse("2026-11-12T08:00:00Z")
+        val readings = client.getObservedTemperatures("AW020", start, end)
+        assertEquals(listOf(ObservedTemperature(Instant.parse("2026-11-11T20:00:00Z"), 68.0)), readings)
+        assertTrue(transport.requested.last().endsWith("/stations/AW020/observations?start=$start&end=$end"))
+    }
+
+    @Test
+    fun `getObservation names its station, falling back to the id it asked for`() = runTest {
+        val (client, _) =
+            client(
+                HttpResult(
+                    200,
+                    """{"properties":{"stationId":"KNUQ","stationName":"Mountain View, Moffett Field"}}""",
+                    null,
+                ),
+                HttpResult(200, """{"properties":{}}""", null),
+            )
+        val named = client.getObservation("KNUQ")
+        assertEquals("KNUQ", named.stationId)
+        assertEquals("Mountain View, Moffett Field", named.stationName)
+        val bare = client.getObservation("KSJC")
+        assertEquals("KSJC", bare.stationId)
+        assertNull(bare.stationName)
+    }
+
+    @Test
+    fun `a station that describes the sky with nothing falling reports no weather`() = runTest {
+        fun body(extra: String) =
+            """{"properties":{"timestamp":"2026-11-12T16:00:00+00:00","textDescription":"Clear"$extra}}"""
+        val (client, _) =
+            client(
+                HttpResult(200, body(""","presentWeather":[]"""), null),
+                HttpResult(200, body(""","presentWeather":[{"weather":"rain"}]"""), null),
+                HttpResult(200, body(""), null),
+            )
+        assertTrue(client.getObservation("KNUQ").reportsNoWeather)
+        assertFalse(client.getObservation("KNUQ").reportsNoWeather, "rain is weather")
+        assertFalse(client.getObservation("AW020").reportsNoWeather, "no list, no claim")
+    }
+
+    @Test
+    fun `nearbyStations lists the point's stations nearest first`() = runTest {
+        val body = """{"features":[{"properties":{"stationIdentifier":"AW020"}},{"properties":{}},
+            {"properties":{"stationIdentifier":"KNUQ"}}]}"""
+        val (client, _) = client(HttpResult(200, body, null))
+        assertEquals(listOf("AW020", "KNUQ"), client.nearbyStations(37.42, -122.08))
     }
 
     @Test

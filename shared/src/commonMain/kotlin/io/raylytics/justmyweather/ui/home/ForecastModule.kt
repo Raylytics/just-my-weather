@@ -440,11 +440,16 @@ private fun CombinedDayTile(
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            Text(
-                text = LocalConventions.current.degrees(day.lowF),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // No dash for a low nobody forecasts: the last day of an evening
+            // forecast when the second source has none either (forecastDays).
+            // A dash there read as a broken row beside its neighbours.
+            day.lowF?.let { low ->
+                Text(
+                    text = LocalConventions.current.degrees(low),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
