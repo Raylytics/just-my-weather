@@ -19,9 +19,16 @@ package io.raylytics.justmyweather.data.gadgetbridge
  *    composes descriptions ("Light Rain Fog/Mist", "Thunderstorm in Vicinity")
  *    rather than drawing from a closed vocabulary. A first-match-wins ordered
  *    list is legible and debuggable; a regex soup would not be.
- * 2. Unmapped text returns null rather than a guess. The caller omits the
- *    field, which is honest, instead of asserting "clear sky" over a condition
- *    nobody mapped — the failure mode being a wrong icon on the wrist.
+ * 2. Unmapped text returns null from [openWeatherMapCodeFor], which stays
+ *    honest about what the table covers, but the payload never goes out
+ *    without a code ([conditionCodeFor]). It cannot: Gadgetbridge has no
+ *    "unknown" either. Its receiver reads a missing code as 0, and its
+ *    Bangle.js link (BangleJSDeviceSupport.conditionCodeMapping, read
+ *    2026-12-03) looks 0 up in the thunderstorm list, does not find it and
+ *    writes byte 255. The watch's weather library decodes that byte as
+ *    group 7 of a seven-group table (0 to 6) and fails on the lookup, which
+ *    loses the whole reply: one unmapped hour and the watch shows no
+ *    forecast at all. A plausible middle code is the lesser error.
  */
 
 /**
@@ -55,6 +62,7 @@ private val CONDITION_CODES: List<Pair<String, Int>> =
         "blizzard" to 602,
         "heavy snow" to 602,
         "light snow" to 600,
+        "flurries" to 600,
         "snow" to 601,
         // Showers before steady rain: NWS says "Rain Showers" for convective.
         "heavy rain" to 502,
@@ -83,15 +91,36 @@ private val CONDITION_CODES: List<Pair<String, Int>> =
         "scattered clouds" to 802,
         "broken clouds" to 803,
         "cloudy" to 804,
+        // "Increasing Clouds", "Decreasing Clouds": a sky in between.
+        "clouds" to 802,
         "clear" to 800,
         "sunny" to 800,
         "fair" to 800,
+        // Last, because frost says nothing about the sky: any phrase above
+        // that does ("Mostly Cloudy then Patchy Frost") has already won.
+        // Alone it is a clear, still night, which is when frost forms.
+        "frost" to 800,
     )
+
+/** Every code the table can answer with, for the test that holds each one
+ * to what Gadgetbridge's Bangle.js link can encode. */
+internal val MAPPED_CONDITION_CODES: Set<Int> = CONDITION_CODES.map { it.second }.toSet()
+
+/**
+ * What a slot carries when its text maps to nothing: scattered clouds, the
+ * middle of the sky codes and the least likely to read as a claim. See
+ * choice 2 in the file comment for why there must be one.
+ */
+const val UNKNOWN_CONDITION_CODE = 802
+
+/** The code a payload slot sends for [conditions]: the table's answer, or
+ * [UNKNOWN_CONDITION_CODE]. Never absent. */
+fun conditionCodeFor(conditions: String?): Int = openWeatherMapCodeFor(conditions) ?: UNKNOWN_CONDITION_CODE
 
 /**
  * The OpenWeatherMap condition code for an NWS description, or null when
- * nothing matches. Null is a real answer: the payload omits the field rather
- * than claiming a condition the mapping doesn't cover.
+ * nothing matches. Null is a real answer about the table; what the payload
+ * does with it is [conditionCodeFor]'s business.
  */
 fun openWeatherMapCodeFor(conditions: String?): Int? {
     val text = conditions?.trim()?.lowercase().orEmpty()

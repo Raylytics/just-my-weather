@@ -1,0 +1,94 @@
+# Reading time: the line under the reading shows when the app last fetched
+# ("Refreshed", the default), when the station took the reading ("Observed"),
+# or both. App Settings → Advanced → Reading time, on both platforms.
+#
+# The glance's own text is what changes, so that is what this asserts: the
+# default line, then both lines once "Both" is chosen, then the observed line
+# alone. That the choice is stored and that an older config reads as
+# Refreshed is covered by ViewConfigCodecTest.
+appId: io.raylytics.justmyweather
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
+
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 60000
+- assertVisible:
+    text: "Refreshed .*"
+- assertNotVisible:
+    text: "Observed .*"
+
+# A tap on the line opens what it means and where the reading came from.
+- tapOn:
+    id: "reading-time"
+- assertVisible: "Reading time"
+- assertVisible: "Source"
+- assertVisible:
+    text: ".*Refreshed is when.*"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # No Back key on iPhone: a tap on the scrim above a sheet closes it.
+      - tapOn:
+          point: "50%,8%"
+- assertNotVisible: "Source"
+
+# Both: the observed line joins the refreshed one.
+- tapOn: "Settings"
+- assertVisible: "Settings"
+# Advanced is folded behind its switch while nothing in it is changed.
+- scrollUntilVisible:
+    element:
+      id: "advanced-toggle"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "advanced-toggle"
+- scrollUntilVisible:
+    element:
+      id: "reading_time_both"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "reading_time_both"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 20000
+- assertVisible:
+    text: "Refreshed .*"
+- assertVisible:
+    text: "Observed .*"
+
+# Observed alone: the refreshed line goes.
+- tapOn: "Settings"
+- assertVisible: "Settings"
+# No tap on the switch this time: with Both chosen, Advanced opens by
+# itself, so a setting that is doing something is never hidden.
+- scrollUntilVisible:
+    element:
+      id: "reading_time_observed"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "reading_time_observed"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 20000
+- assertVisible:
+    text: "Observed .*"
+- assertNotVisible:
+    text: "Refreshed .*"

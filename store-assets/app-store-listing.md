@@ -161,7 +161,7 @@ search data.
 
 | Field | Value |
 |---|---|
-| Privacy Policy URL | **TBD**: planned `https://raylytics.io/justmyweather/privacy-ios`, rendered from `store-assets/privacy-policy-ios.md` in the `raylytics-site` repo (just-my-weather-kvr). The app already links this exact URL from App Settings → About (`PRIVACY_POLICY_URL_IOS`), so it must be live before review. |
+| Privacy Policy URL | **TBD**: planned `https://raylytics.io/justmyweather/privacy-ios`, rendered from `store-assets/privacy-policy-ios.md` in the `raylytics-site` repo (just-my-weather-kvr). The app already links this exact URL from Settings → About (`PRIVACY_POLICY_URL_IOS`), so it must be live before review. |
 | Support URL (required) | **TBD**. It must be a live page with a way to reach us. Candidate: a `https://raylytics.io/justmyweather/support` page giving `dev@raylytics.io`; whether such a page exists is unverified. |
 | Marketing URL (optional) | **TBD**. Candidate: `https://raylytics.io/justmyweather` once a landing page exists; until then leave empty. |
 
@@ -181,49 +181,44 @@ from this file: take the answers from the archive's privacy report, as
 declare what they collect in their own manifests, and the report merges
 them). Record the published answers here once entered.
 
-**google-ads-exit:** the answers recorded below are AdMob's and UMP's, from
-the shipped build. The Appodeal, ad network and InMobi CMP answers are
-entered in Stage D of the epic (the app's H5 task, Evan) from the archive's
-privacy report; until then this section describes the old build on purpose.
-The 2026-11-04 rehearsal archive's merged report
-(`build/release-prep/privacy-report.md`, regenerated per archive, not
-tracked) found 17 manifests, tracking declared, one tracking domain
-(myTarget's), and 13 collected types: Advertising Data, Coarse Location,
-Crash Data, Customer Support, Device ID, Other Data Types, Other
-Diagnostic Data, Other Usage Data, Performance Data, Precise Location,
-Product Interaction, Purchase History, User ID; most marked linked and
-used for tracking by at least one SDK. Expect "Data Used to Track You" to
-grow accordingly.
+**Published 2026-11-29 from build 7's archive** (0.5.0, the Appodeal +
+InMobi CMP build). Its 17 `PrivacyInfo.xcprivacy` files, merged the way
+Xcode's privacy report merges them (a type is linked or tracking if any SDK
+says so; purposes are the union), declare tracking (MyTracker, domain
+`consent.tracker-api.my.com`) and the 13 types below. The 2026-11-12 entry
+had 9 of them; Crash Data, Customer Support, Purchase History and User ID
+were added and Performance Data marked as used for tracking, so the labels
+match the report exactly. Several SDKs declare types the app never hands
+them (User ID, Purchase History, Customer Support); they are declared
+anyway, because an answer narrower than the build's own report invites a
+review question (`docs/APP_STORE.md`).
 
 The app's own code collects nothing: it sends forecast coordinates to NWS
 and MET Norway and keeps everything else on the device.
 
-**From the first Release archive's manifests (2026-10-13).** The archive
-bundles three: the app's own (`NSPrivacyTracking` false, collects nothing),
-GoogleMobileAds.framework and UserMessagingPlatform.framework. Merged (a
-type is linked or tracking if either SDK says so; UMP adds App
-Functionality), they give the table below, identical to open-frame's for
-the same SDKs.
-
 **Does this app collect data?** → **Yes.**
 
-| Data type | Purposes | Linked to user | Used for tracking |
-| --- | --- | --- | --- |
-| Identifiers → Device ID | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | Yes | **Yes** |
-| Location → Coarse Location | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | No |
-| Usage Data → Product Interaction | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | No |
-| Usage Data → Advertising Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | Yes | No |
-| Diagnostics → Crash Data | Analytics | No | No |
-| Diagnostics → Performance Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | No | No |
-| Diagnostics → Other Diagnostic Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | No | No |
+| Data type | Purposes | Linked to user | Used for tracking | Declared by |
+| --- | --- | --- | --- | --- |
+| Location → Precise Location | Third-Party Advertising | No | Yes | Appodeal |
+| Location → Coarse Location | Third-Party Advertising, Developer's Advertising or Marketing, App Functionality | No | Yes | Appodeal, BidMachine, UMP |
+| User Content → Customer Support | Third-Party Advertising | No | Yes | Appodeal |
+| Identifiers → User ID | Third-Party Advertising, Analytics | Yes | Yes | Appodeal, BidMachine, IASDKCore |
+| Identifiers → Device ID | Third-Party Advertising, Analytics, App Functionality | Yes | Yes | Appodeal, BidMachine, IASDKCore, myTarget, MyTracker, Stack consent, Unity Ad Quality |
+| Purchases → Purchase History | Third-Party Advertising, Analytics | Yes | Yes | Appodeal, MyTracker |
+| Usage Data → Product Interaction | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | Yes | Appodeal, BidMachine, MyTracker, OMSDK, UMP |
+| Usage Data → Advertising Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | Yes | Yes | Appodeal, BidMachine, IASDKCore, myTarget, OMSDK |
+| Usage Data → Other Usage Data | Third-Party Advertising, Analytics | No | No | IASDKCore |
+| Diagnostics → Crash Data | Analytics, App Functionality | No | Yes | Appodeal, IASDKCore |
+| Diagnostics → Performance Data | Third-Party Advertising, Analytics, App Functionality | No | Yes | Appodeal, BidMachine, UMP, Unity Ad Quality |
+| Diagnostics → Other Diagnostic Data | Analytics, App Functionality | No | No | Unity Ad Quality |
+| Other Data → Other Data Types | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | Yes | Appodeal, BidMachine, IASDKCore |
 
-Not declared: Purchase History (StoreKit is Apple's, the app keeps only an
-"ads removed" flag), the forecast coordinates (sent per request to NWS and
-MET Norway for real-time servicing, kept by no one on the app's behalf),
-and the bug-report/idea email (the user sends it from their own mail app;
-same as open-frame). Device ID used for tracking means the listing shows
-"Data Used to Track You"; the build carries `NSUserTrackingUsageDescription`.
-Re-check after any Google SDK upgrade: the manifests are the source.
+Not declared beyond the manifests: the forecast coordinates (sent per
+request to NWS and MET Norway for real-time servicing) and the
+bug-report/idea email (the user sends it from their own mail app). Re-check
+after any ad SDK or adapter upgrade: regenerate the merge from the uploaded
+archive and compare.
 
 ---
 
@@ -237,7 +232,8 @@ Re-check after any Google SDK upgrade: the manifests are the source.
 | Price | USD 0.99 |
 | Display name (en-US) | Remove ads |
 | Description (en-US) | One purchase removes the banner for good. |
-| Review screenshot | `store-assets/screenshots/ios/iap-review-remove-ads.png`: App Settings with the Remove ads row and the Restore purchases row under it (recaptured 2026-11-02 for just-my-weather-i3b; re-upload with the 0.4.2 resubmission so it matches the build). |
+| Review screenshot | `store-assets/screenshots/ios/iap-review-remove-ads.png`: Settings > Ads with Privacy choices, Remove ads · $0.99 and Restore purchases (recaptured 2026-11-28 from the build 7 code on the iOS 27 simulator). App Store Connect still held the 2026-10-14 capture (git 9bde22f, no Restore row) on 2026-11-28: the 11-02 recapture was never uploaded, and the API refuses to delete the old one while the purchase is in the submission, so replace it in the web UI (In-App Purchases > Remove ads > Review Information). |
+| Review notes | Where to find it: on the main screen tap Settings (in the row of buttons under the weather), then Ads > "Remove ads · $0.99". It is offered in every state until bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it. After the purchase the Ads section reads "Ads removed" and the banner is gone. (entered 2026-11-28 after the 2.1(b) rejection) |
 | Family Sharing | Off (as in `Products.storekit`). **TBD** whether to turn it on. |
 
 The first submission must include the in-app purchase with the version, or
@@ -279,9 +275,17 @@ Just My Weather is a weather app that shows only the data points the user picks,
 
 4. ALERTS. Alerts are rules such as "temperature below 35° overnight", checked with iOS background app refresh, so they can arrive late; the Alerts screen says so. Official NWS warnings (opt-in) post as time-sensitive notifications and exist only for US places during active warnings. A reviewer cannot trigger one on demand; a recording of an alert arriving on a physical iPhone is available on request.
 
-5. ADS AND TRACKING. One banner at the bottom of the main screen, mediated by Appodeal. The InMobi consent form (IAB TCF) runs first where required, and a US opt-out notice in states with a privacy law; Apple's tracking prompt follows only where ads may run. The ad is never given the user's places, rules or weather.
+5. ADS, CONSENT AND TRACKING. One banner at the bottom of the main screen, mediated by Appodeal. The order on first launch is fixed: (a) the location request (item 3); (b) the InMobi consent platform decides from the network location which privacy rules apply and, where a form applies, shows it and waits for it to be closed; (c) only then, and only if the choice allows ads, Apple's App Tracking Transparency (ATT) request; (d) only then does the ad SDK start. No ad SDK runs and nothing is tracked before both answers.
 
-6. IN-APP PURCHASE. "Remove ads" (remove_ads_just_my_weather), a $0.99 non-consumable in App Settings, removes the banner. "Restore purchases" is the row under it, in every state of the Ads section (also after the purchase); it calls AppStore.sync() and re-reads the entitlements.
+HOW TO SEE THE ATT REQUEST. Screen recording on a physical iPhone (build 7, fresh install, recorded in the US, so the consent step is the US notice): https://www.youtube.com/shorts/Aq053NhdyF8
+- First: Settings > Privacy & Security > Tracking > "Allow Apps to Request to Track" must be on (with it off, iOS never shows the request). Then delete the app, reinstall it and open it.
+- European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. Tap AGREE (or MORE OPTIONS > AGREE TO ALL). The ATT request appears as soon as the form closes.
+- If the consent form was declined or closed: the app does not ask to track someone who declined consent. To change the choice: Settings (in the row of buttons under the weather) > Ads > Privacy choices > AGREE. The ATT request appears when the form closes.
+- US states with a privacy law: a "Do not sell my data" notice appears. Tap ACCEPT ALL, then OK (or make choices and save). The ATT request follows.
+- Elsewhere: no consent form; the ATT request appears a few seconds after the location request.
+Settings > Ads > Privacy choices reopens whichever form applies at any time. The consent form loads from InMobi's servers: a VPN or DNS filter that blocks ad and tracking domains stops it, and the app then neither shows ads nor asks to track (it never asks without a consent answer). The ad is never given the user's places, rules or weather.
+
+6. IN-APP PURCHASE. "Remove ads" (remove_ads_just_my_weather), a $0.99 non-consumable. To find it: on the main screen tap Settings (in the row of buttons under the weather; also on the error screen if the weather cannot load), then Ads > "Remove ads · $0.99". It is offered until it is bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it in every state, also after the purchase; it calls AppStore.sync() and re-reads the entitlements. After the purchase the section reads "Ads removed", the banner is gone, and the app stops showing the consent form and asking to track. If the sandbox account already owns Remove ads, the app recognizes it at launch and shows no consent form, no ATT request and no banner (a user who removed ads is not tracked); use a sandbox account without the purchase to see them.
 
 Contact: dev@raylytics.io
 ```
@@ -291,6 +295,18 @@ The 0.4.0 submission's notes (read back from App Store Connect
 sentence in note 4: nothing was attached, so nothing may claim to be.
 Keep it that way unless a video is actually attached (a placeholder, or a
 promise of one, is a 2.1(a) "Information Needed" rejection).
+
+**Since the 0.5.0 (6) rejection (2026-11-28) a recording is required.**
+App Review asked for a screen recording from a physical device showing a
+fresh install, the ATT request and the flow after it, "in the Notes
+field". The 0.5.0 (7) recording (2026-11-29, iPhone 8 on iOS 16.7,
+TestFlight build 7) was made in the US with no VPN: NordVPN on the phone
+blocked InMobi's servers, so the CMP never loaded and the app, correctly,
+never asked to track (just-my-weather-d3u). The European paths were
+checked on the simulator over a German VPN instead (AGREE; decline, then
+Privacy choices > AGREE), each followed by the ATT request. Re-record
+when the flow changes; a VPN for an EEA recording must not filter ad or
+tracking domains.
 
 ---
 

@@ -242,10 +242,11 @@ class ViewConfigTest {
 
     @Test
     fun `resize stops at the module's own minimum and at the lattice`() {
-        // Conditions is prose and will not go below two cells wide, however
-        // small a rectangle the finger draws.
-        val squeezed = ViewConfig.DEFAULT.resize(reading(WeatherField.CONDITIONS), ModuleSize(1, 1))
-        assertEquals(ModuleSize(2, 1), squeezed.items.first { it.module == reading(WeatherField.CONDITIONS) }.size)
+        // Conditions and Vs. yesterday reach a single cell.
+        val conditions = ViewConfig.DEFAULT.resize(reading(WeatherField.CONDITIONS), ModuleSize(1, 1))
+        assertEquals(ModuleSize.CELL, conditions.items.first { it.module == reading(WeatherField.CONDITIONS) }.size)
+        val vs = ViewConfig.DEFAULT.resize(ModuleKey.VsYesterday, ModuleSize(1, 1))
+        assertEquals(ModuleSize.CELL, vs.items.first { it.module == ModuleKey.VsYesterday }.size)
         // Sun needs its pair side by side.
         val sun = ViewConfig.DEFAULT.resize(ModuleKey.Sun, ModuleSize(1, 3))
         assertEquals(ModuleSize(2, 3), sun.items.first { it.module == ModuleKey.Sun }.size)
@@ -409,11 +410,13 @@ class ViewConfigTest {
     }
 
     @Test
-    fun `only a module that cannot shrink to a cell can be made collapsible`() {
-        // The phrase, the table and the forecast grid stop above one cell;
-        // every number already fits one.
+    fun `only a non-numeric module can be made collapsible`() {
+        // Every module but a numeric reading folds: the phrase, the table,
+        // the forecast grid and the comparison. Conditions and Vs. yesterday
+        // reach one cell now and stay foldable all the same; a number is
+        // made small by resizing it.
         assertEquals(
-            listOf(reading(WeatherField.CONDITIONS), ModuleKey.Sun, ModuleKey.Forecast),
+            listOf(reading(WeatherField.CONDITIONS), ModuleKey.Sun, ModuleKey.Forecast, ModuleKey.VsYesterday),
             ModuleKey.catalog.filter { it.canCollapse },
         )
         val folded = ViewConfig.DEFAULT.setCollapsible(reading(WeatherField.CONDITIONS), true)

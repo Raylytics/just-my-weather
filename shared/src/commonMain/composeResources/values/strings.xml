@@ -9,7 +9,8 @@
     <string name="common_add">Add</string>
     <string name="common_alerts">Alerts</string>
     <string name="common_cancel">Cancel</string>
-    <string name="common_customize">Customize</string>
+    <string name="common_customize">Customize Modules</string>
+    <string name="common_settings">Settings</string>
     <string name="common_done">Done</string>
     <string name="common_forecast">Forecast</string>
     <string name="common_places">Places</string>
@@ -22,6 +23,7 @@
     <string name="common_sunrise">Sunrise</string>
     <string name="common_sunset">Sunset</string>
     <!-- home -->
+    <string name="home_reading_time_details">Reading time details</string>
     <string name="home_change_place">Change place</string>
     <string name="home_collapse">Collapse</string>
     <string name="home_collapsed">Collapsed</string>
@@ -48,7 +50,7 @@
     <string name="customize_collapsible">Collapsible</string>
     <string name="customize_collapsible_rests_as_cell">Rests as a single cell with its name; tap it on the glance to open it</string>
     <string name="customize_couldn_find_what">Couldn't find what you're looking for?</string>
-    <string name="customize_customize_view">Customize view</string>
+    <string name="customize_customize_view">Customize modules</string>
     <string name="customize_daily_shows_1_day">Daily shows 1 day</string>
     <string name="customize_daily_shows_days">Daily shows %1$s days</string>
     <string name="customize_density">Density</string>
@@ -62,15 +64,19 @@
     <string name="customize_modules">Modules</string>
     <string name="customize_name">Name</string>
     <string name="customize_opens">Opens on</string>
-    <string name="customize_options">Options</string>
+    <string name="settings_glance">Glance</string>
     <string name="customize_order">Order</string>
     <string name="customize_order_hint">↑ and ↓ move this tile one place earlier or later on your glance. Tiles fill each row left to right, then the next row down.</string>
     <string name="customize_order_hint_full_width">This tile fills a whole row, so ↑ and ↓ move it above or below the entire neighboring row of tiles.</string>
     <string name="customize_order_hint_hidden">Hidden for now. ↑ and ↓ set where it will sit on your glance when you show it.</string>
     <string name="customize_preview">Preview</string>
+    <string name="customize_preview_waiting">The preview shows once the weather has loaded.</string>
+    <string name="customize_preview_module">Preview of %1$s as the glance draws it</string>
     <string name="customize_safety_alerts">Safety alerts</string>
     <string name="customize_show_fields_care_about">Show the fields you care about, in the order you read them. Size is prominence: the widest, tallest tile is the big one. You can also long-press any tile on the glance to drag and resize it in place.</string>
     <string name="customize_show_times_in">Show times in</string>
+    <string name="settings_reading_time">Reading time</string>
+    <string name="settings_reading_time_detail">The time under the reading. Observed is when the weather station took it; stations report on their own schedule, often hourly. Refreshed is when the app last fetched it, at your “Update every” interval.</string>
     <string name="customize_times_read_in_that_clock">The forecast hours, sun times and observed time read in that clock: the phone's where it is, or the weather's where it is.</string>
     <string name="customize_submit_idea_developer">Submit your idea to the developer.</string>
     <string name="customize_sun_shows_1_day">Sun shows 1 day</string>
@@ -85,9 +91,11 @@
     <!-- alerts -->
     <string name="alerts_add_alert">Add an alert</string>
     <string name="alerts_alert_created">Alert created</string>
+    <string name="alerts_alert_sound">Alert sound</string>
     <string name="alerts_background_best_effort">On iPhone, iOS decides when the app may check in the background, so an alert can arrive late. Opening the app checks at once.</string>
     <string name="alerts_background_refresh_off">Background App Refresh is off for Just My Weather, so alerts are only checked while the app is open. Turn it on in Settings → General → Background App Refresh.</string>
     <string name="alerts_check_every">Check every</string>
+    <string name="alerts_choose_android_settings">Choose it in Android settings</string>
     <string name="alerts_deliver_silently_00_00">Deliver silently %1$s:00–%2$s:00</string>
     <string name="alerts_ends">Ends</string>
     <string name="alerts_all_alerts">For all alerts</string>
@@ -123,11 +131,11 @@
     <string name="settings_ads">Ads</string>
     <string name="settings_ads_removed">Ads removed</string>
     <string name="settings_advanced">Advanced</string>
-    <string name="settings_app_settings">App settings</string>
+    <string name="settings_app_settings">Settings</string>
     <string name="settings_change_what_agreed_about">Change what you agreed to about ads.</string>
     <string name="settings_checking_google_play">Checking with Google Play…</string>
     <string name="settings_checking_google_play_ios">Checking with the App Store…</string>
-    <string name="settings_hands_each_new_reading">Hands each new reading to Gadgetbridge, which passes it to a paired watch. Does nothing if Gadgetbridge isn't installed.</string>
+    <string name="settings_hands_each_new_reading">Sends the weather and forecast to Gadgetbridge, which passes them to a paired watch, and keeps them current in the background as often as “Update every” above, though no more often than every 15 minutes. Does nothing if Gadgetbridge isn't installed.</string>
     <string name="settings_help">Help</string>
     <string name="settings_if_has_earned_place">If it has earned a place on your phone, a rating on Google Play helps others find it.</string>
     <string name="settings_if_has_earned_place_ios">If it has earned a place on your phone, a rating on the App Store helps others find it.</string>
@@ -146,7 +154,13 @@
     <string name="settings_restore_purchases">Restore purchases</string>
     <string name="settings_restore_purchases_detail">Bought it before, on this Google account? Ask Google Play again.</string>
     <string name="settings_restore_purchases_detail_ios">Bought it on another device, or before a reinstall? Ask the App Store again.</string>
+    <string name="settings_gadgetbridge_last_sent">Last sent %1$s</string>
+    <string name="settings_gadgetbridge_not_installed">Gadgetbridge isn't installed on this phone, so nothing is sent.</string>
+    <string name="settings_gadgetbridge_nothing_sent">Nothing sent yet.</string>
     <string name="settings_send_gadgetbridge">Send to Gadgetbridge</string>
+    <string name="settings_updates">Weather updates</string>
+    <string name="settings_update_every">Update every</string>
+    <string name="settings_update_every_detail">How often the app fetches the weather again while it is open. Weather stations report about once an hour, a few every 5 to 20 minutes, so the shorter choices mostly fetch the same reading. Refresh on the glance fetches it at once.</string>
     <string name="settings_something_wrong_email_developer">Something wrong? Email the developer, with your app version and device attached.</string>
     <string name="settings_store_unavailable">Google Play isn't available right now. Try again later.</string>
     <string name="settings_store_unavailable_ios">The App Store isn't available right now. Try again later.</string>
@@ -155,7 +169,7 @@
     <string name="settings_submit_idea_developer">Submit your idea to the developer</string>
     <string name="settings_thank_banner_gone">Thank you. The banner is gone on every phone signed in to this Google account.</string>
     <string name="settings_thank_banner_gone_ios">Thank you. The banner is gone on every device signed in to this Apple Account.</string>
-    <string name="settings_banner_appears_once_app">The banner appears once the app has reached Google.</string>
+    <string name="settings_banner_appears_once_app">The banner appears once the app is online and has checked which privacy rules apply.</string>
     <string name="settings_version">Version %1$s</string>
     <string name="settings_waiting_google_play_confirm">Waiting for Google Play to confirm the price…</string>
     <string name="settings_waiting_google_play_confirm_ios">Waiting for the App Store to confirm the price…</string>
@@ -202,13 +216,21 @@
     <string name="whats_new_title">What's new</string>
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_dismiss">Got it</string>
-    <string name="whats_new_open_customize">Open Customize</string>
+    <string name="whats_new_open_customize">Open Customize Modules</string>
+    <string name="whats_new_0_5_1_updates_title">Choose how often it updates</string>
+    <string name="whats_new_0_5_1_updates_body">Settings → Update every, from every minute to every hour.</string>
+    <string name="whats_new_0_5_1_reading_time_title">See when it last refreshed</string>
+    <string name="whats_new_0_5_1_reading_time_body">The line under the temperature shows when the app last fetched the weather. Settings → Advanced → Reading time switches it to the weather station's time, or both.</string>
+    <string name="whats_new_0_5_0_preview_title">See a module before you place it</string>
+    <string name="whats_new_0_5_0_preview_body">Open any module in Customize Modules and switch on Preview: it is drawn with your weather, just as the glance will draw it, and it changes as you change its settings.</string>
+    <string name="whats_new_0_5_0_yesterday_title">How today compares with yesterday</string>
+    <string name="whats_new_0_5_0_yesterday_body">A new Vs. yesterday module shows today's forecast high and low, and how far each is from yesterday's. Switch it on in Customize Modules. In the US yesterday is what your nearest weather station measured; elsewhere it fills in from your second day.</string>
     <string name="whats_new_0_4_2_restore_title">Restore purchases, always within reach</string>
-    <string name="whats_new_0_4_2_restore_body">Bought Remove ads on another phone, or before a reinstall? App Settings has a Restore purchases row under Ads now, whether or not the ads are already gone, so you can ask the store again at any time.</string>
+    <string name="whats_new_0_4_2_restore_body">Bought Remove ads on another phone, or before a reinstall? Settings has a Restore purchases row under Ads now, whether or not the ads are already gone, so you can ask the store again at any time.</string>
     <string name="whats_new_0_4_2_caret_title">Collapsed tiles keep their reading clear</string>
     <string name="whats_new_0_4_2_caret_body">The caret that opens or closes a tile now sits at the end of its label line, so a wide value never runs under it.</string>
     <string name="whats_new_0_4_1_modules_title">New modules: humidity, dew point and visibility</string>
-    <string name="whats_new_0_4_1_modules_body">Each can now have its own tile on your glance. They start switched off, so your glance looks just as you left it: turn them on in Customize. Tap a tile for the full reading, or set an alert on one.</string>
+    <string name="whats_new_0_4_1_modules_body">Each can now have its own tile on your glance. They start switched off, so your glance looks just as you left it: turn them on in Customize Modules. Tap a tile for the full reading, or set an alert on one.</string>
     <string name="whats_new_0_4_1_units_title">Visibility in miles or kilometres</string>
-    <string name="whats_new_0_4_1_units_body">It follows your region. To change it, open App Settings, then Region &amp; units.</string>
+    <string name="whats_new_0_4_1_units_body">It follows your region. To change it, open Settings, then Region &amp; units.</string>
 </resources>

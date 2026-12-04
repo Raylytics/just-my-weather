@@ -28,8 +28,8 @@ sealed interface ModuleKey {
 
     /**
      * The smallest footprint this module can be shrunk to. Sized to what it
-     * has to say: a number and its unit read in one cell, a phrase or a table
-     * does not. This is the floor the corner drag, the accessibility actions
+     * has to say: a reading or the vs. yesterday pair reads in one cell; the sun
+     * table and the forecast grid do not. This is the floor the corner drag, the accessibility actions
      * and the customize screen all stop at, and the codec clamps a stored size
      * up to it, so a module is never drawn in a tile it cannot fill honestly.
      */
@@ -81,10 +81,33 @@ sealed interface ModuleKey {
         override val minSize: ModuleSize get() = ModuleSize(2, 2)
     }
 
+    /**
+     * Today's forecast high and low against yesterday's. Not a station
+     * reading — yesterday's half comes from the app's own record of past
+     * forecasts (data/DayRangeHistory) — and not offered as a widget: the
+     * widget refresh does not keep that record.
+     */
+    data object VsYesterday : ModuleKey {
+        override val key: String get() = "vs_yesterday"
+        override val defaultLabel: String get() = "Vs. yesterday"
+
+        /** Two lines, "High 68° ↑5°" over "Low 41° ↓3°", in half the width. */
+        override val defaultSize: ModuleSize get() = ModuleSize(2, 1)
+
+        /** One cell drops the names: "68° ↑5°" over "41° ↓3°", high above
+         * low, which is all the module has to say. */
+        override val minSize: ModuleSize get() = ModuleSize.CELL
+    }
+
     companion object {
         /** Every module, in the order a fresh config lists them: the station's
-         * readings first, then the computed extras, then the forecast. */
-        val catalog: List<ModuleKey> = WeatherField.entries.map(::Reading) + Sun + Forecast
+         * readings first, then the computed extras, then the forecast. New
+         * modules go last, which is also where an upgrade appends them. */
+        val catalog: List<ModuleKey> = WeatherField.entries.map(::Reading) + Sun + Forecast + VsYesterday
+
+        /** The modules a home screen widget can show: all but those whose
+         * data the widget refresh does not fetch. */
+        val widgetable: List<ModuleKey> get() = catalog - VsYesterday
 
         fun byKey(key: String): ModuleKey? = catalog.firstOrNull { it.key == key }
     }
@@ -97,11 +120,15 @@ val ModuleKey.field: WeatherField?
 
 /**
  * Whether this module may be folded to a single cell that carries only its
- * name, to be opened with a tap ([ModuleSetting.collapsible]). Offered only
- * to a module that cannot simply be *resized* to a cell: a number already
- * shrinks to one cell on its own, so a fold would add a tap for nothing,
- * while a phrase, a table or the forecast grid stop at two cells or more
- * and otherwise have no small form at all.
+ * name, to be opened with a tap ([ModuleSetting.collapsible]). Offered to
+ * everything but a single number: a number reads whole in one cell, so a
+ * fold would add a tap for nothing, while a phrase, a table or the forecast
+ * grid is cramped there or has no one-cell form at all.
+ *
+ * Stated outright rather than read off [ModuleKey.minSize]: the codec drops
+ * a stored fold on a module that cannot fold, so tying the two together
+ * meant letting Conditions and Vs. yesterday shrink to one cell would have
+ * silently unfolded them for every user who had folded them.
  */
 val ModuleKey.canCollapse: Boolean
-    get() = minSize != ModuleSize.CELL
+    get() = this.field?.isNumeric != true

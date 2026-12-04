@@ -121,9 +121,12 @@ class AlertNotifier(
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    private companion object {
+    companion object {
+        /** The channel a personal alert sounds on. Public because the "Alert
+         * sound" row links to its system page (AlertSoundSettings.kt). Never
+         * rename it: the user's chosen sound is stored against this id. */
         const val CHANNEL_ID = "personal_alerts"
-        const val QUIET_CHANNEL_ID = "personal_alerts_quiet"
-        const val SAFETY_CHANNEL_ID = "safety_alerts"
+        private const val QUIET_CHANNEL_ID = "personal_alerts_quiet"
+        private const val SAFETY_CHANNEL_ID = "safety_alerts"
     }
 }

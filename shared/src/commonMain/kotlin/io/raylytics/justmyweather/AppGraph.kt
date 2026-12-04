@@ -12,7 +12,10 @@ import io.raylytics.justmyweather.data.AlertSettingsRepository
 import io.raylytics.justmyweather.data.DataStoreLastLocationStore
 import io.raylytics.justmyweather.data.DataStorePointCache
 import io.raylytics.justmyweather.data.DataStoreSnapshotCache
+import io.raylytics.justmyweather.data.DayRangeHistory
 import io.raylytics.justmyweather.data.GadgetbridgeSettingsRepository
+import io.raylytics.justmyweather.data.RefreshInterval
+import io.raylytics.justmyweather.data.RefreshSettingsRepository
 import io.raylytics.justmyweather.data.ThemeConfigRepository
 import io.raylytics.justmyweather.data.ViewConfigRepository
 import io.raylytics.justmyweather.data.WeatherLocation
@@ -29,6 +32,9 @@ import io.raylytics.justmyweather.location.LocationSource
 import io.raylytics.justmyweather.region.RegionRepository
 import io.raylytics.justmyweather.region.RegionSignals
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 
 /**
  * Plain manual dependency wiring — no DI framework — for everything both apps
@@ -88,6 +94,9 @@ open class AppGraph(
     // that most depends on it — it never gets a fix at all.
     val savedPlacesRepository = SavedPlacesRepository(dataStore)
 
+    /** Past days' forecast ranges, for the vs. yesterday module. */
+    val dayRangeHistory = DayRangeHistory(dataStore)
+
     // The region — units, dates, ads — and the user's choices about it. Its
     // clues are re-read on every refresh of the glance and the background
     // work; docs/REGIONS.md is the whole story.
@@ -126,6 +135,13 @@ open class AppGraph(
     // Gadgetbridge is Android-only, but its switch is a plain stored setting
     // that App Settings reads on both (iOS never shows it).
     val gadgetbridgeSettingsRepository = GadgetbridgeSettingsRepository(dataStore)
+
+    // "Update every" in App Settings: how often the app refetches unasked.
+    // Held as a state so the glance can read the current choice without
+    // suspending each time its minute tick asks whether a fetch is due.
+    val refreshSettingsRepository = RefreshSettingsRepository(dataStore)
+    val refreshMinutes: StateFlow<Int> =
+        refreshSettingsRepository.minutes.stateIn(scope, SharingStarted.Eagerly, RefreshInterval.DEFAULT)
 
     // The banner and the $0.99 that removes it. The entitlement is the
     // device's copy of what the store says; the manager keeps the two in step

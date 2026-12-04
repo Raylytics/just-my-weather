@@ -170,8 +170,9 @@ Android Auto Backup is on (`allowBackup`), so a phone restored from backup
 also hands an older settings file to a newer app. That is the same
 problem, and the same gate covers it.
 
-Known gaps (just-my-weather-rtu): the fixtures date from 0.3.1, so the
-fields 0.4.0 and 0.4.1 added are covered only by codec tests; Android
+The fixtures come from 0.3.1 and from 0.4.1 (added for 0.5.0; they cover
+the fields 0.4.0 and 0.4.1 added, and `0.4.1-02-alert-rule` is the one
+holding a real alert rule). Known gaps (just-my-weather-rtu): Android
 widget configs have no fixture; the upgrade check is manual.
 
 ## Release confirmation gate (agents)
@@ -636,9 +637,12 @@ found it. A booted simulator costs CPU and memory for as long as it runs.
 - **A fresh state is an uninstall.** Like the emulator's quick-boot
   snapshot, a simulator keeps the app's data between installs. Before any
   first-run check or screenshot: `xcrun simctl uninstall <udid>
-  io.raylytics.justmyweather`, then install again. That also resets the
-  location, notification and tracking answers. Maestro's `clearState: true`,
-  which every flow starts with, does the same for a flow run.
+  io.raylytics.justmyweather`, then install again. That resets the
+  location and notification answers but **not the tracking (ATT) answer**
+  (seen 2026-11-29: a reinstalled app found Allow still stored and skipped
+  the prompt); also run `xcrun simctl privacy <udid> reset all
+  io.raylytics.justmyweather`. Maestro's `clearState: true`, which every
+  flow starts with, clears the app's data for a flow run.
 - **Always target the device explicitly**: `-destination "id=<udid>"` for
   xcodebuild, the UDID for `simctl`, `maestro --device <udid>` (which
   `scripts/e2e.sh` does). Never `booted` as a device name: with two
@@ -675,13 +679,17 @@ platform difference:
   `AdsConsent` the gate that starts the ad SDK once consent allows.
   **google-ads-exit:** Google Mobile Ads and UMP were removed in Stage A
   (`raylytics/docs/ad-migration/RUNBOOK.md`); Stage B puts Appodeal
-  mediation (on Appodeal's own network accounts) behind the InMobi CMP. iOS
-  has it (`AdsService.swift`); on Android `NoConsentGateway` still never
-  allows ads and `AdBanner` draws nothing until its half lands.
+  mediation (on Appodeal's own network accounts) behind the InMobi CMP:
+  iOS in `AdsService.swift`, Android in `InMobiConsentGateway` (the CMP),
+  `AppodealAds` (the SDK, started by `AdsConsent` only once the CMP allows
+  ads) and `AdBanner` (Appodeal's one banner view, shown from the init
+  callback); `AdsRules` holds the pure decisions on both platforms.
+  A build without ids (`app/ads.properties`, `iosApp/Config/Ads.xcconfig`)
+  runs ad-free (`NoConsentGateway`), and the release scripts refuse it.
   `scripts/check-no-google-ads.sh` (pre-commit and CI) refuses anything
   that needs the AdMob account coming back, and any direct use of Google's
-  User Messaging Platform (Appodeal pulls it in transitively; nothing may
-  declare, import or call it).
+  User Messaging Platform or Appodeal's own consent manager (Appodeal pulls
+  both in transitively; nothing may declare, import or call them).
   `RemoveAdsManager` keeps the on-device entitlement in step with Play behind
   the `BillingGateway` seam.
   See `docs/architecture.md`.
@@ -711,10 +719,11 @@ platform difference:
   customization layer has obvious files to drive.
 - **`ui/home/`** — the default glance: `HomeViewModel` exposes a single sealed
   `HomeUiState`; `HomeScreen` renders it.
-- **`ui/settings/`** — App Settings: settings about the app rather than the
-  canvas (the bug-report and idea entries; the Gadgetbridge hand-off, folded
-  under an Advanced switch). Customize stays about what the glance shows and
-  how it looks.
+- **`ui/settings/`** — Settings (named App Settings until 2026-12-03):
+  everything but the look and the modules — Glance (tap for details, which
+  clock, the safety banner), updates, ads, the bug-report and idea entries,
+  and the Gadgetbridge hand-off and Reading time folded under Advanced.
+  Customize Modules is the look (at the top) and the modules.
 - **`widget/`** + **`ui/widget/`** (app; Android only) — home screen widgets: one glance tile
   each. `WidgetConfig` = a `ViewConfig` with one visible module + a
   `ThemeConfig`, so the glance's render, codecs and Customize pickers are
@@ -789,7 +798,7 @@ on iOS": check `scripts/release-drift.sh`.
 | `IOS_ASC_KEY_ID`, `IOS_ASC_ISSUER_ID`, `IOS_ASC_KEY_PATH` (`ascKeyId` / `ascIssuerId` / `ascKeyPath`) | `scripts/ios/*`: TestFlight upload, profile creation (ASC API) | gitignored `iosApp/team.properties`, literal values; `.p8` in `~/.appstoreconnect/private_keys/` outside the repo (migrate) | `jmw-asc` (to create; if it is open-frame's key, share `open-frame-asc`) |
 | `PLAY_SERVICE_ACCOUNT` (`serviceAccountJsonPath`) | `scripts/android/upload-play.sh`, `promote-play.sh`, `preflight-play.sh`, `play-countries.sh` | path in gitignored repo-root `play.properties`; JSON key at repo-root `play-service-account.json`, gitignored (migrate) | `jmw-play` (to create; if it is open-frame's service account, share `open-frame-play`) |
 
-Not secrets, stay where they are: `IOS_TEAM_ID` (`teamID`), Play `track` / `packageName`, `local.properties` (SDK path). Ad network and CMP ids (the Appodeal app key, the InMobi CMP p-code) live in a gitignored xcconfig on iOS (`iosApp/Config/Ads.xcconfig`, example committed) and, once the Android half of google-ads-exit Stage B lands, a gitignored properties file with a committed example, as AdMob's was. NWS and MET Norway need no key.
+Not secrets, stay where they are: `IOS_TEAM_ID` (`teamID`), Play `track` / `packageName`, `local.properties` (SDK path). Ad network and CMP ids (the Appodeal app key, the InMobi CMP p-code) live in a gitignored xcconfig on iOS (`iosApp/Config/Ads.xcconfig`, example committed) and `app/ads.properties` on Android (`appodealAppKey`, `inmobiPcode`; example committed). NWS and MET Norway need no key.
 
 <!-- BEGIN WYK CONVENTIONS v:1 -->
 ## wyk — planning & handoff over bd

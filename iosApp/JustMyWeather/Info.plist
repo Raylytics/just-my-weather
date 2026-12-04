@@ -75,7 +75,7 @@
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your approximate location shows the weather where you are. It is sent only as forecast coordinates to the weather services, never to the developer or the ad.</string>
+	<string>Your approximate location shows the weather where you are. The app sends it only as forecast coordinates to the weather services, never to the developer.</string>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>Allowing this lets the free version show ads more relevant to you. Your places, alerts and the weather you look at are never used for ads.</string>
 	<key>SKAdNetworkItems</key>

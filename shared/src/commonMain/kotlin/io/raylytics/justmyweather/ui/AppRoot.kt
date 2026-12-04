@@ -76,6 +76,9 @@ fun AppRoot(
     onDarkChanged: (Boolean) -> Unit = {},
     /** How dependably background alert checks run (iOS can't promise). */
     backgroundAlerts: StateFlow<BackgroundAlerts> = AlwaysReliable,
+    /** Opens the system's page for the personal-alert sound, or null where
+     * the system has no such page (iOS; docs/PARITY.md). */
+    onChooseAlertSound: (() -> Unit)? = null,
 ) {
     val alertsReliability by backgroundAlerts.collectAsStateWithLifecycle()
     val themeConfig by viewModels.theme.config.collectAsStateWithLifecycle()
@@ -127,6 +130,7 @@ fun AppRoot(
                     adBanner = adBanner,
                     support = support,
                     backgroundAlerts = alertsReliability,
+                    onChooseAlertSound = onChooseAlertSound,
                     whatsNew = whatsNew,
                     onWhatsNewSeen = {
                         whatsNew = emptyList()

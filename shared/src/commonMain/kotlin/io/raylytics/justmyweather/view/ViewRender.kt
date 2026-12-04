@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.view
 
+import io.raylytics.justmyweather.data.DayComparison
 import io.raylytics.justmyweather.data.SunDay
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.data.metno.ExtendedDay
@@ -23,6 +24,19 @@ import kotlinx.datetime.TimeZone
 sealed interface ModuleContent {
     /** A single reading, already formatted ("72°", "Calm", "—"). */
     data class Reading(val text: String) : ModuleContent
+
+    /**
+     * A few short readings in rows, drawn in columns so they line up: a
+     * name, then values ("High | 73° | ↑5°"). [text] is the same as one
+     * reading, for what speaks or prints it rather than draws it.
+     */
+    data class Table(
+        val rows: List<List<String>>,
+        val text: String,
+        /** The column of signed changes ("↑5°", "↓3°"), drawn in the rise and
+         * fall colours; null for a table with none. */
+        val changeColumn: Int? = null,
+    ) : ModuleContent
 
     /**
      * Sun times, today first, with the zone they are to be read in — the
@@ -82,6 +96,9 @@ data class ForecastData(
     /** The place's zone, whatever clock the screen reads in. */
     val placeZone: TimeZone = TimeZone.currentSystemDefault(),
     val extended: List<ExtendedDay>? = null,
+    /** Today's forecast range beside yesterday's, for the vs. yesterday
+     * module; null until loaded, or when today has no range. */
+    val vsYesterday: DayComparison? = null,
 )
 
 /**
@@ -138,36 +155,77 @@ fun ViewConfig.render(
     RenderedView(
         visible.map { setting ->
             val collapsed = setting.collapsible && setting.module !in expanded
-            ModuleValue(
-                module = setting.module,
-                label = setting.label,
-                size = if (collapsed) ModuleSize.CELL else setting.size,
-                collapsible = setting.collapsible,
-                collapsed = collapsed,
-                content =
-                    when (val module = setting.module) {
-                        is ModuleKey.Reading ->
-                            ModuleContent.Reading(module.field.format(snapshot, conventions) ?: "—")
-                        // The rows were computed to the horizon (SunDays.MAX);
-                        // the user's setting says how many of them the tile
-                        // draws, so changing it never recomputes anything.
-                        ModuleKey.Sun -> ModuleContent.Sun(sunDays.take(this.sunDays), zone)
-                        ModuleKey.Forecast ->
-                            ModuleContent.Forecast(
-                                hours = forecast.hours,
-                                periods = forecast.periods,
-                                error = forecast.error,
-                                mode = forecast.mode,
-                                dailyStyle = dailyStyle,
-                                hourlyHours = hourlyHours,
-                                dailyDays = dailyDays,
-                                elements = forecastElements,
-                                layout = forecastTileLayout,
-                                zone = zone,
-                                placeZone = forecast.placeZone,
-                                extended = forecast.extended,
-                            )
-                    },
-            )
+            moduleValue(setting, collapsed, snapshot, sunDays, zone, forecast, conventions)
         },
+    )
+
+/**
+ * One module as the glance would draw it under this config, whether or not it
+ * is shown — Customize's preview, which draws a module while its settings are
+ * being chosen, including before it is switched on. Drawn open: the preview is
+ * of what the module shows, and a folded module shows only its name.
+ *
+ * The same mapping [render] uses, so the preview cannot drift from the glance.
+ * Null for a module this config does not list.
+ */
+fun ViewConfig.renderModule(
+    module: ModuleKey,
+    snapshot: WeatherSnapshot,
+    sunDays: List<SunDay> = emptyList(),
+    zone: TimeZone = TimeZone.currentSystemDefault(),
+    forecast: ForecastData = ForecastData(),
+    conventions: Conventions,
+): ModuleValue? =
+    items.firstOrNull { it.module == module }
+        ?.let { moduleValue(it, collapsed = false, snapshot, sunDays, zone, forecast, conventions) }
+
+private fun ViewConfig.moduleValue(
+    setting: ModuleSetting,
+    collapsed: Boolean,
+    snapshot: WeatherSnapshot,
+    sunDays: List<SunDay>,
+    zone: TimeZone,
+    forecast: ForecastData,
+    conventions: Conventions,
+): ModuleValue =
+    ModuleValue(
+        module = setting.module,
+        label = setting.label,
+        size = if (collapsed) ModuleSize.CELL else setting.size,
+        collapsible = setting.collapsible,
+        collapsed = collapsed,
+        content =
+            when (val module = setting.module) {
+                is ModuleKey.Reading ->
+                    ModuleContent.Reading(module.field.format(snapshot, conventions) ?: "—")
+                // The rows were computed to the horizon (SunDays.MAX);
+                // the user's setting says how many of them the tile
+                // draws, so changing it never recomputes anything.
+                ModuleKey.Sun -> ModuleContent.Sun(sunDays.take(this.sunDays), zone)
+                ModuleKey.Forecast ->
+                    ModuleContent.Forecast(
+                        hours = forecast.hours,
+                        periods = forecast.periods,
+                        error = forecast.error,
+                        mode = forecast.mode,
+                        dailyStyle = dailyStyle,
+                        hourlyHours = hourlyHours,
+                        dailyDays = dailyDays,
+                        elements = forecastElements,
+                        layout = forecastTileLayout,
+                        zone = zone,
+                        placeZone = forecast.placeZone,
+                        extended = forecast.extended,
+                    )
+                ModuleKey.VsYesterday ->
+                    VsYesterday.rows(forecast.vsYesterday, conventions)
+                        ?.let {
+                            ModuleContent.Table(
+                                rows = it,
+                                text = VsYesterday.format(forecast.vsYesterday, conventions),
+                                changeColumn = VsYesterday.CHANGE_COLUMN,
+                            )
+                        }
+                        ?: ModuleContent.Reading("—")
+            },
     )

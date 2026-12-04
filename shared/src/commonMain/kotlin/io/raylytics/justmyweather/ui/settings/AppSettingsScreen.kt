@@ -3,12 +3,15 @@ package io.raylytics.justmyweather.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,12 +32,14 @@ import androidx.compose.ui.unit.dp
 import io.raylytics.justmyweather.Platform
 import io.raylytics.justmyweather.billing.RemoveAdsStatus
 import io.raylytics.justmyweather.currentPlatform
+import io.raylytics.justmyweather.data.RefreshInterval
 import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.common_done
 import io.raylytics.justmyweather.resources.common_places
 import io.raylytics.justmyweather.resources.common_region
 import io.raylytics.justmyweather.resources.common_region_units
 import io.raylytics.justmyweather.resources.common_report_bug
+import io.raylytics.justmyweather.resources.customize_show_times_in
 import io.raylytics.justmyweather.resources.settings_about
 import io.raylytics.justmyweather.resources.settings_ads
 import io.raylytics.justmyweather.resources.settings_ads_removed
@@ -44,6 +49,10 @@ import io.raylytics.justmyweather.resources.settings_banner_appears_once_app
 import io.raylytics.justmyweather.resources.settings_change_what_agreed_about
 import io.raylytics.justmyweather.resources.settings_checking_google_play
 import io.raylytics.justmyweather.resources.settings_checking_google_play_ios
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_last_sent
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_not_installed
+import io.raylytics.justmyweather.resources.settings_gadgetbridge_nothing_sent
+import io.raylytics.justmyweather.resources.settings_glance
 import io.raylytics.justmyweather.resources.settings_hands_each_new_reading
 import io.raylytics.justmyweather.resources.settings_help
 import io.raylytics.justmyweather.resources.settings_if_has_earned_place
@@ -61,6 +70,8 @@ import io.raylytics.justmyweather.resources.settings_privacy_policy
 import io.raylytics.justmyweather.resources.settings_purchase_pending_banner
 import io.raylytics.justmyweather.resources.settings_purchase_pending_banner_ios
 import io.raylytics.justmyweather.resources.settings_rate_just_my_weather
+import io.raylytics.justmyweather.resources.settings_reading_time
+import io.raylytics.justmyweather.resources.settings_reading_time_detail
 import io.raylytics.justmyweather.resources.settings_remove_ads
 import io.raylytics.justmyweather.resources.settings_remove_ads_2
 import io.raylytics.justmyweather.resources.settings_restore_purchases
@@ -76,24 +87,56 @@ import io.raylytics.justmyweather.resources.settings_submit_idea_developer
 import io.raylytics.justmyweather.resources.settings_thank_banner_gone
 import io.raylytics.justmyweather.resources.settings_thank_banner_gone_ios
 import io.raylytics.justmyweather.resources.settings_tile_alert_or
+import io.raylytics.justmyweather.resources.settings_update_every
+import io.raylytics.justmyweather.resources.settings_update_every_detail
+import io.raylytics.justmyweather.resources.settings_updates
 import io.raylytics.justmyweather.resources.settings_version
 import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm
 import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm_ios
 import io.raylytics.justmyweather.resources.settings_weather_data_from_us
 import io.raylytics.justmyweather.resources.settings_where_law_asks_first
+import io.raylytics.justmyweather.ui.customize.AlertBannerPicker
+import io.raylytics.justmyweather.ui.customize.CollapsibleSection
+import io.raylytics.justmyweather.ui.customize.TapForDetailsPicker
+import io.raylytics.justmyweather.ui.customize.TimesInPicker
+import io.raylytics.justmyweather.ui.home.ObservationAge
+import io.raylytics.justmyweather.ui.theme.LocalConventions
+import io.raylytics.justmyweather.ui.theme.chipBorder
+import io.raylytics.justmyweather.view.AlertBannerPosition
+import io.raylytics.justmyweather.view.ReadingTime
+import io.raylytics.justmyweather.view.TimesIn
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 /**
- * Settings that are about the app, not the canvas. Customize is for what the
- * glance shows and how it looks; anything else — handing readings to another
- * app, getting in touch with the developer, what the app is — belongs here, so Customize stays
- * a page about the glance.
+ * Settings: everything but the look and the modules, which are Customize
+ * Modules'. That includes the glance's set-once options (Glance), handing
+ * readings to another app, getting in touch with the developer, and what the
+ * app is. Named "App Settings" until 2026-12-03; the code keeps the name.
  */
 @Composable
 fun AppSettingsScreen(
+    /** Whether a tap on a tile opens its detail sheet (Glance). */
+    tapForDetails: Boolean,
+    onSetTapForDetails: (Boolean) -> Unit,
+    /** Which clock the glance's times read in (Glance). */
+    timesIn: TimesIn,
+    onSetTimesIn: (TimesIn) -> Unit,
+    /** Where a safety-alert banner sits on the glance (Glance). */
+    alertBannerPosition: AlertBannerPosition,
+    onSetAlertBannerPosition: (AlertBannerPosition) -> Unit,
+    /** Which time the line under the reading shows (Advanced). */
+    readingTime: ReadingTime,
+    onSetReadingTime: (ReadingTime) -> Unit,
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
+    /** What the hand-off last did, shown under its switch while it is on. */
+    gadgetbridgeStatus: GadgetbridgeStatus,
+    /** "Update every", in minutes: one of RefreshInterval.CHOICES. */
+    refreshMinutes: Int,
+    onSetRefreshMinutes: (Int) -> Unit,
     adsRemoved: Boolean,
     /** Whether Google's consent SDK says ads may run here. When not, there is
      * no banner, so no purchase to offer. */
@@ -160,6 +203,23 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+                UpdatesSection(selected = refreshMinutes, onSelect = onSetRefreshMinutes)
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                GlanceSection(
+                    tapForDetails = tapForDetails,
+                    onSetTapForDetails = onSetTapForDetails,
+                    timesIn = timesIn,
+                    onSetTimesIn = onSetTimesIn,
+                    alertBannerPosition = alertBannerPosition,
+                    onSetAlertBannerPosition = onSetAlertBannerPosition,
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
                 AdsSection(
                     adsRemoved = adsRemoved,
                     canShowAds = canShowAds,
@@ -179,21 +239,92 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(top = 16.dp),
                 )
-                // Gadgetbridge is an Android app; the hand-off has no iOS
-                // counterpart (docs/PARITY.md, "Dropped").
-                if (currentPlatform == Platform.ANDROID) {
-                    AdvancedSection(
-                        gadgetbridgeEnabled = gadgetbridgeEnabled,
-                        onSetGadgetbridgeEnabled = onSetGadgetbridgeEnabled,
-                    )
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                }
+                AdvancedSection(
+                    readingTime = readingTime,
+                    onSetReadingTime = onSetReadingTime,
+                    gadgetbridgeEnabled = gadgetbridgeEnabled,
+                    onSetGadgetbridgeEnabled = onSetGadgetbridgeEnabled,
+                    gadgetbridgeStatus = gadgetbridgeStatus,
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
                 AboutSection(version = version)
             }
         }
+    }
+}
+
+/**
+ * Options about the glance as a whole that are set once and left: whether a
+ * tap opens a tile's details, which clock its times read in, and where a
+ * safety banner sits. They lived at the foot of Customize until 2026-12-03,
+ * when Customize became the page for the look and the modules alone. Stored
+ * with the glance's layout (ViewConfig) all the same; the pickers are
+ * Customize's own, so they read and behave as before.
+ */
+@Composable
+private fun GlanceSection(
+    tapForDetails: Boolean,
+    onSetTapForDetails: (Boolean) -> Unit,
+    timesIn: TimesIn,
+    onSetTimesIn: (TimesIn) -> Unit,
+    alertBannerPosition: AlertBannerPosition,
+    onSetAlertBannerPosition: (AlertBannerPosition) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Text(stringResource(Res.string.settings_glance), style = MaterialTheme.typography.labelMedium)
+        TapForDetailsPicker(enabled = tapForDetails, onSet = onSetTapForDetails)
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        CollapsibleSection(
+            title = stringResource(Res.string.customize_show_times_in),
+            summary = timesIn.label,
+            tag = "section_times",
+        ) {
+            TimesInPicker(timesIn = timesIn, onSet = onSetTimesIn, showTitle = false)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+        AlertBannerPicker(position = alertBannerPosition, onSelect = onSetAlertBannerPosition)
+    }
+}
+
+/**
+ * How often the app refetches the weather unasked (RefreshInterval): the
+ * glance while the app is open, and on Android the watch hand-off's
+ * background sync. Chips, like the alert cadence on the Alerts screen, since
+ * it is the same kind of choice.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UpdatesSection(
+    selected: Int,
+    onSelect: (Int) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(Res.string.settings_updates), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(Res.string.settings_update_every), style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RefreshInterval.CHOICES.forEach { minutes ->
+                FilterChip(
+                    selected = minutes == selected,
+                    border = chipBorder(minutes == selected),
+                    onClick = { onSelect(minutes) },
+                    label = { Text(RefreshInterval.label(minutes)) },
+                    // A stable handle for the UI flow, which reads the
+                    // chosen chip back after leaving the screen.
+                    modifier = Modifier.testTag("refresh-$minutes"),
+                )
+            }
+        }
+        Text(
+            text = stringResource(Res.string.settings_update_every_detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -202,12 +333,21 @@ fun AppSettingsScreen(
  * own, in the user's currency, never typed here; until Play answers the row
  * says so rather than guessing.
  *
+ * Remove ads is offered in every state until it is bought, also while no
+ * banner can show (no choice in the consent form yet, a choice that declines
+ * ads, the consent platform not reached). App Review has to be able to find
+ * the purchase whatever it chose in the consent form: 0.5.0 (6) was rejected
+ * under guideline 2.1(b), "we cannot locate the In-App Purchases", because
+ * this section then showed "No ads for now" in its place (docs/APP_STORE.md).
+ * It is also fair to the user: the choice in the form can change, and the
+ * purchase holds either way. The "No ads for now" note stays above the offer
+ * so nobody buys without knowing there is no banner today.
+ *
  * Restore purchases is its own row, and it is there in every state of the
- * section — bought, no ads for now, or for sale — because App Review
- * requires a distinct Restore button that makes the store's restore call
- * (guideline 3.1.1; the 0.4.0 rejection, docs/APP_STORE.md). It is for a
- * new phone or a reinstall, and after a refund it is what takes "Ads
- * removed" away again.
+ * section — bought or for sale — because App Review requires a distinct
+ * Restore button that makes the store's restore call (guideline 3.1.1; the
+ * 0.4.0 rejection, docs/APP_STORE.md). It is for a new phone or a
+ * reinstall, and after a refund it is what takes "Ads removed" away again.
  */
 @Composable
 private fun AdsSection(
@@ -226,12 +366,12 @@ private fun AdsSection(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(stringResource(Res.string.settings_ads), style = MaterialTheme.typography.labelMedium)
-        when {
-            adsRemoved -> AdsRemovedRow()
-            // Nothing to remove: selling Remove Ads where no banner is shown
-            // would be selling nothing.
-            !canShowAds -> NoAdsRow(privacyOptionsRequired, onPrivacyChoices)
-            else -> BuyRemoveAdsRow(privacyOptionsRequired, onPrivacyChoices, price, busy, onBuy)
+        if (adsRemoved) {
+            AdsRemovedRow()
+        } else {
+            PrivacyChoicesLink(privacyOptionsRequired, onPrivacyChoices)
+            if (!canShowAds) NoAdsNote(privacyOptionsRequired)
+            BuyRemoveAdsRow(price, busy, onBuy)
         }
         StoreNote(status)
         AboutLink(
@@ -265,17 +405,16 @@ private fun AdsRemovedRow() {
     }
 }
 
+/** Why there is no banner right now, above the offer to remove it for good. */
 @Composable
-private fun NoAdsRow(
-    privacyOptionsRequired: Boolean,
-    onPrivacyChoices: () -> Unit,
-) {
-    PrivacyChoicesLink(privacyOptionsRequired, onPrivacyChoices)
+private fun NoAdsNote(privacyOptionsRequired: Boolean) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(stringResource(Res.string.settings_no_ads_now), style = MaterialTheme.typography.bodyLarge)
         Text(
             // Consent wording only where a form applies; a first launch
-            // offline, anywhere, just hasn't reached Google yet (roborev 5436).
+            // offline, anywhere, just hasn't reached the consent platform yet
+            // (roborev 5436). No store or ad company named: the consent
+            // platform is InMobi's since the Google ads exit, on both stores.
             text =
                 if (privacyOptionsRequired) {
                     stringResource(Res.string.settings_where_law_asks_first)
@@ -290,13 +429,10 @@ private fun NoAdsRow(
 
 @Composable
 private fun BuyRemoveAdsRow(
-    privacyOptionsRequired: Boolean,
-    onPrivacyChoices: () -> Unit,
     price: String?,
     busy: Boolean,
     onBuy: () -> Unit,
 ) {
-    PrivacyChoicesLink(privacyOptionsRequired, onPrivacyChoices)
     Column(
         modifier =
             Modifier
@@ -409,13 +545,19 @@ private fun StoreNote(status: RemoveAdsStatus) {
  */
 @Composable
 private fun AdvancedSection(
+    readingTime: ReadingTime,
+    onSetReadingTime: (ReadingTime) -> Unit,
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
+    gadgetbridgeStatus: GadgetbridgeStatus,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    // Keyed on the value, not read once: the stored setting arrives a frame
-    // after the screen does, so an initial value would always read "off".
-    LaunchedEffect(gadgetbridgeEnabled) { if (gadgetbridgeEnabled) expanded = true }
+    // Keyed on the values, not read once: the stored settings arrive a frame
+    // after the screen does, so an initial value would always read "off". A
+    // Reading time other than the default counts as something switched on.
+    LaunchedEffect(gadgetbridgeEnabled, readingTime) {
+        if (gadgetbridgeEnabled || readingTime != ReadingTime.DEFAULT) expanded = true
+    }
     Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -430,8 +572,53 @@ private fun AdvancedSection(
             )
         }
         if (expanded) {
-            GadgetbridgeToggle(enabled = gadgetbridgeEnabled, onChange = onSetGadgetbridgeEnabled)
+            ReadingTimeChoice(selected = readingTime, onSelect = onSetReadingTime)
+            // Gadgetbridge is an Android app; the hand-off has no iOS
+            // counterpart (docs/PARITY.md, "Dropped").
+            if (currentPlatform == Platform.ANDROID) {
+                GadgetbridgeToggle(
+                    enabled = gadgetbridgeEnabled,
+                    onChange = onSetGadgetbridgeEnabled,
+                    status = gadgetbridgeStatus,
+                )
+            }
         }
+    }
+}
+
+/**
+ * Which time the line under the reading shows: when the app last refreshed
+ * (the default), when the station observed, or both (ReadingTime). Chips,
+ * like "Update every", with the two times explained underneath, since
+ * "observed" and "refreshed" sound alike until they disagree.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadingTimeChoice(
+    selected: ReadingTime,
+    onSelect: (ReadingTime) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(stringResource(Res.string.settings_reading_time), style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ReadingTime.entries.forEach { choice ->
+                FilterChip(
+                    selected = choice == selected,
+                    border = chipBorder(choice == selected),
+                    onClick = { onSelect(choice) },
+                    label = { Text(choice.label) },
+                    modifier = Modifier.testTag("reading_time_${choice.key}"),
+                )
+            }
+        }
+        Text(
+            text = stringResource(Res.string.settings_reading_time_detail),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -444,6 +631,7 @@ private fun AdvancedSection(
 private fun GadgetbridgeToggle(
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
+    status: GadgetbridgeStatus,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -466,7 +654,40 @@ private fun GadgetbridgeToggle(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (enabled) GadgetbridgeStatusLine(status)
     }
+}
+
+/**
+ * What the hand-off last did, shown only while it is on. A broadcast gets no
+ * reply, so without this line "is my watch being sent anything?" could only
+ * be answered from a computer. Gadgetbridge missing is the one state that
+ * needs the user to do something, so it alone takes the error colour.
+ */
+@Composable
+private fun GadgetbridgeStatusLine(status: GadgetbridgeStatus) {
+    val conventions = LocalConventions.current
+    val text =
+        when (status) {
+            GadgetbridgeStatus.NotInstalled -> stringResource(Res.string.settings_gadgetbridge_not_installed)
+            GadgetbridgeStatus.NothingSent -> stringResource(Res.string.settings_gadgetbridge_nothing_sent)
+            is GadgetbridgeStatus.Sent -> {
+                val at = conventions.clock(status.at, TimeZone.currentSystemDefault())
+                val age = ObservationAge.label(status.at, Clock.System.now())
+                listOfNotNull(stringResource(Res.string.settings_gadgetbridge_last_sent, at), age).joinToString(" · ")
+            }
+        }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color =
+            if (status == GadgetbridgeStatus.NotInstalled) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        modifier = Modifier.testTag("gadgetbridge-status"),
+    )
 }
 
 /** The ways to reach the developer — the bug-report form and the idea form —

@@ -1,5 +1,7 @@
 package io.raylytics.justmyweather.view
 
+import io.raylytics.justmyweather.data.DayComparison
+import io.raylytics.justmyweather.data.DayRange
 import io.raylytics.justmyweather.data.SunDay
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.data.nws.DailyPeriod
@@ -8,6 +10,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.time.Instant
 
@@ -178,5 +181,70 @@ class DetailsTest {
         assertEquals("Calm", Conventions.US.wind(0.4, "SW"))
         assertEquals("12 mph", Conventions.US.wind(12.4, null))
         assertEquals("12 mph SW", Conventions.US.wind(12.4, "SW"))
+    }
+
+    @Test
+    fun `vs yesterday opens its comparison, saying which side was measured`() {
+        val comparison =
+            DayComparison(
+                today = DayRange(LocalDate(2026, 11, 12), 73.0, 55.0),
+                yesterday = DayRange(LocalDate(2026, 11, 11), 73.0, 49.0, observed = true),
+            )
+        val detail = Details.ofVsYesterday("Vs. yesterday", comparison, Conventions.US)
+        assertEquals("Nov 12 against Nov 11", detail.subtitle)
+        assertEquals(
+            listOf(
+                DetailRow("High today · forecast", "73°"),
+                DetailRow("High yesterday · measured", "73°"),
+                DetailRow("High change", "0°"),
+                DetailRow("Low today · forecast", "55°"),
+                DetailRow("Low yesterday · measured", "49°"),
+                DetailRow("Low change", "↑6°"),
+            ),
+            detail.rows,
+        )
+        val evening = comparison.copy(today = comparison.today.copy(highF = 70.0), todayHighSoFar = true)
+        assertEquals(
+            DetailRow("High today · measured so far", "70°"),
+            Details.ofVsYesterday("Vs. yesterday", evening, Conventions.US).rows.first(),
+        )
+        assertEquals("Not available yet", Details.ofVsYesterday("Vs. yesterday", null, Conventions.US).subtitle)
+    }
+
+    @Test
+    fun `the reading-time sheet gives both times, the station and what each means`() {
+        val reading = snapshot.copy(stationId = "KSDF", stationName = "Louisville International Airport")
+        val detail = Details.ofReadingTime(reading, "7:00 PM", "25 min ago", "7:20 PM", "5 min ago")
+        assertEquals("Reading time", detail.title)
+        assertEquals(
+            listOf(
+                DetailRow("Observed", "7:00 PM · 25 min ago"),
+                DetailRow("Refreshed", "7:20 PM · 5 min ago"),
+                DetailRow("Station", "Louisville International Airport (KSDF)"),
+                DetailRow("Source", "National Weather Service"),
+            ),
+            detail.rows,
+        )
+        assertTrue(detail.body!!.startsWith("Observed is when"))
+        assertTrue("Refreshed is when" in detail.body!!)
+    }
+
+    @Test
+    fun `a reading with no station drops the row, and a forecast reading says it is one`() {
+        val unnamed = Details.ofReadingTime(snapshot, "7:00 PM", null, null, null)
+        assertEquals(listOf("Observed", "Refreshed", "Source"), unnamed.rows.map { it.label })
+        assertEquals("—", unnamed.rows[1].value)
+
+        val forecast = snapshot.copy(fromForecast = true)
+        val detail = Details.ofReadingTime(forecast, "7:00 PM", null, "7:20 PM", "5 min ago")
+        assertEquals(
+            listOf(
+                DetailRow("Forecast for", "7:00 PM"),
+                DetailRow("Refreshed", "7:20 PM · 5 min ago"),
+                DetailRow("Source", "MET Norway forecast"),
+            ),
+            detail.rows,
+        )
+        assertTrue(detail.body!!.startsWith("No weather station reports here"))
     }
 }

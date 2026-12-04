@@ -31,6 +31,10 @@ data class RelativeLocation(
     val state: String,
 )
 
+/** One temperature a station reported, and when: the raw material for a
+ * past day's actual high and low. */
+data class ObservedTemperature(val at: Instant, val temperatureF: Double)
+
 /** Latest station observation, normalised to American units. */
 data class CurrentObservation(
     /** When the station reported this; null if it omitted the timestamp. */
@@ -52,6 +56,13 @@ data class CurrentObservation(
     val dewpointF: Double? = null,
     /** How far one can see, in statute miles; null when not reported. */
     val visibilityMi: Double? = null,
+    /** The station describes the sky and reports nothing falling: a full
+     * weather station on a dry hour, which is when NWS leaves the hour's
+     * precipitation out rather than writing 0. */
+    val reportsNoWeather: Boolean = false,
+    /** The station's identifier ("KNUQ") and its name, as NWS gives them. */
+    val stationId: String? = null,
+    val stationName: String? = null,
 )
 
 /**

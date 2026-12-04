@@ -150,6 +150,19 @@ internal fun WidgetContent(config: WidgetConfig, data: WidgetData?, now: Instant
                             spec = spec,
                             size = inner,
                         )
+                    // Not offered as a widget (vs. yesterday); drawn as
+                    // its one-line text should a config ever carry it.
+                    is ModuleContent.Table ->
+                        ReadingWidget(
+                            value = value,
+                            text = content.text,
+                            snapshot = data.snapshot,
+                            observedZone = config.observedZone(data),
+                            now = now,
+                            palette = palette,
+                            spec = spec,
+                            size = inner,
+                        )
                     is ModuleContent.Sun ->
                         SunWidget(value, content, palette, spec, inner)
                     is ModuleContent.Forecast ->
@@ -644,12 +657,15 @@ private fun DayTile(day: DayForecast, content: ModuleContent.Forecast, palette: 
         middle = {
             Row(verticalAlignment = Alignment.Bottom) {
                 TempText(LocalConventions.current.degrees(day.highF), palette.ink, palette)
-                Spacer(modifier = GlanceModifier.width(6.dp))
-                Text(
-                    text = LocalConventions.current.degrees(day.lowF),
-                    style = TextStyle(color = palette.muted, fontSize = LOW_SP, fontFamily = palette.font),
-                    maxLines = 1,
-                )
+                // As on the glance: a low nobody forecasts draws nothing.
+                day.lowF?.let { low ->
+                    Spacer(modifier = GlanceModifier.width(6.dp))
+                    Text(
+                        text = LocalConventions.current.degrees(low),
+                        style = TextStyle(color = palette.muted, fontSize = LOW_SP, fontFamily = palette.font),
+                        maxLines = 1,
+                    )
+                }
             }
         },
         below = { ElementLines(content.elements, palette, windMph = day.windMph, windDirection = day.windDirection) },

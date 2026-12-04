@@ -10,7 +10,9 @@ package io.raylytics.justmyweather.view
  * the Play build gained ads, which its free tier does not allow). A stored
  * fourteen clamps down to nine on read.
  * The default stays at NWS's reach — what the app has always shown, and no
- * second request unless the user asks for more. One is the least that is
+ * second request unless the user asks for more, with one exception: in the
+ * evening NWS's last day has no night yet, and MET is asked for that one
+ * low when the day is on screen (lacksLastNight). One is the least that is
  * still a forecast.
  */
 object DailyDays {

@@ -3,16 +3,30 @@ package io.raylytics.justmyweather.data
 import io.raylytics.justmyweather.data.metno.ExtendedDay
 import io.raylytics.justmyweather.data.metno.MetNoClient
 import io.raylytics.justmyweather.data.nws.ActiveAlert
+import io.raylytics.justmyweather.data.nws.CurrentObservation
 import io.raylytics.justmyweather.data.nws.DailyPeriod
 import io.raylytics.justmyweather.data.nws.ForecastPoint
 import io.raylytics.justmyweather.data.nws.NwsClient
 import io.raylytics.justmyweather.data.nws.NwsHttpException
+import io.raylytics.justmyweather.data.nws.ObservationFill
 import io.raylytics.justmyweather.data.places.Place
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
 import kotlin.time.Clock
 import kotlin.time.Instant
+
+/** How many stations behind the nearest one may fill its gaps: enough to
+ * reach an airport past a backyard station or two, few enough that a
+ * reading costs at most two more requests. */
+private const val MAX_BACKUP_STATIONS = 2
 
 /** A place to show weather for: a coordinate plus a human label. */
 data class WeatherLocation(
@@ -96,11 +110,12 @@ class WeatherRepository(
      * with the blank first paint this cache exists to prevent.
      */
     suspend fun load(location: WeatherLocation, remember: Boolean = true): WeatherSnapshot {
-        val snapshot =
+        val built =
             when (val resolved = resolve(location)) {
                 is ResolvedPoint.Nws -> {
                     val point = resolved.point
-                    val obs = nws.getObservation(point.observationStationId)
+                    val station = point.observationStationId
+                    val obs = withBackups(location, station, nws.getObservation(station))
                     // A GPS fix arrives without a name; reuse the city/state the
                     // point lookup already carried rather than fetching /points
                     // again.
@@ -122,6 +137,8 @@ class WeatherRepository(
                         dewpointF = obs.dewpointF,
                         visibilityMi = obs.visibilityMi,
                         timeZone = point.timeZone,
+                        stationId = obs.stationId,
+                        stationName = obs.stationName,
                     )
                 }
                 ResolvedPoint.OutsideNws -> {
@@ -156,6 +173,8 @@ class WeatherRepository(
                     )
                 }
             }
+        val fetchedAt = clock()
+        val snapshot = built.copy(fetchedAt = fetchedAt)
         // Remember it for the next cold start. A failure to persist must never
         // cost the caller its reading — the worst case is one blank first paint.
         if (remember) {
@@ -165,7 +184,7 @@ class WeatherRepository(
                         snapshot = snapshot,
                         latitude = location.latitude,
                         longitude = location.longitude,
-                        savedAt = clock(),
+                        savedAt = fetchedAt,
                     ),
                 )
             }
@@ -184,7 +203,7 @@ class WeatherRepository(
         runCatching { snapshotCache.get() }
             .getOrNull()
             ?.takeIf { it.isUsableFor(location, clock()) }
-            ?.snapshot
+            ?.let { it.snapshot.copy(fetchedAt = it.savedAt) }
 
     /**
      * The hourly forecast for a location, for forecast-window alerts. Goes
@@ -248,6 +267,48 @@ class WeatherRepository(
             ResolvedPoint.OutsideNws -> emptyList()
         }
 
+    /**
+     * The forecast high and low for each day ahead at [location], today
+     * first, for the vs. yesterday module. From the same source as the rest
+     * of the forecast there: NWS's periods in its territory, cut into days in
+     * the place's zone, and MET Norway's days outside it. Empty when neither
+     * has anything to say.
+     */
+    suspend fun loadDayRanges(location: WeatherLocation, zone: TimeZone): List<DayRange> =
+        when (val resolved = resolve(location)) {
+            is ResolvedPoint.Nws ->
+                resolved.point.let { DayRanges.fromPeriods(nws.getDailyForecast(it.gridId, it.gridX, it.gridY), zone) }
+            ResolvedPoint.OutsideNws -> DayRanges.fromExtended(loadExtendedDaily(location))
+        }
+
+    /**
+     * What the place's station actually measured on [date], in [zone]'s
+     * calendar — the vs. yesterday module's preferred yesterday. Null abroad
+     * (MET Norway serves no history) and when the station covered too little
+     * of the day ([DayRanges.fromObservations]); a failed fetch throws.
+     */
+    suspend fun loadObservedDay(location: WeatherLocation, date: LocalDate, zone: TimeZone): DayRange? {
+        val resolved = resolve(location) as? ResolvedPoint.Nws ?: return null
+        val start = date.atStartOfDayIn(zone)
+        val end = date.plus(DatePeriod(days = 1)).atStartOfDayIn(zone)
+        val readings = nws.getObservedTemperatures(resolved.point.observationStationId, start, end)
+        return DayRanges.fromObservations(readings, date, zone)
+    }
+
+    /**
+     * The warmest the place's station has measured on [date] up to [now], in
+     * [zone]'s calendar: today's high once the forecast has stopped giving
+     * one (NWS drops "Today" in the evening). Null abroad or with no reports.
+     */
+    suspend fun loadHighSoFar(location: WeatherLocation, date: LocalDate, zone: TimeZone, now: Instant): Double? {
+        val resolved = resolve(location) as? ResolvedPoint.Nws ?: return null
+        val start = date.atStartOfDayIn(zone)
+        if (now <= start) return null
+        return nws.getObservedTemperatures(resolved.point.observationStationId, start, now).maxOfOrNull {
+            it.temperatureF
+        }
+    }
+
     /** MET Norway's daily forecast for [location], or empty with no extended
      * source configured. The caller decides which of these days NWS already
      * covers. The days are cut in the place's calendar, which the (cached)
@@ -309,6 +370,40 @@ class WeatherRepository(
             val noSuchPoint = e.status == 404 && !e.path.endsWith("/stations") && "InvalidPoint" in e.body
             if (noSuchPoint) ResolvedPoint.OutsideNws else throw e
         }
+
+    /** The stations NWS lists near each place, nearest first, for filling a
+     * reading's gaps. Kept for the session only: the list barely changes,
+     * and it is asked again after a restart rather than persisted. */
+    private val nearby = mutableMapOf<String, List<String>>()
+    private val nearbyMutex = Mutex()
+
+    /**
+     * [primary], the nearest station's reading, with its gaps filled from
+     * the next two stations ([ObservationFill]). Best effort: a station list
+     * or backup reading that fails only leaves that gap as it was.
+     */
+    private suspend fun withBackups(
+        location: WeatherLocation,
+        primaryId: String,
+        primary: CurrentObservation,
+    ): CurrentObservation {
+        if (!ObservationFill.hasGaps(primary)) return ObservationFill.fill(primary, emptyList())
+        val key = PointCacheKey.of(location)
+        val stations =
+            nearbyMutex.withLock { nearby[key] }
+                ?: runCatching { nws.nearbyStations(location.latitude, location.longitude) }.getOrNull()
+                    ?.also { list -> nearbyMutex.withLock { nearby[key] = list } }
+                ?: emptyList()
+        // Side by side: each is a round trip the glance is waiting on.
+        val backups =
+            coroutineScope {
+                stations.filter { it != primaryId }.take(MAX_BACKUP_STATIONS)
+                    .map { id -> async { runCatching { nws.getObservation(id) }.getOrNull() } }
+                    .awaitAll()
+                    .filterNotNull()
+            }
+        return ObservationFill.fill(primary, backups)
+    }
 
     private suspend fun nearestTo(location: WeatherLocation): Place? =
         runCatching { nearest(location.latitude, location.longitude) }.getOrNull()

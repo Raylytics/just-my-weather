@@ -1,5 +1,7 @@
 package io.raylytics.justmyweather.view
 
+import io.raylytics.justmyweather.data.DayComparison
+import io.raylytics.justmyweather.data.DayRange
 import io.raylytics.justmyweather.data.SunDay
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.data.nws.DailyPeriod
@@ -45,12 +47,130 @@ object Details {
      * readings are the context the number was taken in, and "Temperature 93°"
      * alone is what the tile already said.
      */
-    fun ofModule(module: ModuleValue, snapshot: WeatherSnapshot, zone: TimeZone, conventions: Conventions): Detail? =
-        when (val content = module.content) {
-            is ModuleContent.Reading -> ofObservation(module, snapshot, zone, conventions)
-            is ModuleContent.Sun -> ofSun(module.label, content.days, content.zone, conventions)
-            is ModuleContent.Forecast -> null
+    fun ofModule(
+        module: ModuleValue,
+        snapshot: WeatherSnapshot,
+        zone: TimeZone,
+        conventions: Conventions,
+        /** The vs. yesterday module's comparison, which its tile only shows
+         * the formatted face of. */
+        comparison: DayComparison? = null,
+    ): Detail? =
+        // Vs. yesterday is not an observation reading: it opens its own
+        // comparison, whatever it is drawn as.
+        if (module.module == ModuleKey.VsYesterday) {
+            ofVsYesterday(module.label, comparison, conventions)
+        } else {
+            when (val content = module.content) {
+                is ModuleContent.Reading -> ofObservation(module, snapshot, zone, conventions)
+                is ModuleContent.Sun -> ofSun(module.label, content.days, content.zone, conventions)
+                is ModuleContent.Table -> null
+                is ModuleContent.Forecast -> null
+            }
         }
+
+    /**
+     * Each side of the comparison with where it came from, and the change.
+     * The tile can only fit the numbers; the sheet says which are forecast
+     * and which were measured, since that decides how far to trust them.
+     */
+    fun ofVsYesterday(label: String, comparison: DayComparison?, conventions: Conventions): Detail {
+        val today = comparison?.today
+        val yesterday = comparison?.yesterday
+        val changes = VsYesterday.rows(comparison, conventions)
+
+        fun source(range: DayRange?, soFar: Boolean = false): String =
+            when {
+                range == null -> ""
+                range.observed -> " · measured"
+                soFar -> " · measured so far"
+                else -> " · forecast"
+            }
+        return Detail(
+            title = label,
+            subtitle =
+                if (today == null) {
+                    "Not available yet"
+                } else {
+                    "${today.date.format(conventions.monthDay)} against " +
+                        (yesterday?.date?.format(conventions.monthDay) ?: "the day before")
+                },
+            rows =
+                listOf(
+                    DetailRow(
+                        "High today${source(today, soFar = comparison?.todayHighSoFar == true)}",
+                        conventions.degrees(today?.highF),
+                    ),
+                    DetailRow("High yesterday${source(yesterday)}", conventions.degrees(yesterday?.highF)),
+                    DetailRow("High change", changes?.getOrNull(0)?.getOrNull(2)?.ifEmpty { "—" } ?: "—"),
+                    DetailRow("Low today${source(today)}", conventions.degrees(today?.lowF)),
+                    DetailRow("Low yesterday${source(yesterday)}", conventions.degrees(yesterday?.lowF)),
+                    DetailRow("Low change", changes?.getOrNull(1)?.getOrNull(2)?.ifEmpty { "—" } ?: "—"),
+                ),
+            body =
+                "Today is the National Weather Service forecast for this place; once the forecast no longer " +
+                    "lists today, its high is the warmest the nearest station has measured so far. Yesterday " +
+                    "is what that station measured, or, where it has no record, the forecast the app kept " +
+                    "for it. Outside the US yesterday is always the kept forecast.",
+        )
+    }
+
+    /**
+     * What a tap on the line under the reading opens: both times, whichever
+     * the line shows, what each means, and where the reading came from. The
+     * times arrive formatted, the same strings the line draws, so the sheet
+     * and the line cannot disagree. A null time is one the reading lacks.
+     */
+    fun ofReadingTime(
+        snapshot: WeatherSnapshot,
+        observedTime: String?,
+        observedAge: String?,
+        refreshedTime: String?,
+        refreshedAge: String?,
+    ): Detail {
+        fun timeAndAge(time: String?, age: String?) = listOfNotNull(time, age).joinToString(" · ").ifEmpty { "—" }
+        val refreshed = DetailRow("Refreshed", timeAndAge(refreshedTime, refreshedAge))
+        val refreshedMeaning =
+            "Refreshed is when the app last fetched the weather, at your “Update every” interval. " +
+                "Settings → Advanced → Reading time chooses which of the two the glance shows."
+        if (snapshot.fromForecast) {
+            return Detail(
+                title = "Reading time",
+                subtitle = snapshot.locationLabel,
+                rows =
+                    listOf(
+                        DetailRow("Forecast for", observedTime ?: "—"),
+                        refreshed,
+                        DetailRow("Source", "MET Norway forecast"),
+                    ),
+                body =
+                    "No weather station reports here, so the reading is MET Norway's forecast for the hour, " +
+                        "not a measurement. " + refreshedMeaning,
+            )
+        }
+        val station =
+            when {
+                snapshot.stationName != null && snapshot.stationId != null ->
+                    "${snapshot.stationName} (${snapshot.stationId})"
+                else -> snapshot.stationName ?: snapshot.stationId
+            }
+        return Detail(
+            title = "Reading time",
+            subtitle = snapshot.locationLabel,
+            rows =
+                listOfNotNull(
+                    DetailRow("Observed", timeAndAge(observedTime, observedAge)),
+                    refreshed,
+                    station?.let { DetailRow("Station", it) },
+                    DetailRow("Source", "National Weather Service"),
+                ),
+            body =
+                "Observed is when the weather station nearest this place took the reading. Stations report " +
+                    "on their own schedule, often hourly, so this time can stay put across several refreshes. " +
+                    "When the station leaves a value out, the next nearest stations fill it in. " +
+                    refreshedMeaning,
+        )
+    }
 
     private fun ofObservation(
         module: ModuleValue,

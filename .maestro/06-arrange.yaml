@@ -25,11 +25,13 @@ appId: io.raylytics.justmyweather
     clearState: true
     permissions:
       all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
 
 # Wait for the glance. Arrange mode is not offered until there is something to
 # arrange, so this also proves the grid rendered.
 - extendedWaitUntil:
-    visible: "Customize"
+    visible: "Customize Modules"
     timeout: 60000
 - assertVisible:
     id: "module_temperature"
@@ -110,6 +112,16 @@ appId: io.raylytics.justmyweather
 - assertVisible:
     id: "module_temperature"
 
+# A long press on empty ground also enters the mode, as on a launcher, and a
+# tap there leaves it. 50%, 13% is above the place name on a phone: inside the
+# glance's canvas, outside every tile and chip.
+- longPressOn:
+    point: "50%, 13%"
+- assertVisible: "Done arranging"
+- tapOn:
+    point: "50%, 13%"
+- assertNotVisible: "Done arranging"
+
 # The arrangement persisted: it went through the same ViewConfig/DataStore path
 # as every other customization, so it must survive the app being killed.
 - stopApp
@@ -117,7 +129,7 @@ appId: io.raylytics.justmyweather
     permissions:
       all: allow
 - extendedWaitUntil:
-    visible: "Customize"
+    visible: "Customize Modules"
     timeout: 60000
 - assertVisible:
     id: "module_temperature"

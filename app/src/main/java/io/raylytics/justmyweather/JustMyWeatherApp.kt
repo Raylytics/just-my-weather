@@ -4,15 +4,21 @@ import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import io.raylytics.justmyweather.ads.AdsConsent
+import io.raylytics.justmyweather.ads.AdsRules
+import io.raylytics.justmyweather.ads.AppodealAds
+import io.raylytics.justmyweather.ads.InMobiConsentGateway
 import io.raylytics.justmyweather.ads.NoConsentGateway
 import io.raylytics.justmyweather.alerts.AlertNotifier
 import io.raylytics.justmyweather.alerts.AlertScheduling
 import io.raylytics.justmyweather.alerts.AlertWorker
 import io.raylytics.justmyweather.billing.PlayBillingGateway
+import io.raylytics.justmyweather.data.RefreshInterval
 import io.raylytics.justmyweather.data.WidgetConfigRepository
 import io.raylytics.justmyweather.data.WidgetDataStore
 import io.raylytics.justmyweather.data.gadgetbridge.GadgetbridgeBroadcaster
 import io.raylytics.justmyweather.data.gadgetbridge.GadgetbridgeExporter
+import io.raylytics.justmyweather.data.gadgetbridge.GadgetbridgeWorker
+import io.raylytics.justmyweather.data.gadgetbridge.watchForecast
 import io.raylytics.justmyweather.data.nws.OkHttpTransport
 import io.raylytics.justmyweather.data.places.AssetPlaceSource
 import io.raylytics.justmyweather.location.LocationProvider
@@ -20,8 +26,11 @@ import io.raylytics.justmyweather.region.AndroidRegionSignals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.Cache
 import java.io.File
 
@@ -77,23 +86,59 @@ class AppContainer private constructor(
     val widgetConfigRepository = WidgetConfigRepository(appContext.dataStore)
     val widgetDataStore = WidgetDataStore(appContext.dataStore)
 
-    // Optional hand-off of each reading to Gadgetbridge, which relays it to a
+    // Optional hand-off of the weather to Gadgetbridge, which relays it to a
     // paired watch. Constructed unconditionally but inert until switched on:
-    // the exporter reads the setting before building anything.
+    // the exporter reads the setting before fetching or building anything.
+    private val gadgetbridgeBroadcaster = GadgetbridgeBroadcaster(appContext)
     val gadgetbridgeExporter =
         GadgetbridgeExporter(
-            settings = gadgetbridgeSettingsRepository,
-            broadcaster = GadgetbridgeBroadcaster(appContext),
+            enabled = { gadgetbridgeSettingsRepository.enabled.first() },
+            hasReceiver = gadgetbridgeBroadcaster::hasReceiver,
+            // Through the resolver, as the alert check does: in the background
+            // the platform hands a foreground-only app no fix, and the place
+            // last shown is the one the watch should match.
+            locate = locationResolver::resolve,
+            // remember=false: a background poll must not overwrite the
+            // reading the glance opens on.
+            loadReading = { weatherRepository.load(it, remember = false) },
+            loadForecast = { location, snapshot -> weatherRepository.watchForecast(location, snapshot) },
+            send = gadgetbridgeBroadcaster::send,
+            recordSent = gadgetbridgeSettingsRepository::recordSent,
         )
 
+    /** Whether a Gadgetbridge build is installed, for App Settings to say
+     * so when the switch is on and nothing can receive. */
+    fun gadgetbridgeInstalled(): Boolean = gadgetbridgeBroadcaster.hasReceiver()
+
+    // The ad and consent ids from app/ads.properties (via BuildConfig); blank
+    // or placeholder in a clone without the file, which then runs ad-free.
+    private val appodealAppKey = AdsRules.id(BuildConfig.APPODEAL_APP_KEY)
+    private val inmobiPcode = AdsRules.id(BuildConfig.INMOBI_PCODE)
+
+    // Appodeal mediation, started by the consent gate below (google-ads-exit
+    // Stage B). AdBanner draws from it.
+    val appodealAds = AppodealAds(appContext, appodealAppKey)
+
     // Whether ads may run at all is the consent platform's call (ads/ConsentGateway):
-    // it asks the user where the law requires it and says "not required"
-    // elsewhere. The ads SDK starts once, only after that — and never for an
-    // owner of Remove Ads, who has nothing to show. google-ads-exit: Google's
-    // UMP and Mobile Ads SDK are gone (Stage A) and the InMobi CMP and
-    // Appodeal have landed on iOS only (Stage B, iOS first), so here the
-    // gateway never allows ads and the start hook has nothing to start.
-    val adsConsent = AdsConsent(NoConsentGateway()) {}
+    // the InMobi CMP asks the user where the law requires it (the TCF regions'
+    // form, the US states' opt-out notice) and says "not required" elsewhere.
+    // The ads SDK starts once, only after that — and never for an owner of
+    // Remove Ads, who has nothing to show. Without ids there is no CMP and no
+    // SDK (NoConsentGateway never allows ads).
+    val adsConsent =
+        AdsConsent(
+            if (AdsRules.configured(appodealAppKey, inmobiPcode)) {
+                InMobiConsentGateway(appContext, inmobiPcode)
+            } else {
+                NoConsentGateway()
+            },
+        ) {
+            scope.launch {
+                if (!adsEntitlementRepository.adsRemoved.first()) {
+                    withContext(Dispatchers.Main) { appodealAds.start() }
+                }
+            }
+        }
 }
 
 class JustMyWeatherApp : Application() {
@@ -116,6 +161,21 @@ class JustMyWeatherApp : Application() {
             val hasWork = AlertScheduling.hasWork(rules, settings)
             AlertWorker.sync(this@JustMyWeatherApp, hasWork, settings.pollMinutes)
             if (hasWork) AlertWorker.runOnce(this@JustMyWeatherApp)
+        }
+        appScope.launch {
+            // The watch hand-off's background sync follows its switch: on at
+            // launch means the schedule is (re)asserted, and a change while
+            // the app runs takes effect at once. Turning it ON sends straight
+            // away, with nothing more to do here: a newly enqueued periodic
+            // job runs its first period immediately. The period is the
+            // user's "Update every", so changing that reschedules too. It is
+            // held to what background work can keep BEFORE the comparison,
+            // so moving between two choices under a quarter hour does not
+            // reschedule a job whose period did not change.
+            combine(container.gadgetbridgeSettingsRepository.enabled, container.refreshMinutes) { enabled, minutes ->
+                enabled to RefreshInterval.background(minutes)
+            }.distinctUntilChanged()
+                .collect { (enabled, minutes) -> GadgetbridgeWorker.sync(this@JustMyWeatherApp, enabled, minutes) }
         }
         appScope.launch {
             // Play is asked what the account owns, which is what turns a

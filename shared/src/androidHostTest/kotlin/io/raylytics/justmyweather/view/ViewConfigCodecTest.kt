@@ -92,6 +92,19 @@ class ViewConfigCodecTest {
     }
 
     @Test
+    fun `reading time round-trips, and an absent or unknown key reads as Refreshed`() {
+        ReadingTime.entries.forEach { choice ->
+            val back = ViewConfigCodec.decode(ViewConfigCodec.encode(ViewConfig.DEFAULT.setReadingTime(choice)))
+            assertEquals(choice, back.readingTime)
+        }
+        // A config from before the choice existed: Refreshed, as on a fresh install.
+        val older = """{"items":[{"key":"temperature","visible":true}]}"""
+        assertEquals(ReadingTime.REFRESHED, ViewConfigCodec.decode(older).readingTime)
+        val unknown = """{"readingTime":"sundial","items":[{"key":"temperature","visible":true}]}"""
+        assertEquals(ReadingTime.REFRESHED, ViewConfigCodec.decode(unknown).readingTime)
+    }
+
+    @Test
     fun `daily days round-trip, default to a week, and clamp a stored value`() {
         assertEquals(3, ViewConfigCodec.decode(ViewConfigCodec.encode(ViewConfig.DEFAULT.setDailyDays(3))).dailyDays)
         val older = """{"items":[{"key":"temperature","visible":true}]}"""
@@ -118,6 +131,12 @@ class ViewConfigCodecTest {
         val older = """{"items":[{"key":"sun","visible":true}]}"""
         assertFalse(ViewConfigCodec.decode(older).items.first { it.module == ModuleKey.Sun }.collapsible)
         // Clamped like the size: a flag the module cannot honour reads as off.
+        // Conditions and Vs. yesterday reach one cell now, but stay foldable:
+        // a fold users saved must survive the update.
+        listOf(reading(WeatherField.CONDITIONS), ModuleKey.VsYesterday).forEach { module ->
+            val stored = """{"items":[{"key":"${module.key}","visible":true,"collapsible":true}]}"""
+            assertTrue(ViewConfigCodec.decode(stored).items.first { it.module == module }.collapsible, module.key)
+        }
         val wind = """{"items":[{"key":"wind","visible":true,"collapsible":true}]}"""
         assertFalse(ViewConfigCodec.decode(wind).items.first { it.module == reading(WeatherField.WIND) }.collapsible)
     }
@@ -183,6 +202,24 @@ class ViewConfigCodecTest {
         // With no entry, the legacy switch decides — off stays off.
         val legacyOff = """{"showForecast":false,"items":[{"key":"temperature","visible":true}]}"""
         assertFalse(ViewConfigCodec.decode(legacyOff).shows(ModuleKey.Forecast))
+    }
+
+    @Test
+    fun `a config from before vs yesterday existed gains it hidden, last, and keeps everything else`() {
+        // What 0.4.x wrote: no vs_yesterday entry.
+        val stored =
+            """{"items":[
+                {"key":"temperature","visible":true},
+                {"key":"wind","visible":true,"columns":2,"rows":1},
+                {"key":"forecast","visible":true}
+            ]}"""
+        val config = ViewConfigCodec.decode(stored)
+        assertFalse(config.shows(ModuleKey.VsYesterday))
+        assertEquals(ModuleKey.VsYesterday, config.items.last().module)
+        assertTrue(config.shows(ModuleKey.Reading(WeatherField.WIND)))
+        // And once switched on, it round-trips.
+        val on = config.toggle(ModuleKey.VsYesterday)
+        assertTrue(ViewConfigCodec.decode(ViewConfigCodec.encode(on)).shows(ModuleKey.VsYesterday))
     }
 
     @Test
@@ -308,7 +345,9 @@ class ViewConfigCodecTest {
 
         fun sizeOf(module: ModuleKey) = decoded.items.first { it.module == module }.size
         assertEquals(ModuleSize(4, 2), sizeOf(reading(WeatherField.TEMPERATURE)))
-        // Narrowed below its minimum in the old model's terms: clamped up.
+        // Narrowed below its minimum in the old model's terms: clamped up, to
+        // the 2×1 it has always been drawn at, though Conditions reaches one
+        // cell now (a layout untouched since must not change shape).
         assertEquals(ModuleSize(2, 1), sizeOf(reading(WeatherField.CONDITIONS)))
         assertEquals(ModuleSize(2, 1), sizeOf(ModuleKey.Sun))
         // An unknown token (a size some other build knew) falls back to the
@@ -318,9 +357,9 @@ class ViewConfigCodecTest {
 
     @Test
     fun `a stored size outside what the module can fill is clamped, not rejected`() {
-        val stored = """{"items":[{"key":"conditions","visible":true,"columns":1,"rows":9}]}"""
-        val conditions = ViewConfigCodec.decode(stored).items.first { it.module == reading(WeatherField.CONDITIONS) }
-        assertEquals(ModuleSize(2, ModuleSize.MAX_ROWS), conditions.size)
+        val stored = """{"items":[{"key":"sun","visible":true,"columns":1,"rows":9}]}"""
+        val sun = ViewConfigCodec.decode(stored).items.first { it.module == ModuleKey.Sun }
+        assertEquals(ModuleSize(2, ModuleSize.MAX_ROWS), sun.size)
         // The new pair is what this build writes; the legacy token is not.
         val written = ViewConfigCodec.encode(ViewConfig.DEFAULT)
         assertTrue(written.contains("\"columns\":4"), written)
