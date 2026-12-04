@@ -58,8 +58,13 @@ appId: io.raylytics.justmyweather
       id: "moveUp_wind"
     direction: DOWN
     timeout: 10000
-- assertVisible:
-    id: "width_wind_2"
+# The width row sits below the order row; with Look at the top of the page
+# it is below the fold on an iPhone 16, so scroll to it rather than assume.
+- scrollUntilVisible:
+    element:
+      id: "width_wind_2"
+    direction: DOWN
+    timeout: 10000
 - tapOn: "Done"
 
 # The glance now carries a Wind module, driven by the persisted config.

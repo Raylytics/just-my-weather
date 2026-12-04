@@ -140,8 +140,13 @@ fun HomeScreen(
         // there: they simply looked absent. Giving the content weight(1f) and
         // the bar the remainder keeps it on screen at any height, with no
         // overlap and no padding arithmetic to get wrong.
+        //
+        // The side margin is the glance's, not the screen's: the action bar
+        // below takes a narrower one of its own, so its four buttons keep one
+        // row on an iPhone 16 (393 pt; with the glance's 32 on each side they
+        // wrapped, and the taller bar pushed the reading line off the glance).
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 48.dp),
+            modifier = Modifier.fillMaxSize().padding(vertical = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
@@ -149,6 +154,7 @@ fun HomeScreen(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .padding(horizontal = GLANCE_SIDE)
                         // Empty ground works like a launcher's: a long press
                         // enters arrange mode, and while arranging a tap
                         // leaves it. Anything that handles its own tap — a
@@ -345,8 +351,9 @@ private fun ArrangeBar(onDone: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         // The action bar's own top padding, so the grid above barely moves
-        // when one bar replaces the other.
-        modifier = Modifier.padding(top = 8.dp),
+        // when one bar replaces the other; the glance's side margin, so the
+        // hint wraps where it always has.
+        modifier = Modifier.padding(top = 8.dp, start = GLANCE_SIDE, end = GLANCE_SIDE),
     ) {
         Text(
             text = stringResource(Res.string.home_drag_move_drag_corner),
@@ -651,7 +658,7 @@ private fun ActionBar(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = Modifier.padding(top = 8.dp, start = BAR_SIDE, end = BAR_SIDE),
     ) {
         refreshError?.let { message ->
             Text(
@@ -663,7 +670,8 @@ private fun ActionBar(
         }
         // Four labels at TextButton's default 12dp padding are just wider than
         // a Pixel 7. At 8dp, Refresh · Customize Modules · Settings · Alerts
-        // still fit one row there (checked on the API 35 emulator, 2026-12-03),
+        // need about 345 dp, which the bar's own [BAR_SIDE] margin leaves on
+        // an iPhone 16 (377 pt) and a Pixel 7, where the glance's 32 did not,
         // so the buttons are tighter than the default — 8dp, which
         // pays for the 4dp gaps their outlines need (two borders touching read
         // as one thick line). The FlowRow is the fallback for narrower phones,
@@ -761,3 +769,10 @@ private fun ErrorView(
  */
 private fun observedLabel(snapshot: WeatherSnapshot, zone: TimeZone, conventions: Conventions): String? =
     snapshot.observedAt?.let { conventions.clock(it, zone) }
+
+/** The glance's side margin. */
+private val GLANCE_SIDE = 32.dp
+
+/** The action bar's, narrower so its four buttons keep one row on a 393 pt
+ * iPhone; see the comment in [ActionBar]. */
+private val BAR_SIDE = 8.dp
