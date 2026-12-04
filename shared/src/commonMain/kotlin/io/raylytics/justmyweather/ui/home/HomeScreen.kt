@@ -662,7 +662,9 @@ private fun ActionBar(
             )
         }
         // Four labels at TextButton's default 12dp padding are just wider than
-        // a Pixel 7, so the buttons are tighter than the default — 8dp, which
+        // a Pixel 7. At 8dp, Refresh · Customize Modules · Settings · Alerts
+        // still fit one row there (checked on the API 35 emulator, 2026-12-03),
+        // so the buttons are tighter than the default — 8dp, which
         // pays for the 4dp gaps their outlines need (two borders touching read
         // as one thick line). The FlowRow is the fallback for narrower phones,
         // where a wrapped button beats one clipped off the edge.

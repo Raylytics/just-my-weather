@@ -61,7 +61,7 @@ again. (The hand-off text in just-my-weather-r6d lists In-App Purchase only.)
 - Category **Weather**. Age rating: **Advertising: Yes** (see "Gotchas").
 - Every field's value is in `store-assets/app-store-listing.md`.
 - Copy the app's numeric **Apple ID** (App Information → Apple ID) into
-  `JMWAppStoreID` in `iosApp/JustMyWeather/Info.plist`. App Settings →
+  `JMWAppStoreID` in `iosApp/JustMyWeather/Info.plist`. Settings →
   Rate opens the App Store's write-review page with it; while it is empty
   the row falls back to Apple's rate-limited review prompt, which never
   shows in TestFlight.
@@ -141,7 +141,7 @@ Every storefront opened here also needs a row in `region/Storefronts.kt`.
 
 The policy source is `store-assets/privacy-policy-ios.md`, to be hosted at
 `https://raylytics.io/justmyweather/privacy-ios` from the `raylytics-site`
-repo. The app already links that URL from App Settings → About
+repo. The app already links that URL from Settings → About
 (`PRIVACY_POLICY_URL_IOS` in `ui/settings/AppSettingsScreen.kt`), so the
 page must be live before review.
 
@@ -351,7 +351,7 @@ No App Store Connect record is needed to test Remove Ads:
   `AppStore.sync()`. Apple's note: "automatically restoring purchases on
   launch will not resolve this issue". What satisfies it, and what the app
   does since just-my-weather-i3b: a distinct **Restore purchases** row in
-  App Settings > Ads, present in every state of the section (bought, no ads
+  Settings > Ads, present in every state of the section (bought, no ads
   for now, for sale), whose tap calls `AppStore.sync()` and then re-reads
   the entitlements (`StoreService.restore`). Keep it visible after the
   purchase: the reviewer buys first, then looks for Restore.

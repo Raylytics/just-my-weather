@@ -64,7 +64,6 @@
     <string name="customize_modules">Modules</string>
     <string name="customize_name">Name</string>
     <string name="customize_opens">Opens on</string>
-    <string name="customize_options">Options</string>
     <string name="settings_glance">Glance</string>
     <string name="customize_order">Order</string>
     <string name="customize_order_hint">↑ and ↓ move this tile one place earlier or later on your glance. Tiles fill each row left to right, then the next row down.</string>

@@ -21,9 +21,10 @@ appId: io.raylytics.justmyweather
     timeout: 60000
 - assertNotVisible: "Wind"
 
-# Into customize, flip Wind on, and come back to the glance. The module list
-# leads the page (the whole-view options sit under it), but every module is a
-# line and Wind is well down the list, so its switch may need a scroll.
+# Into Customize Modules, flip Wind on, and come back to the glance. The
+# folded Look section leads the page and the module list follows it; every
+# module is a line and Wind is well down the list, so its switch may need a
+# scroll.
 - tapOn: "Customize Modules"
 - assertVisible: "Customize modules"
 - scrollUntilVisible:
