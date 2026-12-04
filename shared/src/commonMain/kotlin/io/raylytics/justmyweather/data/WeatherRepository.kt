@@ -137,6 +137,8 @@ class WeatherRepository(
                         dewpointF = obs.dewpointF,
                         visibilityMi = obs.visibilityMi,
                         timeZone = point.timeZone,
+                        stationId = obs.stationId,
+                        stationName = obs.stationName,
                     )
                 }
                 ResolvedPoint.OutsideNws -> {

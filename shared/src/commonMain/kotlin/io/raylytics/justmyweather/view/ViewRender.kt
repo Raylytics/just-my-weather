@@ -30,7 +30,13 @@ sealed interface ModuleContent {
      * name, then values ("High | 73° | ↑5°"). [text] is the same as one
      * reading, for what speaks or prints it rather than draws it.
      */
-    data class Table(val rows: List<List<String>>, val text: String) : ModuleContent
+    data class Table(
+        val rows: List<List<String>>,
+        val text: String,
+        /** The column of signed changes ("↑5°", "↓3°"), drawn in the rise and
+         * fall colours; null for a table with none. */
+        val changeColumn: Int? = null,
+    ) : ModuleContent
 
     /**
      * Sun times, today first, with the zone they are to be read in — the
@@ -213,7 +219,13 @@ private fun ViewConfig.moduleValue(
                     )
                 ModuleKey.VsYesterday ->
                     VsYesterday.rows(forecast.vsYesterday, conventions)
-                        ?.let { ModuleContent.Table(it, VsYesterday.format(forecast.vsYesterday, conventions)) }
+                        ?.let {
+                            ModuleContent.Table(
+                                rows = it,
+                                text = VsYesterday.format(forecast.vsYesterday, conventions),
+                                changeColumn = VsYesterday.CHANGE_COLUMN,
+                            )
+                        }
                         ?: ModuleContent.Reading("—")
             },
     )

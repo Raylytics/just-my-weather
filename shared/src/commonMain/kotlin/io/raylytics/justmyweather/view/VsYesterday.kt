@@ -19,6 +19,9 @@ import kotlin.math.roundToInt
  * The tile draws [rows] in columns so the values and changes line up.
  */
 object VsYesterday {
+    /** Which column of [rows] holds the change. */
+    const val CHANGE_COLUMN = 2
+
     fun format(comparison: DayComparison?, conventions: Conventions): String =
         rows(comparison, conventions)?.joinToString("\n") { row -> row.filter(String::isNotEmpty).joinToString(" ") }
             ?: "—"

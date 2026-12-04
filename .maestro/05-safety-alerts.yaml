@@ -58,12 +58,12 @@ appId: io.raylytics.justmyweather
 - extendedWaitUntil:
     visible: "Refresh"
     timeout: 20000
-- tapOn: "Customize"
+- tapOn: "Settings"
 - extendedWaitUntil:
-    visible: "Customize view"
+    visible: "Glance"
     timeout: 10000
-# The position chips sit inside the folded "Safety alerts" section, which
-# opens folded on every visit.
+# The position chips sit inside the folded "Safety alerts" section under
+# Settings → Glance, which opens folded on every visit.
 - scrollUntilVisible:
     element:
       id: "section_banner"
@@ -89,12 +89,12 @@ appId: io.raylytics.justmyweather
 - extendedWaitUntil:
     visible: "Refresh"
     timeout: 20000
-- tapOn: "Customize"
+- tapOn: "Settings"
 - extendedWaitUntil:
-    visible: "Customize view"
+    visible: "Glance"
     timeout: 10000
-# The position chips sit inside the folded "Safety alerts" section, which
-# opens folded on every visit.
+# The position chips sit inside the folded "Safety alerts" section under
+# Settings → Glance, which opens folded on every visit.
 - scrollUntilVisible:
     element:
       id: "section_banner"

@@ -20,8 +20,8 @@ appId: io.raylytics.justmyweather
 - extendedWaitUntil:
     visible: "Refresh"
     timeout: 60000
-- tapOn: "App Settings"
-- assertVisible: "App settings"
+- tapOn: "Settings"
+- assertVisible: "Settings"
 
 - scrollUntilVisible:
     element:
@@ -48,7 +48,7 @@ appId: io.raylytics.justmyweather
 - extendedWaitUntil:
     visible: "Refresh"
     timeout: 20000
-- tapOn: "App Settings"
+- tapOn: "Settings"
 - scrollUntilVisible:
     element:
       id: "refresh-15"

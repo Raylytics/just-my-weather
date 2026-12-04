@@ -493,7 +493,18 @@ fun ModuleGrid(
                             // Decided BEFORE the mode flips: a hold that opens
                             // the mode is a hold on a tile, not on a handle
                             // that was not there to be held.
-                            val (field, kind) = dragAt(rootPos) ?: return@detectDragGesturesAfterLongPress
+                            val hit = dragAt(rootPos)
+                            if (hit == null) {
+                                // An empty cell is empty ground: the hold
+                                // opens arrange mode, as it does around the
+                                // grid (HomeScreen), with nothing to drag.
+                                if (!isArranging) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    startArranging()
+                                }
+                                return@detectDragGesturesAfterLongPress
+                            }
+                            val (field, kind) = hit
                             val wasArranging = isArranging
                             if (!wasArranging) {
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -1006,7 +1017,15 @@ private fun ModuleTile(
                         zone = content.zone,
                         arranging = arranging,
                     )
-                is ModuleContent.Table -> TableModuleContent(content.rows, content.text)
+                is ModuleContent.Table ->
+                    TableModuleContent(
+                        rows = content.rows,
+                        text = content.text,
+                        changeColumn = content.changeColumn,
+                        // One cell wide has no room for the names; the
+                        // rows' order (high over low) says which is which.
+                        showNames = module.size.columns > 1,
+                    )
                 // Handled above: the forecast takes the whole shell.
                 is ModuleContent.Forecast -> Unit
             }

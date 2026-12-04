@@ -207,8 +207,6 @@ fun App(
                 onStepUp = customizeViewModel::stepUp,
                 onStepDown = customizeViewModel::stepDown,
                 onSetDensity = customizeViewModel::setDensity,
-                onSetTapForDetails = customizeViewModel::setTapForDetails,
-                onSetTimesIn = customizeViewModel::setTimesIn,
                 onSetDefaultForecastMode = customizeViewModel::setDefaultForecastMode,
                 onSetDailyStyle = customizeViewModel::setDailyStyle,
                 onSetHourlyHours = customizeViewModel::setHourlyHours,
@@ -216,7 +214,6 @@ fun App(
                 onSetSunDays = customizeViewModel::setSunDays,
                 onToggleForecastElement = customizeViewModel::toggleForecastElement,
                 onSetForecastTileLayout = customizeViewModel::setForecastTileLayout,
-                onSetAlertBannerPosition = customizeViewModel::setAlertBannerPosition,
                 theme = themeConfig,
                 onThemeChange = onThemeChange,
                 onSubmitIdea = {
@@ -255,10 +252,17 @@ fun App(
                     ),
                     savedPlaces.places.size.takeIf { it > 0 }?.let { stringResource(Res.string.app_saved, it) },
                 ).joinToString(" · ")
-            // Reading time is stored with the glance's layout (ViewConfig), so
-            // it is read and written through Customize's view model.
+            // Reading time and the Glance options are stored with the
+            // glance's layout (ViewConfig), so they are read and written
+            // through Customize's view model.
             val glanceConfig by customizeViewModel.config.collectAsStateWithLifecycle()
             AppSettingsScreen(
+                tapForDetails = glanceConfig.tapForDetails,
+                onSetTapForDetails = customizeViewModel::setTapForDetails,
+                timesIn = glanceConfig.timesIn,
+                onSetTimesIn = customizeViewModel::setTimesIn,
+                alertBannerPosition = glanceConfig.alertBannerPosition,
+                onSetAlertBannerPosition = customizeViewModel::setAlertBannerPosition,
                 readingTime = glanceConfig.readingTime,
                 onSetReadingTime = customizeViewModel::setReadingTime,
                 gadgetbridgeEnabled = gadgetbridgeEnabled,
@@ -307,7 +311,7 @@ fun App(
                     withContext(Dispatchers.IO) {
                         bugDiagnostics(
                             app = app,
-                            sourceScreen = "App Settings",
+                            sourceScreen = "Settings",
                             state = loadBugReportState(),
                             logs = support.recentLogLines(),
                             timestamp = Clock.System.now().toString(),
@@ -328,7 +332,7 @@ fun App(
         Screen.SUBMIT_IDEA -> {
             BackHandler { screen = ideaFrom }
             val app = remember { support.appInfo() }
-            val sourceScreen = if (ideaFrom == Screen.APP_SETTINGS) "App Settings" else "Customize"
+            val sourceScreen = if (ideaFrom == Screen.APP_SETTINGS) "Settings" else "Customize Modules"
             val attached = remember { ideaContext(app, sourceScreen = sourceScreen) }
             SupportScreen(
                 kind = SupportKind.IDEA,

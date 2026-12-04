@@ -31,7 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.intl.Locale
@@ -48,9 +50,11 @@ import io.raylytics.justmyweather.data.nws.ActiveAlert
 import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.common_alerts
 import io.raylytics.justmyweather.resources.common_customize
+import io.raylytics.justmyweather.resources.common_settings
 import io.raylytics.justmyweather.resources.home_change_place
 import io.raylytics.justmyweather.resources.home_done_arranging
 import io.raylytics.justmyweather.resources.home_drag_move_drag_corner
+import io.raylytics.justmyweather.resources.home_reading_time_details
 import io.raylytics.justmyweather.resources.home_refresh
 import io.raylytics.justmyweather.resources.home_refreshing
 import io.raylytics.justmyweather.resources.home_try_again
@@ -97,8 +101,8 @@ internal val SUN_TICK = 1.minutes
  * user made it big. Centred in whitespace so the glance is readable in
  * well under a second.
  *
- * Arrange mode is session UI, not app state: long-pressing a module starts it,
- * Done or system back ends it, and everything it changes lands in the persisted
+ * Arrange mode is session UI, not app state: long-pressing a module or empty
+ * ground starts it, Done, system back or a tap on empty ground ends it, and everything it changes lands in the persisted
  * ViewConfig through [onResizeModule]/[onMoveModule] — so there is nothing to save
  * on exit and nothing lost if the process dies mid-arrange.
  */
@@ -118,6 +122,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     var arranging by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
     // Back leaves arrange mode before it leaves the screen — the launcher's
     // contract, and the gesture a wiggling grid teaches you to expect.
     BackHandler(enabled = arranging) { arranging = false }
@@ -144,15 +149,29 @@ fun HomeScreen(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        // A tap on empty ground leaves arrange mode, as it
-                        // does on a launcher. Anything that handles its own
-                        // tap — a tile, the place name, a chip, Done — has
-                        // consumed it before it reaches here, so this only
-                        // ever sees the taps nothing else wanted. Keyed on
-                        // `arranging` so the detector does not exist the rest
-                        // of the time.
-                        .pointerInput(arranging) {
-                            if (arranging) detectTapGestures { arranging = false }
+                        // Empty ground works like a launcher's: a long press
+                        // enters arrange mode, and while arranging a tap
+                        // leaves it. Anything that handles its own tap — a
+                        // tile, the place name, a chip, Done — has consumed
+                        // it before it reaches here, so this only ever sees
+                        // the presses nothing else wanted. A long press on a
+                        // tile is the grid's (it flows straight into a drag);
+                        // if both fire, the grid's came first and set
+                        // `arranging`, so the check below makes this one a
+                        // no-op rather than a second buzz.
+                        .pointerInput(arranging, state is HomeUiState.Ready) {
+                            when {
+                                arranging -> detectTapGestures { arranging = false }
+                                state is HomeUiState.Ready ->
+                                    detectTapGestures(
+                                        onLongPress = {
+                                            if (!arranging) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                arranging = true
+                                            }
+                                        },
+                                    )
+                            }
                         },
                 contentAlignment = Alignment.Center,
             ) {
@@ -468,7 +487,15 @@ private fun NowContent(
         // the time to be "just the number", but a number whose provenance is
         // undiscoverable is exactly what made this confusing, and one quiet
         // line is the smallest thing that fixes it.
-        ObservedLine(snapshot, zone = observedZone, readingTime = config.readingTime, refreshedZone = zone)
+        ObservedLine(
+            snapshot,
+            zone = observedZone,
+            readingTime = config.readingTime,
+            refreshedZone = zone,
+            // Inert while arranging, like a tile: every tap then belongs to
+            // the grid and the ground around it.
+            onOpenDetail = onOpenDetail?.takeIf { !arranging },
+        )
     }
 }
 
@@ -521,12 +548,15 @@ fun ObservedLine(
      * in flight — formatting it at the new place's offset would put a time
      * on it that never happened. The screen passes the user's choice. */
     zone: TimeZone = snapshot.zone ?: TimeZone.currentSystemDefault(),
-    /** Which time the line shows (App Settings → Advanced → Reading time). Observed here,
+    /** Which time the line shows (Settings → Advanced → Reading time). Observed here,
      * the line's original meaning; the glance passes the user's choice. */
     readingTime: ReadingTime = ReadingTime.OBSERVED,
     /** The clock the refreshed time reads in: the screen's, since the fetch
      * happened on the phone, not at the station. */
     refreshedZone: TimeZone = zone,
+    /** Opens the reading-time sheet ([Details.ofReadingTime]) on a tap. Null
+     * leaves the line plain text: tap-for-details off, or arranging. */
+    onOpenDetail: ((Detail) -> Unit)? = null,
     /** The wall clock, injectable so a test can decide when "now" is — the
      * defects this line has had were all in *when* it read the clock, which is
      * untestable while the read is hard-wired. Last, so a test's trailing
@@ -552,15 +582,44 @@ fun ObservedLine(
         }
     }
     val conventions = LocalConventions.current
+    val observedTime = observedLabel(snapshot, zone, conventions)
+    // A forecast hour has a time it is FOR, not an age (see the ticker).
+    val observedAge = observedAt?.takeIf { !snapshot.fromForecast }?.let { ObservationAge.label(it, now) }
+    val refreshedTime = fetchedAt?.let { conventions.clock(it, refreshedZone) }
+    val refreshedAge = fetchedAt?.let { ObservationAge.label(it, now) }
     val lines =
         shown.render(
             fromForecast = snapshot.fromForecast,
-            observedTime = observedLabel(snapshot, zone, conventions),
-            observedAge = observedAt?.let { ObservationAge.label(it, now) },
-            refreshedTime = fetchedAt?.let { conventions.clock(it, refreshedZone) },
-            refreshedAge = fetchedAt?.let { ObservationAge.label(it, now) },
+            observedTime = observedTime,
+            observedAge = observedAge,
+            refreshedTime = refreshedTime,
+            refreshedAge = refreshedAge,
         )
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier =
+            if (onOpenDetail == null) {
+                Modifier
+            } else {
+                Modifier
+                    .testTag("reading-time")
+                    .clickable(onClickLabel = stringResource(Res.string.home_reading_time_details)) {
+                        // The ages are taken at the tap, not from `now`: the
+                        // ticker stops when the line shows no age (Observed
+                        // on a forecast place), but the sheet always shows one.
+                        val tapped = clock()
+                        onOpenDetail(
+                            Details.ofReadingTime(
+                                snapshot,
+                                observedTime,
+                                observedAt?.takeIf { !snapshot.fromForecast }?.let { ObservationAge.label(it, tapped) },
+                                refreshedTime,
+                                fetchedAt?.let { ObservationAge.label(it, tapped) },
+                            ),
+                        )
+                    }
+            },
+    ) {
         lines.forEach { line ->
             Text(
                 text = line,
@@ -603,7 +662,9 @@ private fun ActionBar(
             )
         }
         // Four labels at TextButton's default 12dp padding are just wider than
-        // a Pixel 7, so the buttons are tighter than the default — 8dp, which
+        // a Pixel 7. At 8dp, Refresh · Customize Modules · Settings · Alerts
+        // still fit one row there (checked on the API 35 emulator, 2026-12-03),
+        // so the buttons are tighter than the default — 8dp, which
         // pays for the 4dp gaps their outlines need (two borders touching read
         // as one thick line). The FlowRow is the fallback for narrower phones,
         // where a wrapped button beats one clipped off the edge.
@@ -624,9 +685,13 @@ private fun ActionBar(
             ) {
                 Text(stringResource(if (refreshing) Res.string.home_refreshing else Res.string.home_refresh))
             }
-            TextButton(onClick = onAppSettings, border = border, contentPadding = padding) { Text("App Settings") }
+            // Customize Modules before Settings: the glance's own controls
+            // first, the app's after (Evan, 2026-12-03).
             TextButton(onClick = onCustomize, border = border, contentPadding = padding) {
                 Text(stringResource(Res.string.common_customize))
+            }
+            TextButton(onClick = onAppSettings, border = border, contentPadding = padding) {
+                Text(stringResource(Res.string.common_settings))
             }
             TextButton(onClick = onAlerts, border = border, contentPadding = padding) {
                 Text(stringResource(Res.string.common_alerts))
@@ -635,7 +700,7 @@ private fun ActionBar(
     }
 }
 
-/** No reading yet and the fetch failed. App Settings stays one tap away:
+/** No reading yet and the fetch failed. Settings stays one tap away:
  * the purchase, Restore purchases and Privacy choices live there and need
  * no weather, and without this a first launch with the weather services
  * failing (or offline) had no way to them at all. App Review looks for the
@@ -658,7 +723,9 @@ private fun ErrorView(
             textAlign = TextAlign.Center,
         )
         TextButton(onClick = onRefresh, border = subtleBorder()) { Text(stringResource(Res.string.home_try_again)) }
-        TextButton(onClick = onAppSettings, border = subtleBorder()) { Text("App Settings") }
+        TextButton(onClick = onAppSettings, border = subtleBorder()) {
+            Text(stringResource(Res.string.common_settings))
+        }
     }
 }
 

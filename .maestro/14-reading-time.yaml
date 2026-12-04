@@ -23,9 +23,30 @@ appId: io.raylytics.justmyweather
 - assertNotVisible:
     text: "Observed .*"
 
+# A tap on the line opens what it means and where the reading came from.
+- tapOn:
+    id: "reading-time"
+- assertVisible: "Reading time"
+- assertVisible: "Source"
+- assertVisible:
+    text: ".*Refreshed is when.*"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # No Back key on iPhone: a tap on the scrim above a sheet closes it.
+      - tapOn:
+          point: "50%,8%"
+- assertNotVisible: "Source"
+
 # Both: the observed line joins the refreshed one.
-- tapOn: "App Settings"
-- assertVisible: "App settings"
+- tapOn: "Settings"
+- assertVisible: "Settings"
 # Advanced is folded behind its switch while nothing in it is changed.
 - scrollUntilVisible:
     element:
@@ -52,8 +73,8 @@ appId: io.raylytics.justmyweather
     text: "Observed .*"
 
 # Observed alone: the refreshed line goes.
-- tapOn: "App Settings"
-- assertVisible: "App settings"
+- tapOn: "Settings"
+- assertVisible: "Settings"
 # No tap on the switch this time: with Both chosen, Advanced opens by
 # itself, so a setting that is doing something is never hidden.
 - scrollUntilVisible:

@@ -15,11 +15,11 @@ appId: io.raylytics.justmyweather
 # Answer the CMP notice a fresh install shows where ads are configured.
 - runFlow: subflows/consent.yaml
 - extendedWaitUntil:
-    visible: "Customize"
+    visible: "Customize Modules"
     timeout: 60000
 - assertNotVisible: "Vs. yesterday"
 
-- tapOn: "Customize"
+- tapOn: "Customize Modules"
 - scrollUntilVisible:
     element:
       id: "toggle_vs_yesterday"

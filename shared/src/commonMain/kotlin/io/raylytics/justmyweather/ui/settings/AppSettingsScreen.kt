@@ -39,6 +39,7 @@ import io.raylytics.justmyweather.resources.common_places
 import io.raylytics.justmyweather.resources.common_region
 import io.raylytics.justmyweather.resources.common_region_units
 import io.raylytics.justmyweather.resources.common_report_bug
+import io.raylytics.justmyweather.resources.customize_show_times_in
 import io.raylytics.justmyweather.resources.settings_about
 import io.raylytics.justmyweather.resources.settings_ads
 import io.raylytics.justmyweather.resources.settings_ads_removed
@@ -51,6 +52,7 @@ import io.raylytics.justmyweather.resources.settings_checking_google_play_ios
 import io.raylytics.justmyweather.resources.settings_gadgetbridge_last_sent
 import io.raylytics.justmyweather.resources.settings_gadgetbridge_not_installed
 import io.raylytics.justmyweather.resources.settings_gadgetbridge_nothing_sent
+import io.raylytics.justmyweather.resources.settings_glance
 import io.raylytics.justmyweather.resources.settings_hands_each_new_reading
 import io.raylytics.justmyweather.resources.settings_help
 import io.raylytics.justmyweather.resources.settings_if_has_earned_place
@@ -93,23 +95,38 @@ import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm
 import io.raylytics.justmyweather.resources.settings_waiting_google_play_confirm_ios
 import io.raylytics.justmyweather.resources.settings_weather_data_from_us
 import io.raylytics.justmyweather.resources.settings_where_law_asks_first
+import io.raylytics.justmyweather.ui.customize.AlertBannerPicker
+import io.raylytics.justmyweather.ui.customize.CollapsibleSection
+import io.raylytics.justmyweather.ui.customize.TapForDetailsPicker
+import io.raylytics.justmyweather.ui.customize.TimesInPicker
 import io.raylytics.justmyweather.ui.home.ObservationAge
 import io.raylytics.justmyweather.ui.theme.LocalConventions
 import io.raylytics.justmyweather.ui.theme.chipBorder
+import io.raylytics.justmyweather.view.AlertBannerPosition
 import io.raylytics.justmyweather.view.ReadingTime
+import io.raylytics.justmyweather.view.TimesIn
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
 /**
- * Settings that are about the app, not the canvas. Customize is for what the
- * glance shows and how it looks; anything else — handing readings to another
- * app, getting in touch with the developer, what the app is — belongs here, so Customize stays
- * a page about the glance.
+ * Settings: everything but the look and the modules, which are Customize
+ * Modules'. That includes the glance's set-once options (Glance), handing
+ * readings to another app, getting in touch with the developer, and what the
+ * app is. Named "App Settings" until 2026-12-03; the code keeps the name.
  */
 @Composable
 fun AppSettingsScreen(
+    /** Whether a tap on a tile opens its detail sheet (Glance). */
+    tapForDetails: Boolean,
+    onSetTapForDetails: (Boolean) -> Unit,
+    /** Which clock the glance's times read in (Glance). */
+    timesIn: TimesIn,
+    onSetTimesIn: (TimesIn) -> Unit,
+    /** Where a safety-alert banner sits on the glance (Glance). */
+    alertBannerPosition: AlertBannerPosition,
+    onSetAlertBannerPosition: (AlertBannerPosition) -> Unit,
     /** Which time the line under the reading shows (Advanced). */
     readingTime: ReadingTime,
     onSetReadingTime: (ReadingTime) -> Unit,
@@ -191,6 +208,18 @@ fun AppSettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.padding(top = 16.dp),
                 )
+                GlanceSection(
+                    tapForDetails = tapForDetails,
+                    onSetTapForDetails = onSetTapForDetails,
+                    timesIn = timesIn,
+                    onSetTimesIn = onSetTimesIn,
+                    alertBannerPosition = alertBannerPosition,
+                    onSetAlertBannerPosition = onSetAlertBannerPosition,
+                )
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
                 AdsSection(
                     adsRemoved = adsRemoved,
                     canShowAds = canShowAds,
@@ -224,6 +253,42 @@ fun AppSettingsScreen(
                 AboutSection(version = version)
             }
         }
+    }
+}
+
+/**
+ * Options about the glance as a whole that are set once and left: whether a
+ * tap opens a tile's details, which clock its times read in, and where a
+ * safety banner sits. They lived at the foot of Customize until 2026-12-03,
+ * when Customize became the page for the look and the modules alone. Stored
+ * with the glance's layout (ViewConfig) all the same; the pickers are
+ * Customize's own, so they read and behave as before.
+ */
+@Composable
+private fun GlanceSection(
+    tapForDetails: Boolean,
+    onSetTapForDetails: (Boolean) -> Unit,
+    timesIn: TimesIn,
+    onSetTimesIn: (TimesIn) -> Unit,
+    alertBannerPosition: AlertBannerPosition,
+    onSetAlertBannerPosition: (AlertBannerPosition) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Text(stringResource(Res.string.settings_glance), style = MaterialTheme.typography.labelMedium)
+        TapForDetailsPicker(enabled = tapForDetails, onSet = onSetTapForDetails)
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        CollapsibleSection(
+            title = stringResource(Res.string.customize_show_times_in),
+            summary = timesIn.label,
+            tag = "section_times",
+        ) {
+            TimesInPicker(timesIn = timesIn, onSet = onSetTimesIn, showTitle = false)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+        AlertBannerPicker(position = alertBannerPosition, onSelect = onSetAlertBannerPosition)
     }
 }
 

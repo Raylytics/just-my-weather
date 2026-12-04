@@ -1,5 +1,5 @@
 # The two ways to reach the developer, and that they are two: an idea (from the
-# bottom of Customize, or App Settings' Help group) and a bug report (from App
+# bottom of Customize Modules, or Settings' Help group) and a bug report (from
 # Settings). Each opens its own form
 # with its own attachment, shown in full before anything is sent.
 #
@@ -16,12 +16,12 @@ appId: io.raylytics.justmyweather
 - runFlow: subflows/consent.yaml
 
 - extendedWaitUntil:
-    visible: "Customize"
+    visible: "Customize Modules"
     timeout: 60000
 
 # The idea prompt sits at the very end of Customize, where someone who
 # scrolled for a missing option lands.
-- tapOn: "Customize"
+- tapOn: "Customize Modules"
 - scrollUntilVisible:
     element: "Submit your idea to the developer."
     direction: DOWN
@@ -34,20 +34,27 @@ appId: io.raylytics.justmyweather
 - assertNotVisible: "Attached diagnostics"
 # Back returns to the page the form was opened from.
 - tapOn: "Done"
-- assertVisible: "Customize view"
+- assertVisible: "Customize modules"
 - tapOn: "Done"
 
-# The bug report lives in App Settings and attaches the full diagnostics.
-- tapOn: "App Settings"
+# The bug report lives in Settings (Help, below the Glance options) and
+# attaches the full diagnostics.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "Report a bug"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
 - tapOn: "Report a bug"
 - assertVisible: "Report a bug"
 - assertVisible: "Attached diagnostics"
 - assertVisible:
-    text: ".*Source screen: App Settings.*"
+    text: ".*Source screen: Settings.*"
 - tapOn: "Done"
-- assertVisible: "App settings"
+- assertVisible: "Settings"
 
-# The idea form is offered in App Settings too, and returns there.
+# The idea form is offered in Settings too, and returns there.
 - scrollUntilVisible:
     element:
       id: "submit-idea"
@@ -55,7 +62,7 @@ appId: io.raylytics.justmyweather
     id: "submit-idea"
 - assertVisible: "Submit an idea"
 - assertVisible:
-    text: ".*Screen: App Settings.*"
+    text: ".*Screen: Settings.*"
 - assertNotVisible: "Attached diagnostics"
 - tapOn: "Done"
-- assertVisible: "App settings"
+- assertVisible: "Settings"

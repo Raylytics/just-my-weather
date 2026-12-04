@@ -34,6 +34,10 @@ object SnapshotCodec {
         val fromForecast: Boolean = false,
         val dewpointF: Double? = null,
         val visibilityMi: Double? = null,
+        // Null is the default and so is never written: a reading with no
+        // station encodes exactly as it did before these fields existed.
+        val stationId: String? = null,
+        val stationName: String? = null,
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -58,6 +62,8 @@ object SnapshotCodec {
                 fromForecast = s.fromForecast,
                 dewpointF = s.dewpointF,
                 visibilityMi = s.visibilityMi,
+                stationId = s.stationId,
+                stationName = s.stationName,
             ),
         )
     }
@@ -81,6 +87,8 @@ object SnapshotCodec {
                     fromForecast = stored.fromForecast,
                     dewpointF = stored.dewpointF,
                     visibilityMi = stored.visibilityMi,
+                    stationId = stored.stationId,
+                    stationName = stored.stationName,
                 ),
             latitude = stored.latitude,
             longitude = stored.longitude,
