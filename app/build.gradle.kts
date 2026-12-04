@@ -158,7 +158,7 @@ dependencies {
     // kotlinx.serialization. No proprietary SDKs — keeps the app
     // open-source-friendly (e.g. F-Droid) and the data path legible.
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     // Persistence for the user's view config, theme, location, and alert
     // rules. DataStore over SharedPreferences for the flow-based reads.
@@ -216,15 +216,15 @@ dependencies {
     // on the emulator with Preference left out), so re-read the AAR's class
     // references when bumping the CMP.
     implementation("com.inmobi:inmobicmp:2.4.3")
-    implementation("com.iabgpp:iabgpp-encoder:3.2.3")
-    implementation("androidx.appcompat:appcompat:1.7.1")
-    implementation("com.google.android.material:material:1.13.0")
+    implementation("com.iabgpp:iabgpp-encoder:4.0.0")
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("com.google.android.material:material:1.14.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.cardview:cardview:1.0.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.2.1")
+    implementation("androidx.constraintlayout:constraintlayout:2.2.2")
     implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.7")
     implementation("androidx.preference:preference:1.2.1")
-    implementation("com.google.code.gson:gson:2.13.2")
+    implementation("com.google.code.gson:gson:2.15.0")
     // Google's ads SDK pulled in a pre-1.3 androidx.fragment, and release lint
     // (lintVitalRelease) refuses an app that registers for activity results
     // on one (InvalidFragmentVersionForActivityResult). The pin stays so the
@@ -235,7 +235,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter-params:6.1.3")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
-    testImplementation("org.mockito:mockito-core:5.24.0")
+    testImplementation("org.mockito:mockito-core:5.25.0")
     testImplementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 
