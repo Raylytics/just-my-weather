@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
@@ -355,7 +356,10 @@ class HomeViewModel(
      * right: cut in the place's OWN zone (from NWS or the place, never the
      * device's fallback, which would cut another calendar day), and once
      * the day has had [MEASURED_DAY_SETTLE] to post its last hour's reports.
-     * Fetched once per day.
+     * Fetched once per day: a recorded day is never fetched again, and a day
+     * the station covered too little of ([coverageShort]) is not refetched
+     * on every refresh, which with a one-minute "Update every" would pull a
+     * whole day of observations each minute. A fetch that FAILED is retried.
      */
     private suspend fun measuredYesterday(history: DayRangeHistory, key: String, location: WeatherLocation): DayRange? {
         val zone = runCatching { repository.cachedZone(location) }.getOrNull()?.let(::parseZone) ?: return null
@@ -364,8 +368,15 @@ class HomeViewModel(
         if (now < today.atStartOfDayIn(zone) + MEASURED_DAY_SETTLE) return null
         val yesterday = today.minus(DatePeriod(days = 1))
         if (runCatching { history.hasObserved(key, yesterday) }.getOrDefault(false)) return null
-        return runCatching { repository.loadObservedDay(location, yesterday, zone) }.getOrNull()
+        val attempt = key to yesterday
+        if (attempt == coverageShort) return null
+        val day = runCatching { repository.loadObservedDay(location, yesterday, zone) }.getOrElse { return null }
+        if (day == null) coverageShort = attempt
+        return day
     }
+
+    /** The place and day [measuredYesterday] last found too thinly reported. */
+    private var coverageShort: Pair<String, LocalDate>? = null
 
     /**
      * Paint the last remembered reading while the live fetch is in flight, so

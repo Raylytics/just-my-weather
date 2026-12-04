@@ -134,7 +134,7 @@ class AppContainer private constructor(
             },
         ) {
             scope.launch {
-                if (!adsEntitlementRepository.adsRemoved.first()) {
+                if (!removeAdsManager.ownsRemoveAdsNow()) {
                     withContext(Dispatchers.Main) { appodealAds.start() }
                 }
             }
@@ -171,8 +171,14 @@ class JustMyWeatherApp : Application() {
             // user's "Update every", so changing that reschedules too. It is
             // held to what background work can keep BEFORE the comparison,
             // so moving between two choices under a quarter hour does not
-            // reschedule a job whose period did not change.
-            combine(container.gadgetbridgeSettingsRepository.enabled, container.refreshMinutes) { enabled, minutes ->
+            // reschedule a job whose period did not change. The stored flow,
+            // not refreshMinutes: that state starts at the default before its
+            // read lands, which would schedule 30 min for a beat and could
+            // run an overdue period at once.
+            combine(
+                container.gadgetbridgeSettingsRepository.enabled,
+                container.refreshSettingsRepository.minutes,
+            ) { enabled, minutes ->
                 enabled to RefreshInterval.background(minutes)
             }.distinctUntilChanged()
                 .collect { (enabled, minutes) -> GadgetbridgeWorker.sync(this@JustMyWeatherApp, enabled, minutes) }

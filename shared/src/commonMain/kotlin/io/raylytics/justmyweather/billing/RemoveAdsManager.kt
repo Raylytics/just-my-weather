@@ -1,18 +1,28 @@
 package io.raylytics.justmyweather.billing
 
 import io.raylytics.justmyweather.data.AdsEntitlementRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** The one product the app sells. The id is fixed in Play Console
  * (just-my-weather-6ii) and can never be changed or reused there. */
 const val REMOVE_ADS_PRODUCT_ID = "remove_ads"
+
+/** How long the consent platform and the ad SDK wait for the store's first
+ * answer before going by the device's copy. Play and StoreKit answer well
+ * inside it; it only runs out when the store can't be reached. */
+val STORE_ANSWER_WAIT: Duration = 3.seconds
 
 /** Where a purchase attempt stands, for the settings row to narrate. */
 sealed interface RemoveAdsStatus {
@@ -75,11 +85,33 @@ class RemoveAdsManager(
     private val _status = MutableStateFlow<RemoveAdsStatus>(RemoveAdsStatus.Idle)
     val status: StateFlow<RemoveAdsStatus> = _status
 
+    /** Completed once [start]'s first ask of the store has an answer, or
+     * has failed: the device's copy is then as good as it will get. */
+    private val storeAnswered = CompletableDeferred<Unit>()
+
     /** Call once, at app start. */
     fun start() {
-        scope.launch { syncWithPlay() }
+        scope.launch {
+            syncWithPlay()
+            storeAnswered.complete(Unit)
+        }
         scope.launch { loadOffer() }
         scope.launch { gateway.events.collect(::onEvent) }
+    }
+
+    /**
+     * Whether this account owns Remove Ads, for the two things that must
+     * never run for an owner: the consent platform's form and the ad SDK.
+     * The device's copy alone is not enough: after a reinstall, or on a new
+     * phone without a backup restore, it says "not owned" until the store
+     * answers, and the form would greet a paying user. So a "not owned"
+     * waits for [start]'s answer, up to [timeout]; an owner on record goes
+     * at once.
+     */
+    suspend fun ownsRemoveAdsNow(timeout: Duration = STORE_ANSWER_WAIT): Boolean {
+        if (entitlement.adsRemoved.first()) return true
+        withTimeoutOrNull(timeout) { storeAnswered.await() }
+        return entitlement.adsRemoved.first()
     }
 
     /** Opens the purchase sheet. The result lands on [status] and, when it is
