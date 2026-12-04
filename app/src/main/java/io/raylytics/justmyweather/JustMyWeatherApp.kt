@@ -134,7 +134,7 @@ class AppContainer private constructor(
             },
         ) {
             scope.launch {
-                if (!adsEntitlementRepository.adsRemoved.first()) {
+                if (!removeAdsManager.ownsRemoveAdsNow()) {
                     withContext(Dispatchers.Main) { appodealAds.start() }
                 }
             }

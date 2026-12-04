@@ -33,7 +33,6 @@ import io.raylytics.justmyweather.ui.settings.AppSettingsViewModel
 import io.raylytics.justmyweather.ui.settings.RegionViewModel
 import io.raylytics.justmyweather.ui.theme.ThemeViewModel
 import io.raylytics.justmyweather.widget.WidgetRefreshWorker
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.minutes
 
@@ -163,7 +162,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            val owner = runCatching { container.adsEntitlementRepository.adsRemoved.first() }.getOrDefault(false)
+            // Waits briefly for Play on a "not owned": a reinstalled owner's
+            // device copy is blank until Play answers (just-my-weather-4oxg).
+            val owner = runCatching { container.removeAdsManager.ownsRemoveAdsNow() }.getOrDefault(false)
             if (owner) askLocation() else container.adsConsent.gather(this@MainActivity) { askLocation() }
         }
 
