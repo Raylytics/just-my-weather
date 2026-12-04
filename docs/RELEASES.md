@@ -210,6 +210,20 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 21, Play internal 2026-12-04
+
+Cut with Evan's go-ahead ("apply the build 21 fix and get that to
+internal as well"), internal track only. Built from main at 4509478:
+build 20 plus #31 (7ead909), the action bar keeping one row on a phone
+narrower than a Pixel 7, found by the iOS Maestro run for iOS build 8.
+CI, Maestro included, was green on #31 and #32. verify.sh passed in the
+cut (662 tests). Uploaded bundle 33,559,369 bytes. Settings code is
+unchanged since build 20, whose 0.4.1 upgrade check passed.
+
+Tester notes: "0.5.1 test build 21: same as build 20, plus the bottom bar
+keeps Refresh, Customize Modules, Settings and Alerts on one row on
+narrower phones."
+
 ## 0.5.1 — versionCode 20, Play internal 2026-12-04
 
 Cut with Evan's go-ahead ("proceed on cut"), internal track only. Built
