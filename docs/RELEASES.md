@@ -190,6 +190,30 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 20, Play internal 2026-12-04
+
+Cut with Evan's go-ahead ("proceed on cut"), internal track only. Built
+from main at 0ec2584 (#26, #28, #29), on which CI, Maestro included, was
+green. verify.sh passed in the cut (662 tests). Uploaded bundle
+33,559,022 bytes.
+
+Upgrade check passed 2026-12-04 on the API 35 emulator: 0.4.1 (vc12)
+set up with Wind on at two cells, a "below 40" alert rule and a resized
+hero, then vc20's tree (debug, a3da31f) installed over it with
+`adb install -r`. Every stored key but the weather cache read back
+byte-identical (view_config, alert_rules, region and place included);
+whats_new_seen moved 0.4.1 → 0.5.1 once the sheet (0.5.1, 0.5.0, 0.4.2)
+was closed. First launch shows the InMobi US notice once, since 0.4.1's
+consent answer was Google's; after it the Appodeal banner loads. Not
+checked: a fresh install by an account that owns Remove Ads (needs a
+real Play account, not the emulator).
+
+Tester notes: "0.5.1 test build 20: one-cell Conditions and Vs. yesterday
+tiles (with change colours); tap the line under the temperature for the
+reading time; Customize Modules now starts with the look, and the glance
+options moved to Settings; Remove Ads owners skip the consent form after
+a reinstall."
+
 ## 0.5.1 — versionCode 19, Play internal 2026-12-03
 
 Cut with Evan's go-ahead ("push and cut"), internal track only. Built from
