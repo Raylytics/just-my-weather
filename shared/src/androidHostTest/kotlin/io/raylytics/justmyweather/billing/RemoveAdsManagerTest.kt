@@ -6,18 +6,22 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import io.raylytics.justmyweather.data.AdsEntitlementRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The decision logic over a fake Play. What matters here is the one rule
@@ -43,6 +47,9 @@ class RemoveAdsManagerTest {
     private class FakeGateway : BillingGateway {
         /** Null plays an unreachable Play Store. */
         var owned: List<PurchaseRecord>? = emptyList()
+
+        /** A store that never answers the first ask (a hung connection). */
+        var hang = false
         var offer: ProductOffer? = ProductOffer(REMOVE_ADS_PRODUCT_ID, "$0.99")
         val acknowledged = mutableListOf<String>()
         val launched = mutableListOf<String>()
@@ -54,7 +61,10 @@ class RemoveAdsManagerTest {
 
         override suspend fun queryOffer(productId: String) = offer
 
-        override suspend fun ownedPurchases() = owned
+        override suspend fun ownedPurchases(): List<PurchaseRecord>? {
+            if (hang) awaitCancellation()
+            return owned
+        }
 
         override suspend fun restorePurchases(): List<PurchaseRecord>? {
             restores++
@@ -262,5 +272,35 @@ class RemoveAdsManagerTest {
     private companion object {
         /** Never touched by the fake; only its type is needed. */
         val FAKE_ACTIVITY: Activity = Activity()
+    }
+
+    @Test
+    fun `a reinstalled owner is known before consent is asked`() = runTest(dispatcher) {
+        // The device's copy is blank (a reinstall); Play knows the purchase.
+        val (manager, _, _) = harness(FakeGateway().apply { owned = listOf(owned()) })
+        val answer = async { manager.ownsRemoveAdsNow() }
+        manager.start()
+        runCurrent()
+        assertTrue(answer.await(), "the CMP and the ad SDK must not run for a paying user")
+    }
+
+    @Test
+    fun `a store that never answers falls back to the device copy after the wait`() = runTest(dispatcher) {
+        val (manager, _, _) = harness(FakeGateway().apply { hang = true })
+        manager.start()
+        val answer = async { manager.ownsRemoveAdsNow() }
+        runCurrent()
+        assertFalse(answer.isCompleted, "still waiting for the store")
+        advanceTimeBy(STORE_ANSWER_WAIT + 1.milliseconds)
+        runCurrent()
+        assertFalse(answer.await(), "no answer: not owned, and consent is asked as before")
+    }
+
+    @Test
+    fun `an owner on record does not wait for the store`() = runTest(dispatcher) {
+        val (manager, _, entitlement) = harness(FakeGateway().apply { hang = true })
+        entitlement.setAdsRemoved(true)
+        manager.start()
+        assertTrue(manager.ownsRemoveAdsNow())
     }
 }

@@ -153,7 +153,9 @@ class IosApp(private val platform: IosPlatform) {
         then: () -> Unit,
     ) {
         scope.launch {
-            if (graph.adsEntitlementRepository.adsRemoved.first()) return@launch then()
+            // Waits briefly for the store on a "not owned": a reinstalled
+            // owner's device copy is blank until StoreKit answers.
+            if (graph.removeAdsManager.ownsRemoveAdsNow()) return@launch then()
             platform.ads.gather(host) {
                 updateAdsState()
                 then()
