@@ -44,6 +44,26 @@ A version that reaches both stores gets an entry in each.
 
 # iOS (App Store)
 
+## 0.5.1 — build 8, TestFlight 2026-12-04
+
+Delivery 358f0423-0c2d-464f-b462-53ef3b83fa63, cut from main at 7ead909
+with Evan's go-ahead ("get this build on ios for some additional internal
+testing"), for internal TestFlight testing only; nothing submitted for
+review. The same 0.5.1 code as Android build 20 plus 7ead909, the action
+bar fix. verify.sh passed in the cut (662 tests), with :shared:allTests.
+
+Before the cut the iOS Maestro suite ran on the iOS 27 simulator (iPhone
+16): 5 of 14 flows failed on main at f82256f because the 0.5.1 bar labels
+wrapped to two rows there and pushed the reading line below the fold
+(fixed in #31, 7ead909), and 01-customize assumed the Wind width row was
+on screen. After the fix 14/14 passed.
+
+Over build 7 (0.5.0): Appodeal behind the InMobi CMP unchanged; adds the
+"Update every" choice, the reading-time line and sheet, one-cell
+Conditions and Vs. yesterday tiles, the Settings / Customize Modules
+reshuffle, and the wait for the store before consent for a Remove Ads
+owner.
+
 ## 0.5.0 — build 7, App Store Connect 2026-11-29
 
 Delivery 58eadc76-83cf-4634-bb61-b66fac3d88ab, cut from 1f415bd on
