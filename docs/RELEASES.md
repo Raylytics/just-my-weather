@@ -210,6 +210,38 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 22, Play internal 2026-12-07
+
+Cut with Evan's go-ahead ("merge and go ahead on the version cut"),
+internal track only. Built from main at f309c00: build 21 plus #33, the
+stale-station fix (just-my-weather-02ee). CI, Maestro included, was green
+on #33 at 8326afb, the same tree as f309c00. verify.sh passed in the cut
+(682 tests). Uploaded bundle 33,568,680 bytes.
+
+Settings: #33 adds three defaulted fields (`staleStation*`) to the
+remembered reading and the widget data, unwritten for an ordinary
+reading; `PreferencesCompatibilityTest` is green on the 0.3.1 and 0.4.1
+fixtures. No new fixture and no upgrade check for this cut: the upgrade
+check over 0.4.1 is due again before a production promote.
+
+No What's new note: a bug fix.
+
+Tester notes: "0.5.1 test build 22: when the nearest weather station
+stops reporting, the reading now comes from the next station that is
+still reporting, or from the forecast for the hour (shown as a forecast),
+instead of an hours-old temperature. Tap the line under the temperature
+to see which station was used."
+
+### Fixed
+- The glance, widgets, alerts and the Gadgetbridge hand-off showed the
+  nearest station's latest observation however old it was (Louisville,
+  2026-12-07: KLOU silent since 12:30 AM, 52°F on the glance at 8:35 AM
+  against a forecast of 38°F). A reading over two hours old now gives way
+  to the next of two stations still reporting, else to NWS's forecast for
+  the hour, worded "Forecast for … · NWS" (`data/StandIn`, #33). A station
+  whose request fails is passed over the same way. The reading-time sheet
+  names the station stood in for.
+
 ## 0.5.1 — versionCode 21, Play internal 2026-12-04
 
 Cut with Evan's go-ahead ("apply the build 21 fix and get that to
