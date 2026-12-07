@@ -50,6 +50,21 @@ class SnapshotCodecTest {
     }
 
     @Test
+    fun `a stand-in keeps the station it stands in for, and an ordinary reading encodes as before`() {
+        val lastReport = Instant.parse("2026-12-07T05:30:00Z")
+        val stale = StaleStation("KLOU", "Louisville, Bowman Field", lastReport)
+        val stoodIn = entry.copy(snapshot = entry.snapshot.copy(fromForecast = true, staleStation = stale))
+        val decoded = SnapshotCodec.decode(SnapshotCodec.encode(stoodIn))!!.snapshot
+        assertEquals(stale, decoded.staleStation)
+        assertEquals("NWS", decoded.forecastSource, "still NWS's forecast, not MET's, after a cold start")
+        // Unreadable station: an id alone.
+        val bare = entry.copy(snapshot = entry.snapshot.copy(staleStation = StaleStation("KLOU")))
+        assertEquals(StaleStation("KLOU"), SnapshotCodec.decode(SnapshotCodec.encode(bare))!!.snapshot.staleStation)
+        assertFalse("staleStation" in SnapshotCodec.encode(entry), "nothing new is written for an ordinary reading")
+        assertNull(SnapshotCodec.decode(SnapshotCodec.encode(entry))!!.snapshot.staleStation)
+    }
+
+    @Test
     fun `feels-like survives the round trip and an older entry reads as absent`() {
         val hot = entry.copy(snapshot = entry.snapshot.copy(feelsLikeF = 101.5))
         assertEquals(101.5, SnapshotCodec.decode(SnapshotCodec.encode(hot))!!.snapshot.feelsLikeF)

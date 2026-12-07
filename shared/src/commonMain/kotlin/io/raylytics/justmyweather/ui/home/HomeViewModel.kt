@@ -7,6 +7,7 @@ import io.raylytics.justmyweather.data.DayComparison
 import io.raylytics.justmyweather.data.DayRange
 import io.raylytics.justmyweather.data.DayRangeHistory
 import io.raylytics.justmyweather.data.PointCacheKey
+import io.raylytics.justmyweather.data.StandIn
 import io.raylytics.justmyweather.data.SunDay
 import io.raylytics.justmyweather.data.SunTimes
 import io.raylytics.justmyweather.data.ViewConfigRepository
@@ -235,7 +236,17 @@ class HomeViewModel(
                 is WeatherLoad.Error -> HomeUiState.Error(load.message)
                 is WeatherLoad.Ready ->
                     HomeUiState.Ready(
-                        snapshot = load.snapshot,
+                        // A reading that has gone stale on screen (the
+                        // refreshes since have failed) gives way to the
+                        // forecast for the hour, when the hours held are
+                        // this same place's. The repository does the same
+                        // on every fetch that succeeds (StandIn).
+                        snapshot =
+                            StandIn.forHour(
+                                load.snapshot,
+                                forecasts.hourly?.takeIf { forecasts.hourlyFor == load.placeKey },
+                                now,
+                            ),
                         config = config,
                         refreshing = load.refreshing,
                         forecastMode = framing,
@@ -399,8 +410,12 @@ class HomeViewModel(
      */
     private fun seedFromLastReading() {
         viewModelScope.launch {
-            val cached = runCatching { repository.lastReading(currentLocation()) }.getOrNull() ?: return@launch
-            weather.compareAndSet(WeatherLoad.Loading, WeatherLoad.Ready(cached, refreshing = true))
+            val location = currentLocation()
+            val cached = runCatching { repository.lastReading(location) }.getOrNull() ?: return@launch
+            weather.compareAndSet(
+                WeatherLoad.Loading,
+                WeatherLoad.Ready(cached, refreshing = true, placeKey = PointCacheKey.of(location)),
+            )
         }
     }
 
@@ -453,7 +468,7 @@ class HomeViewModel(
             val result = runCatching { repository.load(location) }
             weather.value =
                 result.fold(
-                    onSuccess = { WeatherLoad.Ready(it) },
+                    onSuccess = { WeatherLoad.Ready(it, placeKey = key) },
                     // A reading already on screen survives a failed fetch. It
                     // is the last thing we know to be true, and replacing it
                     // with a full-screen error throws away data the app has in
@@ -481,7 +496,7 @@ class HomeViewModel(
                             // survives a retry.
                             else ->
                                 runCatching { repository.lastReading(location) }.getOrNull()
-                                    ?.let { WeatherLoad.Ready(it, error = message) }
+                                    ?.let { WeatherLoad.Ready(it, error = message, placeKey = key) }
                                     ?: WeatherLoad.Error(message)
                         }
                     },
@@ -739,7 +754,11 @@ class HomeViewModel(
                     forecasts.value =
                         when (framing) {
                             ForecastMode.HOURLY ->
-                                current.copy(hourly = repository.loadForecast(location), hourlyError = null)
+                                current.copy(
+                                    hourly = repository.loadForecast(location),
+                                    hourlyError = null,
+                                    hourlyFor = PointCacheKey.of(location),
+                                )
                             ForecastMode.DAILY ->
                                 current.copy(daily = repository.loadDailyForecast(location), dailyError = null)
                         }
@@ -820,6 +839,9 @@ class HomeViewModel(
             val snapshot: WeatherSnapshot,
             val refreshing: Boolean = false,
             val error: String? = null,
+            /** The place [snapshot] was loaded for (PointCacheKey), so only
+             * that place's forecast may stand in for it once it is stale. */
+            val placeKey: String? = null,
         ) : WeatherLoad
 
         data class Error(val message: String) : WeatherLoad
@@ -831,6 +853,8 @@ class HomeViewModel(
     private data class ForecastLoad(
         val hourly: List<ForecastPoint>? = null,
         val hourlyError: String? = null,
+        /** The place [hourly] is for (PointCacheKey); see WeatherLoad.Ready. */
+        val hourlyFor: String? = null,
         val daily: List<DailyPeriod>? = null,
         val dailyError: String? = null,
         /** MET Norway's days, for the Daily view past NWS's reach. Empty (not

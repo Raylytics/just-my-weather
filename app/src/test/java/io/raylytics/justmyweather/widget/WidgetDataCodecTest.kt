@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.widget
 
+import io.raylytics.justmyweather.data.StaleStation
 import io.raylytics.justmyweather.data.WeatherLocation
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.data.metno.ExtendedDay
@@ -7,6 +8,7 @@ import io.raylytics.justmyweather.data.nws.DailyPeriod
 import io.raylytics.justmyweather.data.nws.ForecastPoint
 import kotlinx.datetime.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import kotlin.time.Instant
@@ -90,6 +92,16 @@ class WidgetDataCodecTest {
     fun `a forecast reading stays a forecast, so the widget never calls it observed`() {
         val abroad = full.copy(snapshot = snapshot.copy(fromForecast = true))
         assertEquals(abroad, WidgetDataCodec.decode(WidgetDataCodec.encode(abroad)))
+    }
+
+    @Test
+    fun `a stand-in keeps the station it stands in for, and ordinary data encodes as before`() {
+        val stale = StaleStation("KLOU", "Louisville, Bowman Field", Instant.parse("2026-12-07T05:30:00Z"))
+        val standIn = full.copy(snapshot = snapshot.copy(fromForecast = true, staleStation = stale))
+        val decoded = WidgetDataCodec.decode(WidgetDataCodec.encode(standIn))!!
+        assertEquals(standIn, decoded)
+        assertEquals("NWS", decoded.snapshot?.forecastSource, "NWS's forecast, not MET Norway's")
+        assertFalse("staleStation" in WidgetDataCodec.encode(full), "nothing new for an ordinary reading")
     }
 
     @Test

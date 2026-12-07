@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.raylytics.justmyweather.data.StandIn
 import io.raylytics.justmyweather.data.SunDay
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.data.nws.ActiveAlert
@@ -572,7 +573,19 @@ fun ObservedLine(
 ) {
     val observedAt = snapshot.observedAt
     val fetchedAt = snapshot.fetchedAt
-    val shown = ReadingLines.choose(readingTime, snapshot.fromForecast, fetched = fetchedAt != null)
+    val shown =
+        ReadingLines.choose(
+            readingTime,
+            snapshot.fromForecast,
+            fetched = fetchedAt != null,
+            // Already stale when it was fetched, and nothing could stand in
+            // for it: "Refreshed just now" alone would pass it off as
+            // current. Judged at the fetch, not against the ticking clock: a
+            // reading that only aged on screen says so in "Refreshed 3 hr
+            // ago", and a cold start's remembered one must not flash a
+            // second line for the moment before the fetch lands.
+            stale = fetchedAt != null && StandIn.isStale(observedAt, fetchedAt),
+        )
     var now by remember { mutableStateOf(clock()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(observedAt, fetchedAt, shown, lifecycle) {
@@ -596,7 +609,7 @@ fun ObservedLine(
     val refreshedAge = fetchedAt?.let { ObservationAge.label(it, now) }
     val lines =
         shown.render(
-            fromForecast = snapshot.fromForecast,
+            forecastSource = snapshot.forecastSource,
             observedTime = observedTime,
             observedAge = observedAge,
             refreshedTime = refreshedTime,
@@ -622,6 +635,10 @@ fun ObservedLine(
                                 observedAt?.takeIf { !snapshot.fromForecast }?.let { ObservationAge.label(it, tapped) },
                                 refreshedTime,
                                 fetchedAt?.let { ObservationAge.label(it, tapped) },
+                                snapshot.staleStation?.lastReportAt?.let { at ->
+                                    listOfNotNull(conventions.clock(at, zone), ObservationAge.label(at, tapped))
+                                        .joinToString(" · ")
+                                },
                             ),
                         )
                     }

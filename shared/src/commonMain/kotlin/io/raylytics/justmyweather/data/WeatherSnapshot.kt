@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.data
 
+import io.raylytics.justmyweather.view.ReadingHeading
 import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
 
@@ -47,10 +48,12 @@ data class WeatherSnapshot(
      */
     val timeZone: String? = null,
     /**
-     * True when no station reported this: outside NWS territory the reading
-     * is MET Norway's forecast for the current hour, and [observedAt] is that
-     * hour's start. The glance words its age differently so a forecast never
-     * passes for a measurement.
+     * True when no station reported this, and [observedAt] is the start of
+     * the hour the reading is FOR: outside NWS territory it is MET Norway's
+     * forecast for the current hour, and inside it NWS's own, standing in
+     * while the stations near the place are stale ([staleStation]). The
+     * glance words its age differently so a forecast never passes for a
+     * measurement.
      */
     val fromForecast: Boolean = false,
     /**
@@ -69,7 +72,28 @@ data class WeatherSnapshot(
      */
     val stationId: String? = null,
     val stationName: String? = null,
+    /**
+     * The place's nearest station, when this reading is not its own because
+     * its last report had gone stale: the reading is then the next
+     * station's ([stationId] names that one) or, with [fromForecast], the
+     * forecast for the hour. Null for an ordinary reading. See [StandIn].
+     */
+    val staleStation: StaleStation? = null,
 ) {
+    /**
+     * Whose forecast a [fromForecast] reading is, as named beside it; null
+     * for a station's measurement. In NWS territory a forecast only ever
+     * stands in for a stale station, and it is NWS's own; everywhere else it
+     * is MET Norway's, the only source there.
+     */
+    val forecastSource: String?
+        get() =
+            when {
+                !fromForecast -> null
+                staleStation != null -> ReadingHeading.NWS_SOURCE
+                else -> ReadingHeading.FORECAST_SOURCE
+            }
+
     /**
      * The place's zone, or null if unknown or unparseable.
      *

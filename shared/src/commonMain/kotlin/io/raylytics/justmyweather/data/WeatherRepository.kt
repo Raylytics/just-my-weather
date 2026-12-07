@@ -9,7 +9,9 @@ import io.raylytics.justmyweather.data.nws.ForecastPoint
 import io.raylytics.justmyweather.data.nws.NwsClient
 import io.raylytics.justmyweather.data.nws.NwsHttpException
 import io.raylytics.justmyweather.data.nws.ObservationFill
+import io.raylytics.justmyweather.data.nws.PointsLookup
 import io.raylytics.justmyweather.data.places.Place
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -23,9 +25,10 @@ import kotlinx.datetime.plus
 import kotlin.time.Clock
 import kotlin.time.Instant
 
-/** How many stations behind the nearest one may fill its gaps: enough to
- * reach an airport past a backyard station or two, few enough that a
- * reading costs at most two more requests. */
+/** How many stations behind the nearest one may fill its gaps, or take its
+ * place when it has stopped reporting: enough to reach an airport past a
+ * backyard station or two, few enough that a reading costs at most two more
+ * requests. */
 private const val MAX_BACKUP_STATIONS = 2
 
 /** A place to show weather for: a coordinate plus a human label. */
@@ -67,7 +70,8 @@ data class WeatherLocation(
  *
  * Resolution (lat/lon → NWS grid + station, or "not NWS") is cached per
  * coordinate because it never changes for a fixed point, while observations
- * are always fetched fresh.
+ * are always fetched fresh. A station that has stopped reporting gives way
+ * to the next one, and then to the forecast for the hour ([stationReading]).
  * The last successful reading is *remembered* too ([lastReading]) — not to skip
  * a fetch, which still always happens, but so the first paint of a cold start
  * isn't blank. Only readings for a location the caller actually knows are
@@ -114,8 +118,6 @@ class WeatherRepository(
             when (val resolved = resolve(location)) {
                 is ResolvedPoint.Nws -> {
                     val point = resolved.point
-                    val station = point.observationStationId
-                    val obs = withBackups(location, station, nws.getObservation(station))
                     // A GPS fix arrives without a name; reuse the city/state the
                     // point lookup already carried rather than fetching /points
                     // again.
@@ -123,23 +125,7 @@ class WeatherRepository(
                         location.label.ifBlank {
                             point.relativeLocation?.let { "${it.city}, ${it.state}" } ?: "Current location"
                         }
-                    WeatherSnapshot(
-                        locationLabel = label,
-                        temperatureF = obs.temperatureF,
-                        conditions = obs.conditions,
-                        windMph = obs.windMph,
-                        precipitationIn = obs.precipitationIn,
-                        pressureInHg = obs.pressureInHg,
-                        observedAt = obs.observedAt,
-                        relativeHumidityPercent = obs.relativeHumidityPercent,
-                        windDirectionDegrees = obs.windDirectionDegrees,
-                        feelsLikeF = obs.feelsLikeF,
-                        dewpointF = obs.dewpointF,
-                        visibilityMi = obs.visibilityMi,
-                        timeZone = point.timeZone,
-                        stationId = obs.stationId,
-                        stationName = obs.stationName,
-                    )
+                    stationReading(location, point, label, clock())
                 }
                 ResolvedPoint.OutsideNws -> {
                     val now = metOrFail().getNow(location.latitude, location.longitude, clock())
@@ -371,6 +357,100 @@ class WeatherRepository(
             if (noSuchPoint) ResolvedPoint.OutsideNws else throw e
         }
 
+    /**
+     * The reading for a place in NWS territory, from the first of these that
+     * has one ([StandIn] has the why):
+     *
+     *  1. the nearest station, while its latest report is current, with its
+     *     gaps filled from the next two ([ObservationFill]);
+     *  2. the nearest of those two that is still reporting, when the nearest
+     *     has gone stale or its request failed;
+     *  3. NWS's hourly forecast for the current hour, marked as a forecast;
+     *  4. the nearest station's stale report after all, which at least
+     *     states its own age.
+     *
+     * 2 and 3 name the station they stand in for
+     * ([WeatherSnapshot.staleStation]). With nothing at all to show, the
+     * nearest station's own failure is what the caller sees.
+     */
+    private suspend fun stationReading(
+        location: WeatherLocation,
+        point: PointsLookup,
+        label: String,
+        now: Instant,
+    ): WeatherSnapshot {
+        val nearestId = point.observationStationId
+        var failure: Exception? = null
+        val nearest =
+            try {
+                nws.getObservation(nearestId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = e
+                null
+            }
+        if (nearest != null && !StandIn.isStale(nearest.observedAt, now)) {
+            val backups = if (ObservationFill.hasGaps(nearest)) backups(location, nearestId) else emptyList()
+            return snapshotOf(ObservationFill.fill(nearest, backups), label, point)
+        }
+        val stale = StaleStation(nearestId, nearest?.stationName, nearest?.observedAt)
+        val backups = backups(location, nearestId)
+        StandIn.liveStation(backups, now)?.let { live ->
+            // Only the stations still reporting may fill its gaps.
+            val others = backups.filter { it !== live && !StandIn.isStale(it.observedAt, now) }
+            return snapshotOf(ObservationFill.fill(live, others), label, point).copy(staleStation = stale)
+        }
+        val staleReading = nearest?.let { snapshotOf(ObservationFill.fill(it, backups), label, point) }
+        val hours =
+            try {
+                nws.getHourlyForecast(point.gridId, point.gridX, point.gridY)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        StandIn.currentHour(hours, now)?.let { hour ->
+            // Laid over the stale reading, for its place and zone; over a
+            // blank one when the station gave nothing at all.
+            val place =
+                staleReading
+                    ?: WeatherSnapshot(
+                        locationLabel = label,
+                        temperatureF = null,
+                        conditions = null,
+                        windMph = null,
+                        precipitationIn = null,
+                        pressureInHg = null,
+                        observedAt = null,
+                        timeZone = point.timeZone,
+                    )
+            return StandIn.ofHour(place, hour, stale)
+        }
+        // No forecast for the hour either. A stale reading still states its
+        // own age; with no reading at all, the station's failure is the story.
+        return staleReading ?: throw failure ?: IllegalStateException("no reading for $nearestId")
+    }
+
+    private fun snapshotOf(obs: CurrentObservation, label: String, point: PointsLookup) =
+        WeatherSnapshot(
+            locationLabel = label,
+            temperatureF = obs.temperatureF,
+            conditions = obs.conditions,
+            windMph = obs.windMph,
+            precipitationIn = obs.precipitationIn,
+            pressureInHg = obs.pressureInHg,
+            observedAt = obs.observedAt,
+            relativeHumidityPercent = obs.relativeHumidityPercent,
+            windDirectionDegrees = obs.windDirectionDegrees,
+            feelsLikeF = obs.feelsLikeF,
+            dewpointF = obs.dewpointF,
+            visibilityMi = obs.visibilityMi,
+            timeZone = point.timeZone,
+            stationId = obs.stationId,
+            stationName = obs.stationName,
+        )
+
     /** The stations NWS lists near each place, nearest first, for filling a
      * reading's gaps. Kept for the session only: the list barely changes,
      * and it is asked again after a restart rather than persisted. */
@@ -378,16 +458,12 @@ class WeatherRepository(
     private val nearbyMutex = Mutex()
 
     /**
-     * [primary], the nearest station's reading, with its gaps filled from
-     * the next two stations ([ObservationFill]). Best effort: a station list
-     * or backup reading that fails only leaves that gap as it was.
+     * The latest reading of each of the next two stations behind
+     * [primaryId], nearest first: what fills the nearest station's gaps,
+     * and what takes its place when it has gone stale. Best effort: a
+     * station list or reading that fails is only left out.
      */
-    private suspend fun withBackups(
-        location: WeatherLocation,
-        primaryId: String,
-        primary: CurrentObservation,
-    ): CurrentObservation {
-        if (!ObservationFill.hasGaps(primary)) return ObservationFill.fill(primary, emptyList())
+    private suspend fun backups(location: WeatherLocation, primaryId: String): List<CurrentObservation> {
         val key = PointCacheKey.of(location)
         val stations =
             nearbyMutex.withLock { nearby[key] }
@@ -395,14 +471,12 @@ class WeatherRepository(
                     ?.also { list -> nearbyMutex.withLock { nearby[key] = list } }
                 ?: emptyList()
         // Side by side: each is a round trip the glance is waiting on.
-        val backups =
-            coroutineScope {
-                stations.filter { it != primaryId }.take(MAX_BACKUP_STATIONS)
-                    .map { id -> async { runCatching { nws.getObservation(id) }.getOrNull() } }
-                    .awaitAll()
-                    .filterNotNull()
-            }
-        return ObservationFill.fill(primary, backups)
+        return coroutineScope {
+            stations.filter { it != primaryId }.take(MAX_BACKUP_STATIONS)
+                .map { id -> async { runCatching { nws.getObservation(id) }.getOrNull() } }
+                .awaitAll()
+                .filterNotNull()
+        }
     }
 
     private suspend fun nearestTo(location: WeatherLocation): Place? =

@@ -17,9 +17,10 @@ import kotlin.time.Instant
  * the age where there is no room for the clock time): the age is what
  * carries staleness on a surface that cannot say "refreshing".
  *
- * A forecast hour (outside NWS territory) has a time it is FOR rather than
- * an age, and names MET Norway where there is room — its CC BY attribution,
- * as on the glance. It normally rolls over every tick; but a failed tick
+ * A forecast hour (outside NWS territory, or NWS's own standing in for a
+ * stale station) has a time it is FOR rather than an age, and names its
+ * source where there is room — MET Norway's CC BY attribution, as on the
+ * glance. It normally rolls over every tick; but a failed tick
  * keeps the previous reading standing, so once the hour is
  * [STALE_FORECAST] behind it shows its age as well — or "Forecast for
  * 8:00 PM" would sit there for days looking current (roborev 5393).
@@ -37,7 +38,7 @@ internal fun readingLine(
         val stale = observedAt != null && now - observedAt > STALE_FORECAST
         val age = if (stale) ObservationAge.label(observedAt!!, now) else null
         return if (wide) {
-            listOfNotNull(ReadingHeading.of(fromForecast = true, time = time), age, ReadingHeading.FORECAST_SOURCE)
+            listOfNotNull(ReadingHeading.of(fromForecast = true, time = time), age, snapshot.forecastSource)
                 .joinToString(" · ")
         } else {
             age?.let { "Forecast · $it" } ?: ReadingHeading.of(fromForecast = true, time = time)

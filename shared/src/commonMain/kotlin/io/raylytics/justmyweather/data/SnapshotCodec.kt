@@ -38,6 +38,11 @@ object SnapshotCodec {
         // station encodes exactly as it did before these fields existed.
         val stationId: String? = null,
         val stationName: String? = null,
+        // The nearest station a stand-in reading replaced (StaleStation);
+        // all null, and so unwritten, for an ordinary reading.
+        val staleStationId: String? = null,
+        val staleStationName: String? = null,
+        val staleStationLastReportEpochMillis: Long? = null,
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -64,6 +69,9 @@ object SnapshotCodec {
                 visibilityMi = s.visibilityMi,
                 stationId = s.stationId,
                 stationName = s.stationName,
+                staleStationId = s.staleStation?.id,
+                staleStationName = s.staleStation?.name,
+                staleStationLastReportEpochMillis = s.staleStation?.lastReportAt?.toEpochMilliseconds(),
             ),
         )
     }
@@ -89,6 +97,15 @@ object SnapshotCodec {
                     visibilityMi = stored.visibilityMi,
                     stationId = stored.stationId,
                     stationName = stored.stationName,
+                    staleStation =
+                        stored.staleStationId?.let { id ->
+                            StaleStation(
+                                id = id,
+                                name = stored.staleStationName,
+                                lastReportAt =
+                                    stored.staleStationLastReportEpochMillis?.let(Instant::fromEpochMilliseconds),
+                            )
+                        },
                 ),
             latitude = stored.latitude,
             longitude = stored.longitude,

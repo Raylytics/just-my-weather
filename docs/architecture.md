@@ -260,6 +260,19 @@ an ephemeral `NSURLSession` that ignores the local cache). The limits are upstre
 cadence (5 minutes at KLOU/KSDF, hourly at many sites) and NWS's own
 `max-age=183, s-maxage=300` on that endpoint.
 
+A station can also stop reporting, and then its latest observation is hours
+old on a fetch that worked (Louisville's KLOU, 2026-12-07: 52° from 12:30 AM
+on the glance at 8:35 AM, against a forecast of 38°). `data/StandIn` is the
+rule for that: a reading more than two hours old gives way to the next
+station that is still reporting, and with none in reach to NWS's hourly
+forecast for the current hour, marked `fromForecast` and worded "Forecast
+for 8:00 AM · NWS". `WeatherRepository.stationReading` applies it on every
+fetch (a station whose request fails is passed over the same way), so the
+glance, widgets, alerts and the watch hand-off all get it; `HomeViewModel`
+applies it again to a reading that goes stale on screen while refreshes
+fail, from the hours it already holds. `WeatherSnapshot.staleStation` names
+the station stood in for, and the reading-time sheet shows it.
+
 The rule this encodes: **never substitute the current clock for a missing or
 older observation time.** Doing so renders absent or stale data as freshly
 observed. The same rule is why `Density` no longer hides the timestamp — a

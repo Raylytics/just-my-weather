@@ -13,8 +13,10 @@ class ReadingLinesTest {
         choice: ReadingTime,
         fromForecast: Boolean = false,
         fetched: Boolean = true,
-    ) = ReadingLines.choose(choice, fromForecast, fetched).render(
-        fromForecast = fromForecast,
+        stale: Boolean = false,
+        source: String = "MET Norway",
+    ) = ReadingLines.choose(choice, fromForecast, fetched, stale).render(
+        forecastSource = source.takeIf { fromForecast },
         observedTime = if (fromForecast) "1:00 PM" else "12:40 PM",
         observedAge = "25 min ago",
         refreshedTime = if (fetched) "1:05 PM" else null,
@@ -50,5 +52,24 @@ class ReadingLinesTest {
         assertEquals(forecast, lines(ReadingTime.REFRESHED, fromForecast = true))
         assertEquals(forecast, lines(ReadingTime.BOTH, fromForecast = true))
         assertEquals(listOf("Forecast for 1:00 PM · MET Norway"), lines(ReadingTime.OBSERVED, fromForecast = true))
+    }
+
+    @Test
+    fun `NWS's forecast standing in for a stale station is named as NWS's`() {
+        assertEquals(
+            listOf("Forecast for 1:00 PM · NWS", "Refreshed 1:05 PM · 3 min ago"),
+            lines(ReadingTime.REFRESHED, fromForecast = true, source = "NWS"),
+        )
+    }
+
+    @Test
+    fun `a stale observation states its own time, whatever the choice`() {
+        // "Refreshed 8:35 AM · just now" alone, under a reading a station
+        // took eight hours earlier, says the number is current (Louisville,
+        // 2026-12-07).
+        val both = listOf("Observed 12:40 PM · 25 min ago", "Refreshed 1:05 PM · 3 min ago")
+        assertEquals(both, lines(ReadingTime.REFRESHED, stale = true))
+        assertEquals(both, lines(ReadingTime.BOTH, stale = true))
+        assertEquals(listOf("Observed 12:40 PM · 25 min ago"), lines(ReadingTime.OBSERVED, stale = true))
     }
 }

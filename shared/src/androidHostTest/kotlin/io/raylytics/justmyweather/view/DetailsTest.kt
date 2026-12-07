@@ -2,6 +2,7 @@ package io.raylytics.justmyweather.view
 
 import io.raylytics.justmyweather.data.DayComparison
 import io.raylytics.justmyweather.data.DayRange
+import io.raylytics.justmyweather.data.StaleStation
 import io.raylytics.justmyweather.data.SunDay
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.data.nws.DailyPeriod
@@ -9,6 +10,7 @@ import io.raylytics.justmyweather.data.nws.ForecastPoint
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -246,5 +248,52 @@ class DetailsTest {
             detail.rows,
         )
         assertTrue(detail.body!!.startsWith("No weather station reports here"))
+    }
+
+    @Test
+    fun `a reading from the next station names the stale nearest one and says why`() {
+        val stale = StaleStation("KLOU", "Louisville, Bowman Field", Instant.parse("2026-12-07T05:30:00Z"))
+        val reading =
+            snapshot.copy(stationId = "KSDF", stationName = "Louisville International Airport", staleStation = stale)
+        val detail =
+            Details.ofReadingTime(
+                reading,
+                "9:10 AM",
+                "25 min ago",
+                "9:35 AM",
+                "just now",
+                staleStationLastReport = "12:30 AM · 9 hr ago",
+            )
+        assertEquals(
+            listOf(
+                DetailRow("Observed", "9:10 AM · 25 min ago"),
+                DetailRow("Refreshed", "9:35 AM · just now"),
+                DetailRow("Station", "Louisville International Airport (KSDF)"),
+                DetailRow("Nearest station", "Louisville, Bowman Field (KLOU)"),
+                DetailRow("Its last report", "12:30 AM · 9 hr ago"),
+                DetailRow("Source", "National Weather Service"),
+            ),
+            detail.rows,
+        )
+        assertTrue(detail.body!!.startsWith("The station nearest this place has no recent report"))
+    }
+
+    @Test
+    fun `NWS's forecast standing in is called a forecast, with the station it stands in for`() {
+        // The station could not be read at all: an id, no name, no time.
+        val reading = snapshot.copy(fromForecast = true, staleStation = StaleStation("KLOU"))
+        val detail = Details.ofReadingTime(reading, "9:00 AM", null, "9:35 AM", "just now")
+        assertEquals(
+            listOf(
+                DetailRow("Forecast for", "9:00 AM"),
+                DetailRow("Refreshed", "9:35 AM · just now"),
+                DetailRow("Nearest station", "KLOU"),
+                DetailRow("Its last report", "none received"),
+                DetailRow("Source", "National Weather Service forecast"),
+            ),
+            detail.rows,
+        )
+        assertTrue("not a measurement" in detail.body!!)
+        assertFalse("MET Norway" in detail.body!!)
     }
 }

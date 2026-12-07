@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.widget
 
+import io.raylytics.justmyweather.data.StaleStation
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.view.Conventions
 import kotlinx.datetime.TimeZone
@@ -19,6 +20,14 @@ class ReadingLineTest {
         val now = hour + (20 * 60).seconds
         assertEquals("Forecast for 8:00 PM · MET Norway", readingLine(forecast, zone, now, wide = true, Conventions.US))
         assertEquals("Forecast for 8:00 PM", readingLine(forecast, zone, now, wide = false, Conventions.US))
+    }
+
+    @Test
+    fun `NWS's forecast standing in for a stale station is credited to NWS, not MET Norway`() {
+        val standIn = forecast.copy(staleStation = StaleStation("KLOU"))
+        val now = hour + (20 * 60).seconds
+        assertEquals("Forecast for 8:00 PM · NWS", readingLine(standIn, zone, now, wide = true, Conventions.US))
+        assertEquals("Forecast for 8:00 PM", readingLine(standIn, zone, now, wide = false, Conventions.US))
     }
 
     @Test
