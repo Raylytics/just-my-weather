@@ -44,6 +44,27 @@ A version that reaches both stores gets an entry in each.
 
 # iOS (App Store)
 
+## 0.5.1 — build 9, TestFlight 2026-12-07
+
+Delivery 1aa98d4c-e417-428e-a53e-bbad0b0f07c5, cut from main at c71e5c6
+with Evan's go-ahead ("Cut and upload build 9", after he had checked
+Android build 23), for internal TestFlight testing only; nothing submitted
+for review. The same code as Android build 23. verify.sh passed in the cut
+(691 tests), with :shared:allTests; App Store Connect validation passed
+before the upload.
+
+Before the cut, on the iOS 27 simulator (iPhone 16): the Maestro suite ran
+at 8e5d375, 13 of 14 passing; 09-support failed once on "Submit an idea"
+and passed when rerun alone (not investigated). After 85fba5c, 06-arrange
+ran clean and a real-touch check confirmed that a drag from inside a
+tile's corner moves it and a drag from the dot resizes it. The full suite
+was not rerun on c71e5c6.
+
+Over build 8: a reading older than two hours gives way to the next
+station still reporting or the forecast for the hour (#33); the Vs.
+yesterday rows sit on one baseline and the resize handle is kept to its
+dot (#35).
+
 ## 0.5.1 — build 8, TestFlight 2026-12-04
 
 Delivery 358f0423-0c2d-464f-b462-53ef3b83fa63, cut from main at 7ead909
