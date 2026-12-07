@@ -210,6 +210,65 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 23, Play internal 2026-12-07
+
+Cut at Evan's request ("get the android build 23 for me to verify all
+good before ios test cut"), internal track only. Built from the head of
+#35 at 85fba5c: build 22 plus the two glance fixes below. CI, Maestro
+included, was green on 85fba5c. verify.sh passed in the cut (691 tests).
+Uploaded bundle 33,574,561 bytes.
+
+Settings: no persisted state changed since build 22.
+
+No What's new note: bug fixes.
+
+Tester notes: "0.5.1 test build 23: in the Vs. yesterday tile the change
+values now line up with today's temperatures. While arranging, only the
+dot on a tile's corner (and a thumb's width around it) resizes the tile;
+the rest of the tile moves it."
+
+### Fixed
+- The Vs. yesterday tile's change values sat a few pixels under the
+  temperatures beside them, their rows further apart (Pixel 9). The
+  table's cells are now set by row on one baseline (`TableGeometry`,
+  just-my-weather-7gp4).
+- While arranging, a press well inside a tile's bottom-right corner
+  resized it instead of moving it: the handle took 40 dp of the corner.
+  A drag is now judged by where the finger landed and the handle is a
+  40 dp square centred on its dot (just-my-weather-0r3f).
+
+## 0.5.1 — versionCode 22, Play internal 2026-12-07
+
+Cut with Evan's go-ahead ("merge and go ahead on the version cut"),
+internal track only. Built from main at f309c00: build 21 plus #33, the
+stale-station fix (just-my-weather-02ee). CI, Maestro included, was green
+on #33 at 8326afb, the same tree as f309c00. verify.sh passed in the cut
+(682 tests). Uploaded bundle 33,568,680 bytes.
+
+Settings: #33 adds three defaulted fields (`staleStation*`) to the
+remembered reading and the widget data, unwritten for an ordinary
+reading; `PreferencesCompatibilityTest` is green on the 0.3.1 and 0.4.1
+fixtures. No new fixture and no upgrade check for this cut: the upgrade
+check over 0.4.1 is due again before a production promote.
+
+No What's new note: a bug fix.
+
+Tester notes: "0.5.1 test build 22: when the nearest weather station
+stops reporting, the reading now comes from the next station that is
+still reporting, or from the forecast for the hour (shown as a forecast),
+instead of an hours-old temperature. Tap the line under the temperature
+to see which station was used."
+
+### Fixed
+- The glance, widgets, alerts and the Gadgetbridge hand-off showed the
+  nearest station's latest observation however old it was (Louisville,
+  2026-12-07: KLOU silent since 12:30 AM, 52°F on the glance at 8:35 AM
+  against a forecast of 38°F). A reading over two hours old now gives way
+  to the next of two stations still reporting, else to NWS's forecast for
+  the hour, worded "Forecast for … · NWS" (`data/StandIn`, #33). A station
+  whose request fails is passed over the same way. The reading-time sheet
+  names the station stood in for.
+
 ## 0.5.1 — versionCode 21, Play internal 2026-12-04
 
 Cut with Evan's go-ahead ("apply the build 21 fix and get that to
