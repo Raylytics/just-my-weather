@@ -11,6 +11,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -39,8 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -77,6 +81,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /*
@@ -142,23 +147,28 @@ private val HANDLE_RADIUS = 6.dp
 private val HANDLE_INSET = 3.dp
 
 /**
- * The region around a tile's bottom-right corner that starts a resize instead
- * of a move: this far INSIDE the corner along each edge, and [HANDLE_REACH]
- * outside it. Far bigger than the dot it surrounds: the dot is what to aim
- * at, this is what a thumb actually lands on.
+ * How far from the dot's centre, along each axis, a press still takes the
+ * handle: a 40 dp square centred on the dot, about the smallest thing a thumb
+ * lands on reliably. Everything else on the tile moves it.
+ *
+ * It was once 40 dp inside the corner and 24 dp past it, which on a small
+ * tile was most of its height: a press meant to move the tile resized it
+ * (Evan, 2026-12-07). It had to be that big because a drag was judged by
+ * where it crossed the touch slop, a finger's travel away from the dot. A
+ * drag is now judged by where the finger LANDED (see `pressedAt`), so the
+ * target can be the dot and a thumb's margin around it.
  */
-private val HANDLE_HIT = 40.dp
+private val HANDLE_TOUCH = 20.dp
 
 /**
- * How far past the corner the handle still catches. A drag's start is not the
- * finger's landing point but where it crossed the touch slop, which for a
- * growing drag is down-and-right of the dot — outside the tile — by the slop
- * plus whatever a fast finger covered in the frame that crossed it. Verified
- * on-device: with only half a gap of reach, a grow from the dot missed and
- * was taken for a move. The cost is a thin strip of the neighbour's corner
- * that resizes this tile instead of moving that one.
+ * Whether a press at [press] is on the resize handle of the tile at [tile]:
+ * within [reach] of the dot's centre along each axis. The dot sits [inset]
+ * inside the tile's bottom-right corner. The square reaches a little past
+ * the corner, into the gap and the edge of a neighbour, because the dot is
+ * on the corner and a thumb aimed at it lands either side.
  */
-private val HANDLE_REACH = 24.dp
+internal fun pressIsOnHandle(press: Offset, tile: Rect, inset: Float, reach: Float): Boolean =
+    abs(press.x - (tile.right - inset)) <= reach && abs(press.y - (tile.bottom - inset)) <= reach
 
 /**
  * How a tile lifts, settles and slides: a firm spring with no bounce. Quick
@@ -244,8 +254,8 @@ fun ModuleGrid(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val gapPx = with(density) { spec.moduleGap.toPx() }
-    val handleHitPx = with(density) { HANDLE_HIT.toPx() }
-    val handleReachPx = with(density) { HANDLE_REACH.toPx() }
+    val handleInsetPx = with(density) { HANDLE_INSET.toPx() }
+    val handleTouchPx = with(density) { HANDLE_TOUCH.toPx() }
 
     // The gesture coroutines below live in pointerInput(Unit) — never
     // restarted, so they cannot lose a gesture — which means everything they
@@ -273,6 +283,10 @@ fun ModuleGrid(
     // from where it is now would then change the answer under a still finger.
     var resizeOrigin by remember { mutableStateOf(Offset.Zero) }
     var dragPosition by remember { mutableStateOf(Offset.Zero) }
+    // Where the finger landed, in root coordinates. A drag is reported from
+    // where it crossed the touch slop, which is already a finger's travel
+    // from the press; what the user aimed at is the press.
+    var pressedAt by remember { mutableStateOf(Offset.Unspecified) }
     val bounds = remember { mutableStateMapOf<ModuleKey, Rect>() }
     var gridCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // Where each tile last sat, in the GRID's frame rather than the window's:
@@ -323,25 +337,26 @@ fun ModuleGrid(
     fun tileAt(rootPos: Offset): ModuleKey? =
         currentModules.firstOrNull { bounds[it.module]?.contains(rootPos) == true }?.module
 
-    /** The tile whose corner handle is under [rootPos], if any: inside the
-     * corner by [HANDLE_HIT], past it by [HANDLE_REACH]. A folded tile has
-     * no handle: its cell is not its size, so there is nothing to drag. */
+    /** The tile whose corner handle is under [rootPos], if any: within
+     * [HANDLE_TOUCH] of its dot. A folded tile has no handle: its cell is
+     * not its size, so there is nothing to drag. */
     fun handleAt(rootPos: Offset): ModuleKey? =
         currentModules
             .firstOrNull {
                 if (it.collapsed) return@firstOrNull false
                 val rect = bounds[it.module] ?: return@firstOrNull false
-                rootPos.x in (rect.right - handleHitPx)..(rect.right + handleReachPx) &&
-                    rootPos.y in (rect.bottom - handleHitPx)..(rect.bottom + handleReachPx)
+                pressIsOnHandle(rootPos, rect, inset = handleInsetPx, reach = handleTouchPx)
             }?.module
 
-    /** What a drag starting at [rootPos] would do, and to which tile — or null
-     * off every tile. The handle is only live while arranging: outside the
-     * mode there is no handle to see, so a hold on a corner is a hold on the
-     * tile. */
+    /** What a drag reported at [rootPos] would do, and to which tile — or
+     * null off every tile. Judged by where the finger landed, when that is
+     * known, not by where the drag was first reported. The handle is only
+     * live while arranging: outside the mode there is no handle to see, so a
+     * hold on a corner is a hold on the tile. */
     fun dragAt(rootPos: Offset): Pair<ModuleKey, DragKind>? {
-        if (isArranging) handleAt(rootPos)?.let { return it to DragKind.RESIZE }
-        return tileAt(rootPos)?.let { it to DragKind.MOVE }
+        val aimedAt = pressedAt.takeIf { it.isSpecified } ?: rootPos
+        if (isArranging) handleAt(aimedAt)?.let { return it to DragKind.RESIZE }
+        return tileAt(aimedAt)?.let { it to DragKind.MOVE }
     }
 
     /** Claim the drag for [owner], or return false if someone else has it. */
@@ -483,6 +498,15 @@ fun ModuleGrid(
             modifier
                 .widthIn(max = GRID_MAX_WIDTH)
                 .onGloballyPositioned { gridCoords = it }
+                // Notes where each gesture's first finger lands, for dragAt.
+                // On the initial pass and consuming nothing: it only looks,
+                // before the detectors below and the tiles' own clickables.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        pressedAt = toRoot(down.position)
+                    }
+                }
                 .pointerInput(Unit) {
                     // One detector for both modes: outside arrange mode the
                     // long-press starts the wiggle AND flows straight into the
