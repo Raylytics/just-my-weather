@@ -210,6 +210,33 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.1 — versionCode 23, Play internal 2026-12-07
+
+Cut at Evan's request ("get the android build 23 for me to verify all
+good before ios test cut"), internal track only. Built from the head of
+#35 at 85fba5c: build 22 plus the two glance fixes below. CI, Maestro
+included, was green on 85fba5c. verify.sh passed in the cut (691 tests).
+Uploaded bundle 33,574,561 bytes.
+
+Settings: no persisted state changed since build 22.
+
+No What's new note: bug fixes.
+
+Tester notes: "0.5.1 test build 23: in the Vs. yesterday tile the change
+values now line up with today's temperatures. While arranging, only the
+dot on a tile's corner (and a thumb's width around it) resizes the tile;
+the rest of the tile moves it."
+
+### Fixed
+- The Vs. yesterday tile's change values sat a few pixels under the
+  temperatures beside them, their rows further apart (Pixel 9). The
+  table's cells are now set by row on one baseline (`TableGeometry`,
+  just-my-weather-7gp4).
+- While arranging, a press well inside a tile's bottom-right corner
+  resized it instead of moving it: the handle took 40 dp of the corner.
+  A drag is now judged by where the finger landed and the handle is a
+  40 dp square centred on its dot (just-my-weather-0r3f).
+
 ## 0.5.1 — versionCode 22, Play internal 2026-12-07
 
 Cut with Evan's go-ahead ("merge and go ahead on the version cut"),
