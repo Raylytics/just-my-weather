@@ -120,6 +120,14 @@ class HomeViewModelTest {
         var hourly = HOURLY
         var failObservation = false
 
+        /** Nothing answers: the dead network, or NWS down altogether. A
+         * station failing alone no longer fails a reading (the next station
+         * or the forecast stands in), so "the fetch fails" means this. */
+        var offline = false
+
+        /** Fail this many hourly requests, then answer again. */
+        var failHourlyTimes = 0
+
         /** NWS answers /points with "not my territory": the place is abroad. */
         var abroad = false
         var failMet = false
@@ -132,6 +140,10 @@ class HomeViewModelTest {
         var failObservedRange = false
 
         override suspend fun get(url: String, headers: Map<String, String>): HttpResult {
+            if (offline) {
+                if ("/observations/latest" in url) observationFetches++
+                return HttpResult(500, "boom", null)
+            }
             val body =
                 when {
                     "/observations/latest" in url -> {
@@ -160,7 +172,7 @@ class HomeViewModelTest {
                     }
                     url.endsWith("/forecast/hourly") -> {
                         hourlyFetches++
-                        if (failHourly) return HttpResult(500, "boom", null)
+                        if (failHourly || failHourlyTimes-- > 0) return HttpResult(500, "boom", null)
                         hourly
                     }
                     url.endsWith("/forecast") -> {
@@ -291,7 +303,7 @@ class HomeViewModelTest {
         var now = NOW
         val h = harness(clock = { now })
         advanceUntilIdle()
-        h.transport.failObservation = true
+        h.transport.offline = true
         now = NOW + STALE_AFTER
         h.vm.tick()
         advanceUntilIdle()
@@ -364,6 +376,59 @@ class HomeViewModelTest {
         assertEquals(2, h.transport.hourlyFetches)
         assertEquals(before, h.vm.ready().hourly)
         assertNull(h.vm.ready().forecastError)
+    }
+
+    @Test
+    fun `a reading gone stale while refreshes fail gives way to the forecast for the hour`() = runTest(dispatcher) {
+        // Offline since noon with the app open: at 2:15 the noon reading is
+        // no longer the weather, and the hours already held say what is.
+        var now = NOW
+        val h = harness(clock = { now })
+        h.transport.hourly = HOURLY_THREE
+        advanceUntilIdle()
+        assertEquals(68.0, h.vm.ready().snapshot.temperatureF, "the station's reading while it is current")
+
+        h.transport.offline = true
+        now = NOW + 1.hours
+        h.vm.tick()
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().refreshError, "the failure is said")
+        assertEquals(68.0, h.vm.ready().snapshot.temperatureF, "an hour old is still the reading")
+        assertFalse(h.vm.ready().snapshot.fromForecast)
+
+        now = NOW + 2.hours + 10.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        val shown = h.vm.ready().snapshot
+        assertTrue(shown.fromForecast, "now a forecast, and worded as one")
+        assertEquals(74.0, shown.temperatureF, "the 2 PM hour")
+        assertEquals("NWS", shown.forecastSource)
+        assertEquals(Instant.parse("2026-07-31T12:00:00Z"), shown.staleStation?.lastReportAt)
+        assertNotNull(h.vm.ready().refreshError)
+    }
+
+    @Test
+    fun `another place's forecast never stands in for the reading on screen`() = runTest(dispatcher) {
+        // The device has moved and the new place's reading fails while its
+        // forecast loads: the reading still on screen is the old place's,
+        // and the new place's hours must not become its temperature.
+        var now = NOW
+        var place: WeatherLocation? = null
+        val h = harness(clock = { now }, place = { place })
+        h.transport.hourly = HOURLY_THREE
+        advanceUntilIdle()
+
+        h.transport.westLatPrefix = "47.6"
+        place = WeatherLocation(47.6, -122.3, "Seattle, WA")
+        h.transport.failObservation = true
+        h.transport.failHourlyTimes = 1 // the reading's own ask for the hour
+        now = NOW + 2.hours + 10.minutes
+        h.vm.tick()
+        advanceUntilIdle()
+        assertNotNull(h.vm.ready().hourly, "Seattle's hours did load")
+        assertNotNull(h.vm.ready().refreshError)
+        assertFalse(h.vm.ready().snapshot.fromForecast, "and did not replace New York's reading")
+        assertEquals(68.0, h.vm.ready().snapshot.temperatureF)
     }
 
     @Test
@@ -748,7 +813,7 @@ class HomeViewModelTest {
             // The offline cold start: the remembered reading is all we have,
             // and the fetch that would have replaced it fails.
             val h = harness(snapshots = snapshots, onSnapshotLoaded = { exports++ })
-            h.transport.failObservation = true
+            h.transport.offline = true
             advanceUntilIdle()
 
             assertEquals(64.0, h.vm.ready().snapshot.temperatureF)
@@ -759,7 +824,7 @@ class HomeViewModelTest {
             assertEquals(0, exports)
 
             // Retrying clears the message and takes the live reading.
-            h.transport.failObservation = false
+            h.transport.offline = false
             h.vm.refresh()
             advanceUntilIdle()
             assertEquals(68.0, h.vm.ready().snapshot.temperatureF)
@@ -791,7 +856,7 @@ class HomeViewModelTest {
             }
 
         val h = harness(snapshots = slowFirstRead)
-        h.transport.failObservation = true
+        h.transport.offline = true
         advanceUntilIdle()
 
         // The seed is still parked, and the fetch has already failed.
@@ -822,7 +887,7 @@ class HomeViewModelTest {
             }
 
         val h = harness(snapshots = store)
-        h.transport.failObservation = true
+        h.transport.offline = true
         advanceUntilIdle()
         assertTrue(h.vm.state.value is HomeUiState.Error) // nothing to show yet
 
@@ -836,7 +901,7 @@ class HomeViewModelTest {
     @Test
     fun `with nothing on screen a failed fetch still shows the error, as before`() = runTest(dispatcher) {
         val h = harness()
-        h.transport.failObservation = true
+        h.transport.offline = true
         advanceUntilIdle()
 
         // No remembered reading to protect, so the error screen is the only
@@ -1091,7 +1156,7 @@ class HomeViewModelTest {
         val snapshots = InMemorySnapshotCache()
         snapshots.put(remembered)
         val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.Sun), snapshots = snapshots)
-        h.transport.failObservation = true
+        h.transport.offline = true
         advanceUntilIdle()
 
         assertNotNull(h.vm.ready().refreshError, "the fetch really did fail")

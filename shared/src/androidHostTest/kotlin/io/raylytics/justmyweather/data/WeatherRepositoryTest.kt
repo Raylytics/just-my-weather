@@ -4,6 +4,7 @@ import io.raylytics.justmyweather.data.metno.MetNoClient
 import io.raylytics.justmyweather.data.nws.HttpResult
 import io.raylytics.justmyweather.data.nws.HttpTransport
 import io.raylytics.justmyweather.data.nws.NwsClient
+import io.raylytics.justmyweather.data.nws.NwsHttpException
 import io.raylytics.justmyweather.data.places.Place
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -34,6 +35,8 @@ class WeatherRepositoryTest {
         /** Each station's latest reading by id; a missing id gets
          * [OBSERVATION], a null fails that station. */
         private val readings: Map<String, String?> = emptyMap(),
+        /** What the hourly forecast answers with; null fails it. */
+        private val hourly: String? = null,
     ) : HttpTransport {
         val requested = mutableListOf<String>()
 
@@ -48,6 +51,7 @@ class WeatherRepositoryTest {
                         val id = url.substringAfter("/stations/").substringBefore("/")
                         if (id in readings) readings[id] ?: return HttpResult(500, "boom", null) else OBSERVATION
                     }
+                    url.endsWith("/forecast/hourly") -> hourly ?: return HttpResult(500, "boom", null)
                     "/alerts/active" in url -> ALERTS
                     url.endsWith("/stations") -> stations ?: return HttpResult(500, "boom", null)
                     "/points/" in url -> points
@@ -111,6 +115,130 @@ class WeatherRepositoryTest {
         repo(noList, cache = cached).load(WeatherLocation.DEFAULT)
         noList.stations = null
         assertEquals("Partly Cloudy", repo(noList, cache = cached).load(WeatherLocation.DEFAULT).conditions)
+    }
+
+    /** Louisville on 2026-12-07: KLOU nearest and silent since 05:30Z. */
+    private val louisvilleStations =
+        """{"features":[${listOf("KLOU", "KSDF", "KJVY", "KBRY").joinToString(",") {
+            """{"properties":{"stationIdentifier":"$it"}}"""
+        }}]}"""
+    private val morning = Instant.parse("2026-12-07T13:35:00Z")
+
+    private fun report(at: String, celsius: Double, name: String? = null) =
+        """{"properties":{"timestamp":"$at",${name?.let { "\"stationName\":\"$it\"," }.orEmpty()}
+            "temperature":{"value":$celsius,"unitCode":"wmoUnit:degC"},"textDescription":"Cloudy"}}"""
+
+    private val silentKlou = report("2026-12-07T05:30:00Z", 11.0, name = "Louisville, Bowman Field")
+
+    @Test
+    fun `a station that has stopped reporting gives way to the next one that still is`() = runTest {
+        val transport =
+            RoutingTransport(
+                stations = louisvilleStations,
+                readings =
+                    mapOf(
+                        "KLOU" to silentKlou,
+                        "KSDF" to report("2026-12-07T13:10:00Z", 6.0, name = "Louisville International Airport"),
+                        "KJVY" to report("2026-12-07T13:15:00Z", 5.0),
+                    ),
+            )
+        val reading = repo(transport, now = morning).load(WeatherLocation.DEFAULT)
+        assertEquals(42.8, reading.temperatureF!!, 0.01, "KSDF's 6 °C, not KLOU's 11 from midnight")
+        assertEquals(Instant.parse("2026-12-07T13:10:00Z"), reading.observedAt)
+        assertEquals("KSDF", reading.stationId)
+        assertEquals("Louisville International Airport", reading.stationName)
+        assertEquals(
+            StaleStation("KLOU", "Louisville, Bowman Field", Instant.parse("2026-12-07T05:30:00Z")),
+            reading.staleStation,
+        )
+        assertTrue(!reading.fromForecast, "a measurement, from a station")
+        assertTrue(transport.requested.none { it.endsWith("/forecast/hourly") }, "no forecast needed")
+    }
+
+    @Test
+    fun `with no station in reach reporting, the reading is NWS's forecast for the hour`() = runTest {
+        val transport =
+            RoutingTransport(
+                stations = louisvilleStations,
+                readings =
+                    mapOf(
+                        "KLOU" to silentKlou,
+                        "KSDF" to report("2026-12-07T04:56:00Z", 12.0),
+                        "KJVY" to null,
+                    ),
+                hourly = LOUISVILLE_HOURLY,
+            )
+        val snapshots = InMemorySnapshotCache()
+        val reading = repo(transport, snapshots = snapshots, now = morning).load(WeatherLocation.DEFAULT)
+        assertTrue(reading.fromForecast)
+        assertEquals("NWS", reading.forecastSource)
+        assertEquals(38.0, reading.temperatureF)
+        assertEquals("Mostly Sunny", reading.conditions)
+        assertEquals(Instant.parse("2026-12-07T13:00:00Z"), reading.observedAt, "8 AM in Louisville")
+        assertNull(reading.pressureInHg, "nothing from midnight rides along")
+        assertEquals("KLOU", reading.staleStation?.id)
+        assertEquals(Instant.parse("2026-12-07T05:30:00Z"), reading.staleStation?.lastReportAt)
+        // And it is what a cold start paints, still marked as NWS's forecast.
+        val remembered = repo(transport, snapshots = snapshots, now = morning).lastReading(WeatherLocation.DEFAULT)
+        assertEquals("NWS", remembered?.forecastSource)
+    }
+
+    @Test
+    fun `a station that cannot be read is passed over the same way`() = runTest {
+        // NWS answering 500 for one station used to fail the whole load.
+        val next =
+            RoutingTransport(
+                stations = louisvilleStations,
+                readings = mapOf("KLOU" to null, "KSDF" to report("2026-12-07T13:10:00Z", 6.0)),
+            )
+        val fromNext = repo(next, now = morning).load(WeatherLocation.DEFAULT)
+        assertEquals("KSDF", fromNext.stationId)
+        assertEquals(StaleStation("KLOU"), fromNext.staleStation)
+
+        val none =
+            RoutingTransport(
+                stations = louisvilleStations,
+                readings = mapOf("KLOU" to null, "KSDF" to null, "KJVY" to null),
+                hourly = LOUISVILLE_HOURLY,
+            )
+        val forecast = repo(none, now = morning).load(WeatherLocation.DEFAULT)
+        assertTrue(forecast.fromForecast)
+        assertEquals(38.0, forecast.temperatureF)
+        assertEquals(WeatherLocation.DEFAULT.label, forecast.locationLabel)
+        assertEquals(StaleStation("KLOU"), forecast.staleStation)
+    }
+
+    @Test
+    fun `a stale reading nothing can replace is still shown, as the station's own`() = runTest {
+        // The forecast fails too (or has no hour for now): the old reading
+        // stands, and states its own age.
+        for (hourly in listOf(null, """{"properties":{"periods":[]}}""")) {
+            val transport =
+                RoutingTransport(
+                    stations = louisvilleStations,
+                    readings = mapOf("KLOU" to silentKlou, "KSDF" to null, "KJVY" to null),
+                    hourly = hourly,
+                )
+            val reading = repo(transport, now = morning).load(WeatherLocation.DEFAULT)
+            assertEquals(51.8, reading.temperatureF!!, 0.01)
+            assertEquals(Instant.parse("2026-12-07T05:30:00Z"), reading.observedAt)
+            assertEquals("KLOU", reading.stationId)
+            assertNull(reading.staleStation, "it IS the nearest station's reading")
+            assertTrue(!reading.fromForecast)
+            assertTrue(transport.requested.any { it.endsWith("/forecast/hourly") }, "the forecast was asked")
+        }
+    }
+
+    @Test
+    fun `with nothing reached at all, the load fails with the station's own error`() = runTest {
+        val transport =
+            RoutingTransport(
+                stations = louisvilleStations,
+                readings = mapOf("KLOU" to null, "KSDF" to null, "KJVY" to null),
+            )
+        val failure = runCatching { repo(transport, now = morning).load(WeatherLocation.DEFAULT) }.exceptionOrNull()
+        assertTrue(failure is NwsHttpException, "$failure")
+        assertTrue("KLOU" in (failure as NwsHttpException).path, failure.path)
     }
 
     @Test
@@ -463,6 +591,16 @@ class WeatherRepositoryTest {
               "severity":"Extreme","headline":"Tornado Warning until 5 PM"}}]}"""
 
         const val STATIONS = """{"features":[{"properties":{"stationIdentifier":"KNYC"}}]}"""
+
+        /** 7, 8 and 9 AM in Louisville (UTC-5) on 2026-12-07. */
+        const val LOUISVILLE_HOURLY =
+            """{"properties":{"periods":[
+            {"startTime":"2026-12-07T07:00:00-05:00","temperature":37,"temperatureUnit":"F","windSpeed":"5 mph",
+              "windDirection":"NW","shortForecast":"Mostly Sunny"},
+            {"startTime":"2026-12-07T08:00:00-05:00","temperature":38,"temperatureUnit":"F","windSpeed":"5 mph",
+              "windDirection":"NW","shortForecast":"Mostly Sunny"},
+            {"startTime":"2026-12-07T09:00:00-05:00","temperature":39,"temperatureUnit":"F","windSpeed":"5 mph",
+              "windDirection":"NW","shortForecast":"Mostly Sunny"}]}}"""
 
         /** Eight six-hour blocks, Oct 11 00Z through Oct 12 18Z. */
         val MET_NO =

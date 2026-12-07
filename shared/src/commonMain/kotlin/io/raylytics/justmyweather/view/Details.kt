@@ -127,12 +127,38 @@ object Details {
         observedAge: String?,
         refreshedTime: String?,
         refreshedAge: String?,
+        /** When [WeatherSnapshot.staleStation] last reported, formatted
+         * ("12:30 AM · 8 hr ago"); null when unknown. */
+        staleStationLastReport: String? = null,
     ): Detail {
         fun timeAndAge(time: String?, age: String?) = listOfNotNull(time, age).joinToString(" · ").ifEmpty { "—" }
         val refreshed = DetailRow("Refreshed", timeAndAge(refreshedTime, refreshedAge))
         val refreshedMeaning =
             "Refreshed is when the app last fetched the weather, at your “Update every” interval. " +
                 "Settings → Advanced → Reading time chooses which of the two the glance shows."
+        // The nearest station, when the reading is not its own (StandIn).
+        val stale = snapshot.staleStation
+        val nearest =
+            stale?.let {
+                listOf(
+                    DetailRow("Nearest station", stationLabel(it.name, it.id) ?: it.id),
+                    DetailRow("Its last report", staleStationLastReport ?: "none received"),
+                )
+            }.orEmpty()
+        if (snapshot.fromForecast && stale != null) {
+            return Detail(
+                title = "Reading time",
+                subtitle = snapshot.locationLabel,
+                rows =
+                    listOf(DetailRow("Forecast for", observedTime ?: "—"), refreshed) +
+                        nearest +
+                        DetailRow("Source", "National Weather Service forecast"),
+                body =
+                    "The weather stations near this place have no recent report, so the reading is the " +
+                        "National Weather Service forecast for the hour, not a measurement. A station's " +
+                        "reading returns as soon as one reports again. " + refreshedMeaning,
+            )
+        }
         if (snapshot.fromForecast) {
             return Detail(
                 title = "Reading time",
@@ -148,11 +174,13 @@ object Details {
                         "not a measurement. " + refreshedMeaning,
             )
         }
-        val station =
-            when {
-                snapshot.stationName != null && snapshot.stationId != null ->
-                    "${snapshot.stationName} (${snapshot.stationId})"
-                else -> snapshot.stationName ?: snapshot.stationId
+        val station = stationLabel(snapshot.stationName, snapshot.stationId)
+        val whose =
+            if (stale == null) {
+                "Observed is when the weather station nearest this place took the reading. "
+            } else {
+                "The station nearest this place has no recent report, so the reading is from the next " +
+                    "nearest one that is reporting. Observed is when that station took it. "
             }
         return Detail(
             title = "Reading time",
@@ -162,15 +190,18 @@ object Details {
                     DetailRow("Observed", timeAndAge(observedTime, observedAge)),
                     refreshed,
                     station?.let { DetailRow("Station", it) },
-                    DetailRow("Source", "National Weather Service"),
-                ),
+                ) + nearest + DetailRow("Source", "National Weather Service"),
             body =
-                "Observed is when the weather station nearest this place took the reading. Stations report " +
+                whose + "Stations report " +
                     "on their own schedule, often hourly, so this time can stay put across several refreshes. " +
                     "When the station leaves a value out, the next nearest stations fill it in. " +
                     refreshedMeaning,
         )
     }
+
+    /** "Louisville, Bowman Field (KLOU)", or whichever half is known. */
+    private fun stationLabel(name: String?, id: String?): String? =
+        if (name != null && id != null) "$name ($id)" else name ?: id
 
     private fun ofObservation(
         module: ModuleValue,
@@ -182,7 +213,7 @@ object Details {
         val fields = WeatherField.entries.sortedBy { if (it == tapped) 0 else 1 }
         val observed =
             snapshot.observedAt?.let { ReadingHeading.of(snapshot.fromForecast, conventions.clock(it, zone)) }
-        val source = ReadingHeading.FORECAST_SOURCE.takeIf { snapshot.fromForecast }
+        val source = snapshot.forecastSource
         return Detail(
             title = module.label,
             subtitle = listOfNotNull(observed, source, snapshot.locationLabel).joinToString(" · "),

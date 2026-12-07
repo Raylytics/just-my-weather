@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.widget
 
+import io.raylytics.justmyweather.data.StaleStation
 import io.raylytics.justmyweather.data.WeatherLocation
 import io.raylytics.justmyweather.data.WeatherSnapshot
 import io.raylytics.justmyweather.data.metno.ExtendedDay
@@ -49,6 +50,12 @@ object WidgetDataCodec {
         val fromForecast: Boolean = false,
         val dewpointF: Double? = null,
         val visibilityMi: Double? = null,
+        // The nearest station a stand-in reading replaced (StaleStation):
+        // what tells NWS's forecast for the hour from MET Norway's. All
+        // null, and so unwritten, for an ordinary reading.
+        val staleStationId: String? = null,
+        val staleStationName: String? = null,
+        val staleStationLastReportEpochMillis: Long? = null,
     )
 
     @Serializable
@@ -212,6 +219,9 @@ object WidgetDataCodec {
             fromForecast = fromForecast,
             dewpointF = dewpointF,
             visibilityMi = visibilityMi,
+            staleStationId = staleStation?.id,
+            staleStationName = staleStation?.name,
+            staleStationLastReportEpochMillis = staleStation?.lastReportAt?.toEpochMilliseconds(),
         )
 
     private fun StoredSnapshot.restored() =
@@ -230,6 +240,14 @@ object WidgetDataCodec {
             fromForecast = fromForecast,
             dewpointF = dewpointF,
             visibilityMi = visibilityMi,
+            staleStation =
+                staleStationId?.let { id ->
+                    StaleStation(
+                        id = id,
+                        name = staleStationName,
+                        lastReportAt = staleStationLastReportEpochMillis?.let(Instant::fromEpochMilliseconds),
+                    )
+                },
         )
 
     private fun ForecastPoint.stored() =
