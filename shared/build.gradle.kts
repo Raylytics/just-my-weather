@@ -51,7 +51,7 @@ kotlin {
         }
         commonMain.dependencies {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             // Multiplatform since 1.1: the settings stores compile here unchanged,
             // so Android keeps the very same keys and file it shipped with.
             api("androidx.datastore:datastore-preferences-core:1.3.0")
@@ -63,12 +63,12 @@ kotlin {
             // The UI. Compose Multiplatform 1.11.1 is androidx Compose 1.11.2 /
             // Material 3 1.4.0 on Android — the versions the app's BOM pins
             // (just-my-weather-nyt.1), so Android draws with exactly what it did.
-            api("org.jetbrains.compose.runtime:runtime:1.12.2")
-            api("org.jetbrains.compose.foundation:foundation:1.12.2")
-            api("org.jetbrains.compose.ui:ui:1.12.2")
-            api("org.jetbrains.compose.material3:material3:1.9.0")
-            implementation("org.jetbrains.compose.ui:ui-backhandler:1.12.2")
-            implementation("org.jetbrains.compose.components:components-resources:1.12.2")
+            api("org.jetbrains.compose.runtime:runtime:1.13.0")
+            api("org.jetbrains.compose.foundation:foundation:1.13.0")
+            api("org.jetbrains.compose.ui:ui:1.13.0")
+            api("org.jetbrains.compose.material3:material3:1.13.0")
+            implementation("org.jetbrains.compose.ui:ui-backhandler:1.13.0")
+            implementation("org.jetbrains.compose.components:components-resources:1.13.0")
             api("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
             api("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
         }
@@ -86,7 +86,7 @@ kotlin {
             implementation("org.junit.jupiter:junit-jupiter-params:6.1.3")
             runtimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
             runtimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")
-            implementation("org.mockito:mockito-core:5.24.0")
+            implementation("org.mockito:mockito-core:5.25.0")
             implementation("org.mockito.kotlin:mockito-kotlin:6.4.0")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
         }
