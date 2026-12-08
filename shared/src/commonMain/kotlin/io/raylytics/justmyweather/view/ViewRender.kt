@@ -7,6 +7,7 @@ import io.raylytics.justmyweather.data.metno.ExtendedDay
 import io.raylytics.justmyweather.data.nws.DailyPeriod
 import io.raylytics.justmyweather.data.nws.ForecastPoint
 import kotlinx.datetime.TimeZone
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * What a module actually has to draw.
@@ -36,6 +37,10 @@ sealed interface ModuleContent {
         /** The column of signed changes ("↑5°", "↓3°"), drawn in the rise and
          * fall colours; null for a table with none. */
         val changeColumn: Int? = null,
+        /** A short name per row ("H", "L") that stands in for the first
+         * column in a one-cell tile; null for a table that drops its names
+         * there. */
+        val shortNames: List<StringResource>? = null,
     ) : ModuleContent
 
     /**
@@ -224,6 +229,7 @@ private fun ViewConfig.moduleValue(
                                 rows = it,
                                 text = VsYesterday.format(forecast.vsYesterday, conventions),
                                 changeColumn = VsYesterday.CHANGE_COLUMN,
+                                shortNames = VsYesterday.shortNames,
                             )
                         }
                         ?: ModuleContent.Reading("—")

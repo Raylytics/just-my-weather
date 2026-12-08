@@ -76,4 +76,37 @@ class TableGeometryTest {
         assertEquals(0, g.width)
         assertEquals(0, g.height)
     }
+
+    @Test
+    fun `the gap after the first column can be its own`() {
+        // H | 45° | ↓22°  with the letter held closer to its value.
+        val g =
+            TableGeometry.of(
+                columns = 3,
+                widths = listOf(20, 40, 58, 18, 38, 60),
+                baselines = baselines,
+                baseline = 30,
+                rowPitch = 37,
+                gap = 12,
+                firstGap = 6,
+                startAligned = setOf(0),
+            )
+        assertEquals(listOf(0, 26, 80), g.x.take(3), "20 + 6, then 40 + 12; the change ends at the right edge")
+        assertEquals(20 + 6 + 40 + 12 + 60, g.width)
+    }
+
+    @Test
+    fun `a one-cell tile draws a letter in place of each row's name`() {
+        val rows = listOf(listOf("High", "45°", "↓22°"), listOf("Low", "28°", "↓24°"))
+        assertEquals(rows, tableCells(rows, showNames = true, shortNames = listOf("H", "L")))
+        assertEquals(
+            listOf(listOf("H", "45°", "↓22°"), listOf("L", "28°", "↓24°")),
+            tableCells(rows, showNames = false, shortNames = listOf("H", "L")),
+        )
+        assertEquals(
+            listOf(listOf("45°", "↓22°"), listOf("28°", "↓24°")),
+            tableCells(rows, showNames = false, shortNames = null),
+            "a table with no short names drops the column",
+        )
+    }
 }

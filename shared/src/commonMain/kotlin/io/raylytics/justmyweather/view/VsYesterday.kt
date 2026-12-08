@@ -1,6 +1,10 @@
 package io.raylytics.justmyweather.view
 
 import io.raylytics.justmyweather.data.DayComparison
+import io.raylytics.justmyweather.resources.Res
+import io.raylytics.justmyweather.resources.home_vs_yesterday_high_short
+import io.raylytics.justmyweather.resources.home_vs_yesterday_low_short
+import org.jetbrains.compose.resources.StringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -17,11 +21,23 @@ import kotlin.math.roundToInt
  * screen always checks out (68 against 63 reads 5, never a rounded 4.6), and
  * a difference in °C is a °C difference without a separate delta conversion.
  * No change reads a plain 0°, with no arrow. A side with no value reads "—".
- * The tile draws [rows] in columns so the values and changes line up.
+ * The tile draws [rows] in columns so the values and changes line up. One
+ * cell wide it has no room for the names and draws [shortNames] instead:
+ *
+ *     H 68° ↑5°
+ *     L 41° ↓3°
  */
 object VsYesterday {
     /** Which column of [rows] holds the change. */
     const val CHANGE_COLUMN = 2
+
+    /**
+     * A letter for each of [rows], in the same order, for a tile too narrow
+     * for the names. From the string catalog, so a translation supplies its
+     * own letters.
+     */
+    val shortNames: List<StringResource> =
+        listOf(Res.string.home_vs_yesterday_high_short, Res.string.home_vs_yesterday_low_short)
 
     fun format(comparison: DayComparison?, conventions: Conventions): String =
         rows(comparison, conventions)?.joinToString("\n") { row -> row.filter(String::isNotEmpty).joinToString(" ") }
