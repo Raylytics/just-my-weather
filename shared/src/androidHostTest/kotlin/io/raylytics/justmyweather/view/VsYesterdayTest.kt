@@ -40,4 +40,10 @@ class VsYesterdayTest {
         assertEquals(listOf(listOf("High", "73°", "0°"), listOf("Low", "55°", "↑6°")), rows)
         assertEquals(null, VsYesterday.rows(null, Conventions.US))
     }
+
+    @Test
+    fun `there is a short name for every row`() {
+        val c = DayComparison(DayRange(today, 73.0, 55.0), DayRange(yesterday, 73.0, 49.0))
+        assertEquals(VsYesterday.rows(c, Conventions.US)?.size, VsYesterday.shortNames.size)
+    }
 }

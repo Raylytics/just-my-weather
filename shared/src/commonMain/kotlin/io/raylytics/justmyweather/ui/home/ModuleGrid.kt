@@ -1046,9 +1046,10 @@ private fun ModuleTile(
                         rows = content.rows,
                         text = content.text,
                         changeColumn = content.changeColumn,
-                        // One cell wide has no room for the names; the
-                        // rows' order (high over low) says which is which.
+                        // One cell wide has no room for the names: a
+                        // letter each ("H", "L") stands in for them.
                         showNames = module.size.columns > 1,
+                        shortNames = content.shortNames?.map { stringResource(it) },
                     )
                 // Handled above: the forecast takes the whole shell.
                 is ModuleContent.Forecast -> Unit
