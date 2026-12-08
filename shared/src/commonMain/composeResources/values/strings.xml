@@ -39,6 +39,9 @@
     <string name="home_shorter">Shorter</string>
     <string name="home_taller">Taller</string>
     <string name="home_try_again">Try again</string>
+    <!-- One letter each, for the Vs. yesterday tile at its smallest: the day's high and its low. -->
+    <string name="home_vs_yesterday_high_short">H</string>
+    <string name="home_vs_yesterday_low_short">L</string>
     <string name="home_wider">Wider</string>
     <!-- forecast -->
     <string name="forecast_dew">Dew %1$s</string>

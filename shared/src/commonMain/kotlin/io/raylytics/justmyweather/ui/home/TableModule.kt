@@ -25,12 +25,13 @@ import kotlin.math.roundToInt
 /**
  * A table module's rows, in columns.
  *
- * [showNames] false drops the first column (the names), for a one-cell tile
- * where the rows' order says which is which. Cells in [changeColumn] that
+ * [showNames] false is a one-cell tile, with no room for the names: the
+ * first column becomes [shortNames], a letter per row ("H", "L"), or is
+ * dropped when there are none. Cells in [changeColumn] that
  * start with an arrow are drawn in the rise colour (the accent) or the fall
  * colour (the scheme's tertiary, see ui/theme fallColor).
  *
- * With names: the first column (the names) aligned
+ * With names, long or short: the first column (the names) aligned
  * to the start in the quieter colour, every other column aligned to the end
  * so digits stack under digits. Each column is as wide as its widest cell.
  *
@@ -54,10 +55,12 @@ internal fun TableModuleContent(
     text: String,
     changeColumn: Int? = null,
     showNames: Boolean = true,
+    shortNames: List<String>? = null,
 ) {
     if (rows.isEmpty()) return
-    val first = if (showNames) 0 else 1
-    val cells = rows.map { it.drop(first) }
+    val named = showNames || shortNames != null
+    val first = if (named) 0 else 1
+    val cells = tableCells(rows, showNames, shortNames)
     val columns = cells.maxOfOrNull { it.size } ?: return
     if (columns == 0) return
     val change = changeColumn?.minus(first)
@@ -79,8 +82,12 @@ internal fun TableModuleContent(
         // What the table measures at the ceiling size: each column as wide as
         // its widest cell, plus the gaps. Text width scales with font size,
         // so one measurement says how far to shrink.
-        // Gaps as the Row will place them (each rounded to whole px).
-        val gaps = with(density) { COLUMN_GAP.roundToPx() * (columns - 1).toFloat() }
+        // Gaps as the layout will place them (each rounded to whole px). A
+        // letter needs less air after it than a word, and a one-cell tile
+        // has none to spare: every pixel of gap is taken from the text size.
+        val gap = with(density) { COLUMN_GAP.roundToPx() }
+        val firstGap = if (named && !showNames) with(density) { SHORT_NAME_GAP.roundToPx() } else gap
+        val gaps = if (columns > 1) (firstGap + gap * (columns - 2)).toFloat() else 0f
         val naturalWidth =
             (0 until columns).sumOf { column ->
                 cells.maxOf { row -> measurer.measure(row.getOrElse(column) { "" }, ceiling).size.width }.toDouble()
@@ -102,7 +109,6 @@ internal fun TableModuleContent(
         // row is set on, whatever a fallback glyph does to one cell's own.
         val baseline = measurer.measure("0", style).firstBaseline.roundToInt()
         val rowPitch = with(density) { (fontSize.toPx() * LINE_HEIGHT).roundToInt() }
-        val gap = with(density) { COLUMN_GAP.roundToPx() }
         Layout(
             modifier = Modifier.clearAndSetSemantics { contentDescription = text },
             content = {
@@ -110,7 +116,7 @@ internal fun TableModuleContent(
                 cells.forEach { row ->
                     for (column in 0 until columns) {
                         val cell = row.getOrElse(column) { "" }
-                        val name = showNames && column == 0
+                        val name = named && column == 0
                         Text(
                             text = cell,
                             style = style,
@@ -143,7 +149,8 @@ internal fun TableModuleContent(
                     baseline = baseline,
                     rowPitch = rowPitch,
                     gap = gap,
-                    startAligned = if (showNames) setOf(0) else emptySet(),
+                    firstGap = firstGap,
+                    startAligned = if (named) setOf(0) else emptySet(),
                 )
             layout(geometry.width, geometry.height) {
                 placeables.forEachIndexed { index, placeable ->
@@ -153,6 +160,18 @@ internal fun TableModuleContent(
         }
     }
 }
+
+/**
+ * The cells a table tile draws. With [showNames], every row as given.
+ * Without, each row's first cell (its name) is swapped for its short name,
+ * or dropped when the table has no [shortNames].
+ */
+internal fun tableCells(rows: List<List<String>>, showNames: Boolean, shortNames: List<String>?): List<List<String>> =
+    when {
+        showNames -> rows
+        shortNames != null -> rows.mapIndexed { index, row -> listOf(shortNames.getOrElse(index) { "" }) + row.drop(1) }
+        else -> rows.map { it.drop(1) }
+    }
 
 /**
  * Where each cell of a table goes. Pure, so the alignment is settled on the
@@ -175,7 +194,8 @@ internal class TableGeometry(
          * within its [rowPitch]: a cell whose own is deeper (a taller
          * fallback glyph) is raised by the difference, so its text still
          * sits on the row's line. Columns in [startAligned] align to the
-         * start, the rest to the end.
+         * start, the rest to the end. [gap] separates the columns, except
+         * that [firstGap] follows the first one.
          */
         fun of(
             columns: Int,
@@ -184,6 +204,7 @@ internal class TableGeometry(
             baseline: Int,
             rowPitch: Int,
             gap: Int,
+            firstGap: Int = gap,
             startAligned: Set<Int> = emptySet(),
         ): TableGeometry {
             val rows = if (columns == 0) 0 else widths.size / columns
@@ -191,7 +212,8 @@ internal class TableGeometry(
                 (0 until rows).maxOfOrNull { r -> widths[r * columns + c] }
                     ?: 0
             }
-            val columnStarts = columnWidths.runningFold(0) { x, w -> x + w + gap }
+            val gapAfter = { column: Int -> if (column == 0) firstGap else gap }
+            val columnStarts = columnWidths.indices.runningFold(0) { x, c -> x + columnWidths[c] + gapAfter(c) }
             val x =
                 widths.indices.map { i ->
                     val column = i % columns
@@ -200,7 +222,7 @@ internal class TableGeometry(
                 }
             val y = widths.indices.map { i -> (i / columns) * rowPitch + baseline - (baselines[i] ?: baseline) }
             return TableGeometry(
-                width = columnWidths.sum() + gap * (columns - 1).coerceAtLeast(0),
+                width = columnWidths.sum() + (0 until columns - 1).sumOf(gapAfter),
                 height = rows * rowPitch,
                 x = x,
                 y = y,
@@ -217,6 +239,9 @@ private const val LINE_HEIGHT = 1.2f
 private const val TEXT_ACCENT_BLEND = 0.45f
 
 private val COLUMN_GAP = 12.dp
+
+/** The gap after a one-letter name ("H", "L"), in a one-cell tile. */
+private val SHORT_NAME_GAP = 6.dp
 
 /** Pixels kept free when the width sets the size, for per-cell rounding. */
 private const val WIDTH_SLACK_PX = 3f
