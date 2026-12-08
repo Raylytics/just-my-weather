@@ -231,6 +231,41 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.2 — versionCode 24, Play internal 2026-12-08
+
+Cut at Evan's request ("get the android test build to internal"),
+internal track only. Built from main at ff8feac: 0.5.1 build 23 plus #37,
+the Vs. yesterday fix below. 0.5.1 is in production and frozen, so this
+build opens 0.5.2. CI, Maestro included, was green on ff8feac. verify.sh
+passed in the cut (698 tests). Uploaded bundle 33,660,498 bytes.
+
+Settings: #37 changes no persisted state (what the station has measured
+today is kept in memory only); `PreferencesCompatibilityTest` is green on
+the 0.3.1 and 0.4.1 fixtures. No new fixture and no upgrade check for
+this cut: the upgrade check over 0.5.1 is due before a production
+promote.
+
+No What's new note: a bug fix.
+
+Tester notes: "0.5.2 test build 24: in the Vs. yesterday tile, today's
+High and Low now count what the nearest station has already measured
+today. A high from earlier in the day still shows after it has cooled
+off, and a low the morning already reached shows instead of a milder
+forecast."
+
+### Fixed
+- The Vs. yesterday tile's High for today was the NWS daytime forecast,
+  which on a day that cools from midnight on is close to the current
+  temperature (Louisville, 2026-12-07: 55°F just after midnight, the
+  tile showing the afternoon's forecast). Today's range is now the
+  forecast widened by what the nearest station has measured so far
+  today, high and low; the details sheet says "measured so far" for a
+  value that came from the station (just-my-weather-cnpq, #37).
+
+### Known issues
+- The widening never narrows: a forecast high the day never reached
+  still shows through the evening (just-my-weather-6xzv).
+
 ## 0.5.1 — versionCode 23, Play production 2026-12-07 (internal the same day)
 
 Cut at Evan's request ("get the android build 23 for me to verify all
