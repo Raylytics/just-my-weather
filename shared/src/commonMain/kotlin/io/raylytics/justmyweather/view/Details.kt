@@ -103,15 +103,19 @@ object Details {
                     ),
                     DetailRow("High yesterday${source(yesterday)}", conventions.degrees(yesterday?.highF)),
                     DetailRow("High change", changes?.getOrNull(0)?.getOrNull(2)?.ifEmpty { "—" } ?: "—"),
-                    DetailRow("Low today${source(today)}", conventions.degrees(today?.lowF)),
+                    DetailRow(
+                        "Low today${source(today, soFar = comparison?.todayLowSoFar == true)}",
+                        conventions.degrees(today?.lowF),
+                    ),
                     DetailRow("Low yesterday${source(yesterday)}", conventions.degrees(yesterday?.lowF)),
                     DetailRow("Low change", changes?.getOrNull(1)?.getOrNull(2)?.ifEmpty { "—" } ?: "—"),
                 ),
             body =
-                "Today is the National Weather Service forecast for this place; once the forecast no longer " +
-                    "lists today, its high is the warmest the nearest station has measured so far. Yesterday " +
-                    "is what that station measured, or, where it has no record, the forecast the app kept " +
-                    "for it. Outside the US yesterday is always the kept forecast.",
+                "Today is the National Weather Service forecast for this place, widened by what the nearest " +
+                    "station has measured so far today: a high the day has already passed, or a low it has " +
+                    "already dipped to, counts even when the forecast for the hours left says otherwise. " +
+                    "Yesterday is what that station measured, or, where it has no record, the forecast the " +
+                    "app kept for it. Outside the US both days are forecasts.",
         )
     }
 

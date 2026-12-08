@@ -5,8 +5,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The vs. yesterday module's text: today's forecast high and low, each with
- * how far it is from yesterday's.
+ * The vs. yesterday module's text: today's high and low (the forecast,
+ * widened by what the station has measured so far), each with how far it is
+ * from yesterday's.
  *
  *     High 68° ↑5°
  *     Low 41° ↓3°

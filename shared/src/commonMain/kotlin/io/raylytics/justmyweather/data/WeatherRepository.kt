@@ -23,6 +23,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 /** How many stations behind the nearest one may fill its gaps, or take its
@@ -30,6 +31,14 @@ import kotlin.time.Instant
  * backyard station or two, few enough that a reading costs at most two more
  * requests. */
 private const val MAX_BACKUP_STATIONS = 2
+
+/**
+ * How far back of the last report counted a top-up of today's measured range
+ * asks again ([WeatherRepository.loadMeasuredSoFar]). NWS publishes a report
+ * some minutes after its own timestamp, and now and then out of order, so
+ * one that arrived late would otherwise fall before the next request.
+ */
+private val LATE_REPORTS = 2.hours
 
 /** A place to show weather for: a coordinate plus a human label. */
 data class WeatherLocation(
@@ -282,17 +291,30 @@ class WeatherRepository(
     }
 
     /**
-     * The warmest the place's station has measured on [date] up to [now], in
-     * [zone]'s calendar: today's high once the forecast has stopped giving
-     * one (NWS drops "Today" in the evening). Null abroad or with no reports.
+     * The warmest and coolest the place's station has measured on [date] up
+     * to [now], in [zone]'s calendar: what today's forecast range is widened
+     * by ([DayComparison.widenedBy]). Null abroad or with no reports; a
+     * failed fetch throws.
+     *
+     * [known] is what an earlier call gave for this place and day. With it,
+     * only the reports since are asked for (a busy station posts one every
+     * five minutes, and a day of them is a few hundred kilobytes), reaching
+     * [LATE_REPORTS] back for any that NWS published late.
      */
-    suspend fun loadHighSoFar(location: WeatherLocation, date: LocalDate, zone: TimeZone, now: Instant): Double? {
+    suspend fun loadMeasuredSoFar(
+        location: WeatherLocation,
+        date: LocalDate,
+        zone: TimeZone,
+        now: Instant,
+        known: MeasuredSoFar? = null,
+    ): MeasuredSoFar? {
         val resolved = resolve(location) as? ResolvedPoint.Nws ?: return null
-        val start = date.atStartOfDayIn(zone)
-        if (now <= start) return null
-        return nws.getObservedTemperatures(resolved.point.observationStationId, start, now).maxOfOrNull {
-            it.temperatureF
-        }
+        val dayStart = date.atStartOfDayIn(zone)
+        if (now <= dayStart) return null
+        val earlier = known?.takeIf { it.date == date }
+        val since = earlier?.let { maxOf(dayStart, it.through - LATE_REPORTS) } ?: dayStart
+        val readings = nws.getObservedTemperatures(resolved.point.observationStationId, since, now)
+        return earlier?.add(readings) ?: MeasuredSoFar.of(date, readings)
     }
 
     /** MET Norway's daily forecast for [location], or empty with no extended

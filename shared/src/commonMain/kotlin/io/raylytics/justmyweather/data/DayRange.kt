@@ -8,6 +8,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 /**
  * One day's forecast high and low at a place, in °F (canonical, like every
@@ -44,9 +45,83 @@ data class DayComparison(
     val today: DayRange,
     val yesterday: DayRange?,
     /** Today's high is the warmest the station has measured so far, not a
-     * forecast: by the evening NWS lists no "Today" to take one from. */
+     * forecast ([widenedBy]). */
     val todayHighSoFar: Boolean = false,
-)
+    /** Today's low is the coolest the station has measured so far. */
+    val todayLowSoFar: Boolean = false,
+) {
+    /**
+     * This comparison, with today's range stretched to take in what the
+     * station has measured [soFar] today.
+     *
+     * A forecast says what the hours still ahead should bring, not what the
+     * day has already done. On a day that starts warm and cools (Louisville,
+     * 7 Dec 2026: 55° just after midnight, 36° by the evening) NWS's daytime
+     * high follows the falling afternoon down to about the temperature at
+     * the time, and by the evening NWS lists no "Today" at all. So a
+     * measured value beyond the forecast one takes its place, and fills in
+     * for a forecast that has none. It never narrows the range: a forecast
+     * high the day has not reached yet still stands.
+     *
+     * Unchanged when [soFar] is null or of another day.
+     */
+    fun widenedBy(soFar: MeasuredSoFar?): DayComparison {
+        if (soFar == null || soFar.date != today.date) return this
+        val higher = today.highF?.let { soFar.highF > it } ?: true
+        val lower = today.lowF?.let { soFar.lowF < it } ?: true
+        return copy(
+            today =
+                today.copy(
+                    highF = if (higher) soFar.highF else today.highF,
+                    lowF = if (lower) soFar.lowF else today.lowF,
+                ),
+            todayHighSoFar = higher,
+            todayLowSoFar = lower,
+        )
+    }
+}
+
+/**
+ * The warmest and coolest a station has measured on [date] so far. Not a
+ * [DayRange]: the day is not over, so this is never recorded, only laid over
+ * today's forecast ([DayComparison.widenedBy]).
+ *
+ * [through] is the time of the latest report counted, so the next refresh
+ * asks only for the reports since ([add]) and not the whole day again.
+ */
+data class MeasuredSoFar(
+    val date: LocalDate,
+    val highF: Double,
+    val lowF: Double,
+    val through: Instant,
+) {
+    /** This, with more of the same day's [readings] counted in. */
+    fun add(readings: List<ObservedTemperature>): MeasuredSoFar =
+        if (readings.isEmpty()) {
+            this
+        } else {
+            copy(
+                highF = maxOf(highF, readings.maxOf { it.temperatureF }),
+                lowF = minOf(lowF, readings.minOf { it.temperatureF }),
+                through = maxOf(through, readings.maxOf { it.at }),
+            )
+        }
+
+    companion object {
+        /** From [date]'s [readings] so far, or null when there are none. */
+        fun of(date: LocalDate, readings: List<ObservedTemperature>): MeasuredSoFar? =
+            if (readings.isEmpty()) {
+                null
+            } else {
+                MeasuredSoFar(
+                    date,
+                    highF = readings.maxOf { it.temperatureF },
+                    lowF = readings.minOf { it.temperatureF },
+                    through = readings.maxOf { it.at },
+                )
+            }
+    }
+}
 
 object DayRanges {
     /**

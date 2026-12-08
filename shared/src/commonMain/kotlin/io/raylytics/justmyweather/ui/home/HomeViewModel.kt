@@ -6,6 +6,7 @@ import io.raylytics.justmyweather.alerts.SafetyAlerts
 import io.raylytics.justmyweather.data.DayComparison
 import io.raylytics.justmyweather.data.DayRange
 import io.raylytics.justmyweather.data.DayRangeHistory
+import io.raylytics.justmyweather.data.MeasuredSoFar
 import io.raylytics.justmyweather.data.PointCacheKey
 import io.raylytics.justmyweather.data.StandIn
 import io.raylytics.justmyweather.data.SunDay
@@ -167,8 +168,8 @@ class HomeViewModel(
      * folded is a collapsible module's resting form (HomeUiState.expanded). */
     private val expanded = MutableStateFlow<Set<ModuleKey>>(emptySet())
 
-    /** Today's forecast range against yesterday's, for the vs. yesterday
-     * module; fetched only while that module is on the grid. */
+    /** Today's range against yesterday's, for the vs. yesterday module;
+     * fetched only while that module is on the grid. */
     private val vsYesterday = MutableStateFlow<DayComparison?>(null)
     private var vsYesterdayKey: String? = null
 
@@ -333,7 +334,7 @@ class HomeViewModel(
                 val ranges = runCatching { repository.loadDayRanges(location, placeZone) }.getOrDefault(emptyList())
                 val observed = measuredYesterday(history, key, location)
                 val recorded = runCatching { history.record(key, ranges + listOfNotNull(observed), today) }.getOrNull()
-                val comparison = recorded?.let { withHighSoFar(it, location) }
+                val comparison = recorded?.let { withMeasuredSoFar(it, key, location) }
                 // runCatching also swallows the cancellation a newer load
                 // sends; a cut-short load must publish nothing, not its null.
                 ensureActive()
@@ -342,23 +343,32 @@ class HomeViewModel(
     }
 
     /**
-     * [comparison] with today's high filled from what the station has
-     * measured so far, when the forecast has none: by the evening NWS lists
-     * "Tonight" but no "Today", and a day first seen then has no forecast
-     * high at all. Only in the place's own zone, for the same reason as
-     * [measuredYesterday]; kept in memory, never recorded, since the day is
-     * not over. Best effort: anything missing leaves the dash.
+     * [comparison] with today's range widened by what the station has
+     * measured so far today ([DayComparison.widenedBy] has the why). Only in
+     * the place's own zone, for the same reason as [measuredYesterday]; kept
+     * in memory ([measuredToday]), never recorded, since the day is not
+     * over. Best effort: a failed fetch leaves what earlier ones found, and
+     * with nothing measured the forecast stands as it is.
      */
-    private suspend fun withHighSoFar(comparison: DayComparison, location: WeatherLocation): DayComparison {
-        if (comparison.today.highF != null) return comparison
+    private suspend fun withMeasuredSoFar(
+        comparison: DayComparison,
+        key: String,
+        location: WeatherLocation,
+    ): DayComparison {
         val zone = runCatching { repository.cachedZone(location) }.getOrNull()?.let(::parseZone) ?: return comparison
         val now = clock()
-        if (now.toLocalDateTime(zone).date != comparison.today.date) return comparison
-        val high =
-            runCatching { repository.loadHighSoFar(location, comparison.today.date, zone, now) }.getOrNull()
-                ?: return comparison
-        return comparison.copy(today = comparison.today.copy(highF = high), todayHighSoFar = true)
+        val date = comparison.today.date
+        if (now.toLocalDateTime(zone).date != date) return comparison
+        val known = measuredToday?.takeIf { it.first == key && it.second.date == date }?.second
+        val soFar =
+            runCatching { repository.loadMeasuredSoFar(location, date, zone, now, known) }.getOrDefault(known)
+        if (soFar != null) measuredToday = key to soFar
+        return comparison.widenedBy(soFar)
     }
+
+    /** What [withMeasuredSoFar] last found, and the place it was for: each
+     * refresh then asks the station only for its reports since. */
+    private var measuredToday: Pair<String, MeasuredSoFar>? = null
 
     /**
      * Yesterday as the place's station measured it, or null to let the

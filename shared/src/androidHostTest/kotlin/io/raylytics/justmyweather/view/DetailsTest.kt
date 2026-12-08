@@ -210,6 +210,11 @@ class DetailsTest {
             DetailRow("High today · measured so far", "70°"),
             Details.ofVsYesterday("Vs. yesterday", evening, Conventions.US).rows.first(),
         )
+        val dipped = comparison.copy(today = comparison.today.copy(lowF = 50.0), todayLowSoFar = true)
+        assertEquals(
+            DetailRow("Low today · measured so far", "50°"),
+            Details.ofVsYesterday("Vs. yesterday", dipped, Conventions.US).rows[3],
+        )
         assertEquals("Not available yet", Details.ofVsYesterday("Vs. yesterday", null, Conventions.US).subtitle)
     }
 
