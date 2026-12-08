@@ -240,9 +240,20 @@ plus #39, the letters below. CI, Maestro included, was green on #38 at
 tests). Uploaded bundle 33,599,660 bytes.
 
 Settings: #39 changes no persisted state; `PreferencesCompatibilityTest`
-is green on the 0.3.1 and 0.4.1 fixtures. No new fixture and no upgrade
-check for this cut: the upgrade check over 0.5.1 is due before a
-production promote.
+is green on the 0.3.1 and 0.4.1 fixtures. No new fixture.
+
+Settings survive the update: the upgrade check (CLAUDE.md rule 6) was run
+on 2026-12-08 on Pixel_7_API_35. A debug build of v0.5.1 was installed
+fresh and used (Louisville saved and showing, Wind and Vs. yesterday
+switched on, the Vs. yesterday tile shrunk to one cell, an alert
+"Temperature below 40", quiet hours on with a 23:00–06:00 window), then a
+debug build of d533eec, the same code as this bundle, was installed over
+it with `adb install -r`. The place, the layout, the alert rule, quiet
+hours and its window were intact, and the one-cell tile showed its H and
+L. Of the 13 stored keys, 11 were byte-identical before and after; the
+two that changed are `last_snapshot` (a new reading) and
+`whats_new_seen` (0.5.1 to 0.5.2). No What's new sheet showed, as 0.5.2
+has no notes; no crash in logcat.
 
 No What's new note: a small change to one tile.
 
