@@ -134,10 +134,17 @@ class HomeViewModelTest {
         var gateDaily: CompletableDeferred<Unit>? = null
         var gateObservation: CompletableDeferred<Unit>? = null
 
-        /** The station's reports over a range: yesterday's, for vs. yesterday. */
+        /** The station's reports over a range, for vs. yesterday: all of
+         * yesterday's, and today's so far. One body whatever the range asked
+         * for; the client keeps only the reports inside it. */
         var observedRange = """{"features":[]}"""
-        var observedRangeFetches = 0
+
+        /** The `start` of each range asked for, in order. */
+        val observedRangeStarts = mutableListOf<String>()
         var failObservedRange = false
+
+        /** How often the whole of July 30 in New York was asked for. */
+        val yesterdayFetches get() = observedRangeStarts.count { it == YESTERDAY_START }
 
         override suspend fun get(url: String, headers: Map<String, String>): HttpResult {
             if (offline) {
@@ -156,7 +163,7 @@ class HomeViewModelTest {
                         OBSERVATION
                     }
                     "/observations?" in url -> {
-                        observedRangeFetches++
+                        observedRangeStarts += url.substringAfter("start=").substringBefore("&")
                         if (failObservedRange) return HttpResult(500, "boom", null)
                         observedRange
                     }
@@ -986,10 +993,10 @@ class HomeViewModelTest {
         h.configRepository.update { it.toggle(ModuleKey.VsYesterday) }
         advanceUntilIdle()
         assertEquals(DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true), h.vm.ready().vsYesterday?.yesterday)
-        val fetches = h.transport.observedRangeFetches
+        assertEquals(1, h.transport.yesterdayFetches)
         h.vm.refresh()
         advanceUntilIdle()
-        assertEquals(fetches, h.transport.observedRangeFetches, "a finished day is not fetched again")
+        assertEquals(1, h.transport.yesterdayFetches, "a finished day is not fetched again")
     }
 
     @Test
@@ -1006,7 +1013,7 @@ class HomeViewModelTest {
         h.transport.observedRange = YESTERDAY_OBSERVED
         h.vm.refresh()
         advanceUntilIdle()
-        assertEquals(0, h.transport.observedRangeFetches)
+        assertEquals(emptyList<String>(), h.transport.observedRangeStarts)
     }
 
     @Test
@@ -1022,7 +1029,7 @@ class HomeViewModelTest {
         h.transport.observedRange = YESTERDAY_OBSERVED
         h.vm.refresh()
         advanceUntilIdle()
-        assertEquals(0, h.transport.observedRangeFetches, "too early")
+        assertEquals(0, h.transport.yesterdayFetches, "too early")
         now = Instant.parse("2026-07-31T07:00:00Z")
         h.vm.refresh()
         advanceUntilIdle()
@@ -1078,6 +1085,81 @@ class HomeViewModelTest {
         val compared = h.vm.ready().vsYesterday!!
         assertEquals(86.0, compared.today.highF!!, 0.01)
         assertTrue(compared.todayHighSoFar)
+    }
+
+    @Test
+    fun `a high the day has already passed is shown, not the forecast for the hours left`() = runTest(dispatcher) {
+        // The record says 81 for the day and 70 tonight. The station read
+        // 35 °C (95 °F) at 1am and 15 °C (59 °F) at 7am; now is 8:05am.
+        val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = todayOnlyHistory())
+        h.transport.observedRange =
+            """{"features":[
+                {"properties":{"timestamp":"2026-07-31T05:00:00Z","temperature":{"value":35.0,"unitCode":"wmoUnit:degC"}}},
+                {"properties":{"timestamp":"2026-07-31T11:00:00Z","temperature":{"value":15.0,"unitCode":"wmoUnit:degC"}}}
+            ]}"""
+        h.vm.refresh()
+        advanceUntilIdle()
+        val compared = h.vm.ready().vsYesterday!!
+        assertEquals(95.0, compared.today.highF!!, 0.01)
+        assertEquals(59.0, compared.today.lowF!!, 0.01)
+        assertTrue(compared.todayHighSoFar)
+        assertTrue(compared.todayLowSoFar)
+    }
+
+    @Test
+    fun `a forecast the day has not reached yet stands`() = runTest(dispatcher) {
+        val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = todayOnlyHistory())
+        // 25 °C (77 °F) at 7am: under the day's 81, over tonight's 70.
+        h.transport.observedRange =
+            """{"features":[
+                {"properties":{"timestamp":"2026-07-31T11:00:00Z","temperature":{"value":25.0,"unitCode":"wmoUnit:degC"}}}
+            ]}"""
+        h.vm.refresh()
+        advanceUntilIdle()
+        val compared = h.vm.ready().vsYesterday!!
+        assertEquals(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0), compared.today)
+        assertFalse(compared.todayHighSoFar)
+        assertFalse(compared.todayLowSoFar)
+    }
+
+    @Test
+    fun `today's reports are asked for once, then only the ones since`() = runTest(dispatcher) {
+        var now = NOW
+        val h =
+            harness(
+                config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday),
+                clock = { now },
+                dayHistory = todayOnlyHistory(),
+            )
+        h.transport.observedRange =
+            """{"features":[
+                {"properties":{"timestamp":"2026-07-31T05:00:00Z","temperature":{"value":35.0,"unitCode":"wmoUnit:degC"}}},
+                {"properties":{"timestamp":"2026-07-31T11:00:00Z","temperature":{"value":15.0,"unitCode":"wmoUnit:degC"}}}
+            ]}"""
+        h.vm.refresh()
+        advanceUntilIdle()
+        val today = { h.transport.observedRangeStarts.filter { it != YESTERDAY_START } }
+        assertEquals(listOf("2026-07-31T04:00:00Z"), today(), "the whole day so far, from midnight in New York")
+
+        // An hour on, the station has one more report and the 1am one is no
+        // longer in what is asked for. The day's high is still the 1am 95.
+        now = NOW + 1.hours
+        h.transport.observedRange =
+            """{"features":[
+                {"properties":{"timestamp":"2026-07-31T12:00:00Z","temperature":{"value":10.0,"unitCode":"wmoUnit:degC"}}}
+            ]}"""
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals("2026-07-31T09:00:00Z", today().last(), "two hours back of the last report counted")
+        val compared = h.vm.ready().vsYesterday!!
+        assertEquals(95.0, compared.today.highF!!, 0.01)
+        assertEquals(50.0, compared.today.lowF!!, 0.01)
+
+        // A fetch that fails keeps what the earlier ones found.
+        h.transport.failObservedRange = true
+        h.vm.refresh()
+        advanceUntilIdle()
+        assertEquals(95.0, h.vm.ready().vsYesterday!!.today.highF!!, 0.01)
     }
 
     @Test
@@ -1554,6 +1636,10 @@ class HomeViewModelTest {
             }
 
         val YESTERDAY_OBSERVED = observedFor()
+
+        /** Midnight of July 30 in New York: where a fetch of the whole of
+         * yesterday starts. */
+        const val YESTERDAY_START = "2026-07-30T04:00:00Z"
 
         /** A morning forecast: it ends on a night, so every day has a low. */
         const val DAILY =

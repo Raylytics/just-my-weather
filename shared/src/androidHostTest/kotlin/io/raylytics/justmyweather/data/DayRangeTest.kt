@@ -174,6 +174,57 @@ class DayRangeTest {
         assertEquals(measured, compared?.yesterday)
     }
 
+    private fun at(time: String, temperature: Double) = ObservedTemperature(Instant.parse(time), temperature)
+
+    @Test
+    fun `what the station measured so far is the warmest and coolest report, and the latest time`() {
+        val soFar = MeasuredSoFar.of(nov11, listOf(at("2026-11-11T09:00:00Z", 48.0), at("2026-11-11T05:00:00Z", 55.0)))
+        assertEquals(
+            MeasuredSoFar(nov11, highF = 55.0, lowF = 48.0, through = Instant.parse("2026-11-11T09:00:00Z")),
+            soFar,
+        )
+        assertNull(MeasuredSoFar.of(nov11, emptyList()), "no reports, nothing measured")
+        // Later reports only ever stretch it, and none leaves it as it was.
+        assertEquals(
+            MeasuredSoFar(nov11, highF = 55.0, lowF = 41.0, through = Instant.parse("2026-11-11T15:00:00Z")),
+            soFar!!.add(listOf(at("2026-11-11T08:00:00Z", 50.0), at("2026-11-11T15:00:00Z", 41.0))),
+        )
+        assertEquals(soFar, soFar.add(emptyList()))
+    }
+
+    @Test
+    fun `a high the day has already passed outranks the forecast for the hours left`() {
+        // A day that started at 55 and cools: by the afternoon the forecast
+        // high is about the temperature at the time.
+        val falling = DayComparison(DayRange(nov11, 38.0, 28.0), DayRange(nov10, 67.0, 52.0, observed = true))
+        val soFar = MeasuredSoFar(nov11, highF = 55.4, lowF = 36.0, through = Instant.parse("2026-11-11T21:00:00Z"))
+        val widened = falling.widenedBy(soFar)
+        assertEquals(DayRange(nov11, 55.4, 28.0), widened.today)
+        assertTrue(widened.todayHighSoFar)
+        assertFalse(widened.todayLowSoFar, "tonight's forecast low is still colder than anything measured")
+        assertEquals(falling.yesterday, widened.yesterday)
+    }
+
+    @Test
+    fun `a low the day has already dipped to outranks tonight's forecast`() {
+        val morning = DayComparison(DayRange(nov11, 60.0, 41.0), null)
+        val soFar = MeasuredSoFar(nov11, highF = 44.0, lowF = 33.0, through = Instant.parse("2026-11-11T13:00:00Z"))
+        val widened = morning.widenedBy(soFar)
+        assertEquals(DayRange(nov11, 60.0, 33.0), widened.today, "the forecast high is still ahead and stands")
+        assertFalse(widened.todayHighSoFar)
+        assertTrue(widened.todayLowSoFar)
+    }
+
+    @Test
+    fun `a forecast with no value takes the measured one, and nothing measured changes nothing`() {
+        val evening = DayComparison(DayRange(nov11, lowF = 41.0), null)
+        val soFar = MeasuredSoFar(nov11, highF = 70.0, lowF = 50.0, through = Instant.parse("2026-11-12T01:00:00Z"))
+        assertEquals(DayRange(nov11, 70.0, 41.0), evening.widenedBy(soFar).today)
+        assertTrue(evening.widenedBy(soFar).todayHighSoFar)
+        assertEquals(evening, evening.widenedBy(null))
+        assertEquals(evening, evening.widenedBy(soFar.copy(date = nov10)), "another day's readings say nothing")
+    }
+
     @Test
     fun `the codec round-trips and survives garbage`() {
         val history = mapOf("38.25,-85.76" to listOf(DayRange(nov10, 63.0, null), DayRange(nov11, 68.0, 41.0)))
