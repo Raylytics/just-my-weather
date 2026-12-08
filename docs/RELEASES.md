@@ -231,6 +231,38 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.2 — versionCode 25, Play internal 2026-12-08
+
+Cut with Evan's go-ahead ("build and push", then "Merge and upload 25"
+when asked), internal track only. Built from main at 656b5b5: build 24
+plus #39, the letters below. CI, Maestro included, was green on #38 at
+8072612, the same tree as 656b5b5. verify.sh passed in the cut (701
+tests). Uploaded bundle 33,599,660 bytes.
+
+Settings: #39 changes no persisted state; `PreferencesCompatibilityTest`
+is green on the 0.3.1 and 0.4.1 fixtures. No new fixture and no upgrade
+check for this cut: the upgrade check over 0.5.1 is due before a
+production promote.
+
+No What's new note: a small change to one tile.
+
+Tester notes: "0.5.2 test build 25: at its smallest size, the Vs.
+yesterday tile now marks its two rows H (high) and L (low). Also in
+0.5.2: today's High and Low count what the nearest station has already
+measured today, so a high from earlier in the day still shows after it
+has cooled off."
+
+### Changed
+- One cell wide, the Vs. yesterday tile draws a letter before each row,
+  "H" and "L", where it used to drop the names and leave the order to
+  say which was which. The letters are in the string catalog
+  (`home_vs_yesterday_high_short`, `home_vs_yesterday_low_short`) and sit
+  6 dp from their values (just-my-weather-80e0, #39).
+
+### Known issues
+- The widening never narrows: a forecast high the day never reached
+  still shows through the evening (just-my-weather-6xzv).
+
 ## 0.5.2 — versionCode 24, Play internal 2026-12-08
 
 Cut at Evan's request ("get the android test build to internal"),
