@@ -44,6 +44,27 @@ A version that reaches both stores gets an entry in each.
 
 # iOS (App Store)
 
+## 0.5.1 — build 9, TestFlight 2026-12-07
+
+Delivery 1aa98d4c-e417-428e-a53e-bbad0b0f07c5, cut from main at c71e5c6
+with Evan's go-ahead ("Cut and upload build 9", after he had checked
+Android build 23), for internal TestFlight testing only; nothing submitted
+for review. The same code as Android build 23. verify.sh passed in the cut
+(691 tests), with :shared:allTests; App Store Connect validation passed
+before the upload.
+
+Before the cut, on the iOS 27 simulator (iPhone 16): the Maestro suite ran
+at 8e5d375, 13 of 14 passing; 09-support failed once on "Submit an idea"
+and passed when rerun alone (not investigated). After 85fba5c, 06-arrange
+ran clean and a real-touch check confirmed that a drag from inside a
+tile's corner moves it and a drag from the dot resizes it. The full suite
+was not rerun on c71e5c6.
+
+Over build 8: a reading older than two hours gives way to the next
+station still reporting or the forecast for the hour (#33); the Vs.
+yesterday rows sit on one baseline and the resize handle is kept to its
+dot (#35).
+
 ## 0.5.1 — build 8, TestFlight 2026-12-04
 
 Delivery 358f0423-0c2d-464f-b462-53ef3b83fa63, cut from main at 7ead909
@@ -210,7 +231,7 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
-## 0.5.1 — versionCode 23, Play internal 2026-12-07
+## 0.5.1 — versionCode 23, Play production 2026-12-07 (internal the same day)
 
 Cut at Evan's request ("get the android build 23 for me to verify all
 good before ios test cut"), internal track only. Built from the head of
@@ -218,9 +239,37 @@ good before ios test cut"), internal track only. Built from the head of
 included, was green on 85fba5c. verify.sh passed in the cut (691 tests).
 Uploaded bundle 33,574,561 bytes.
 
-Settings: no persisted state changed since build 22.
+Promoted internal -> production 2026-12-07 (full rollout) with Evan's
+go-ahead ("everything looks good. lets push to prod", then "Promote with
+this text" and "Full, 100%") after he tested build 23 on his phone. In
+Play review from that date. The first production release since 0.4.1
+(versionCode 12): it carries everything in the 0.5.0 and 0.5.1 entries
+below, the move from AdMob to Appodeal behind the InMobi consent form
+included. Data safety was updated for it on 2026-12-03
+(just-my-weather-761).
 
-No What's new note: bug fixes.
+Settings survive the update: the upgrade check (CLAUDE.md rule 6) was run
+before the promote on Pixel_7_API_35. A debug build of v0.4.1 was used
+(Louisville saved and showing, Wind switched on, an alert "Temperature
+below 40", quiet hours on), then a debug build of 848f24e, the same code
+as this bundle, was installed over it with `adb install -r`. The place,
+the layout, the alert rule and quiet hours were intact; the What's new
+sheet showed once, with the 0.5.1, 0.5.0 and 0.4.2 notes, and not on the
+second launch; no crash in logcat. No persisted state changed since
+build 22.
+
+In-app What's new: the 0.5.1 and 0.5.0 notes already in the build; none
+added for builds 22 and 23, which are bug fixes.
+
+### Store-facing (≤500 chars)
+
+> Choose how often the app updates (Settings → Update every), and see when
+> it last refreshed under the temperature. New: a Vs. yesterday module, a
+> live Preview of each module in Customize Modules, and Restore purchases
+> in Settings. If the nearest weather station stops reporting, the reading
+> now comes from the next one, or the forecast, instead of an hours-old
+> temperature. The banner ad now comes through a new ad provider, with its
+> own privacy choices form.
 
 Tester notes: "0.5.1 test build 23: in the Vs. yesterday tile the change
 values now line up with today's temperatures. While arranging, only the
