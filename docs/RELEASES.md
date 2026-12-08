@@ -231,6 +231,49 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.2 — versionCode 25, Play internal 2026-12-08
+
+Cut with Evan's go-ahead ("build and push", then "Merge and upload 25"
+when asked), internal track only. Built from main at 656b5b5: build 24
+plus #39, the letters below. CI, Maestro included, was green on #38 at
+8072612, the same tree as 656b5b5. verify.sh passed in the cut (701
+tests). Uploaded bundle 33,599,660 bytes.
+
+Settings: #39 changes no persisted state; `PreferencesCompatibilityTest`
+is green on the 0.3.1 and 0.4.1 fixtures. No new fixture.
+
+Settings survive the update: the upgrade check (CLAUDE.md rule 6) was run
+on 2026-12-08 on Pixel_7_API_35. A debug build of v0.5.1 was installed
+fresh and used (Louisville saved and showing, Wind and Vs. yesterday
+switched on, the Vs. yesterday tile shrunk to one cell, an alert
+"Temperature below 40", quiet hours on with a 23:00–06:00 window), then a
+debug build of d533eec, the same code as this bundle, was installed over
+it with `adb install -r`. The place, the layout, the alert rule, quiet
+hours and its window were intact, and the one-cell tile showed its H and
+L. Of the 13 stored keys, 11 were byte-identical before and after; the
+two that changed are `last_snapshot` (a new reading) and
+`whats_new_seen` (0.5.1 to 0.5.2). No What's new sheet showed, as 0.5.2
+has no notes; no crash in logcat.
+
+No What's new note: a small change to one tile.
+
+Tester notes: "0.5.2 test build 25: at its smallest size, the Vs.
+yesterday tile now marks its two rows H (high) and L (low). Also in
+0.5.2: today's High and Low count what the nearest station has already
+measured today, so a high from earlier in the day still shows after it
+has cooled off."
+
+### Changed
+- One cell wide, the Vs. yesterday tile draws a letter before each row,
+  "H" and "L", where it used to drop the names and leave the order to
+  say which was which. The letters are in the string catalog
+  (`home_vs_yesterday_high_short`, `home_vs_yesterday_low_short`) and sit
+  6 dp from their values (just-my-weather-80e0, #39).
+
+### Known issues
+- The widening never narrows: a forecast high the day never reached
+  still shows through the evening (just-my-weather-6xzv).
+
 ## 0.5.2 — versionCode 24, Play internal 2026-12-08
 
 Cut at Evan's request ("get the android test build to internal"),
