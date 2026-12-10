@@ -39,7 +39,7 @@
     <string name="home_shorter">Shorter</string>
     <string name="home_taller">Taller</string>
     <string name="home_try_again">Try again</string>
-    <!-- One letter each, for the Vs. yesterday tile at its smallest: the day's high and its low. -->
+    <!-- One letter each, for the Vs. yesterday and Vs. tomorrow tiles at their smallest: the day's high and its low. -->
     <string name="home_vs_yesterday_high_short">H</string>
     <string name="home_vs_yesterday_low_short">L</string>
     <string name="home_wider">Wider</string>
@@ -220,6 +220,8 @@
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_dismiss">Got it</string>
     <string name="whats_new_open_customize">Open Customize Modules</string>
+    <string name="whats_new_0_5_2_tomorrow_title">How tomorrow compares with today</string>
+    <string name="whats_new_0_5_2_tomorrow_body">A new Vs. tomorrow module shows tomorrow's forecast high and low, and how far each is from today's. It starts switched off: turn it on in Customize Modules.</string>
     <string name="whats_new_0_5_1_updates_title">Choose how often it updates</string>
     <string name="whats_new_0_5_1_updates_body">Settings → Update every, from every minute to every hour.</string>
     <string name="whats_new_0_5_1_reading_time_title">See when it last refreshed</string>

@@ -72,15 +72,20 @@ class DayRangeTest {
     }
 
     @Test
-    fun `the record keeps yesterday, a spare and the days ahead, and compares today with yesterday`() {
+    fun `the record keeps yesterday, a spare and the days ahead, and compares today with both sides`() {
         val stored = listOf(DayRange(LocalDate(2026, 11, 8), 50.0, 30.0), DayRange(nov10, 63.0, 44.0))
         val merged = DayRangeHistory.merge(stored, listOf(DayRange(nov11, 68.0, 41.0), DayRange(nov12, 55.0)), nov11)
         assertEquals(listOf(nov10, nov11, nov12), merged.map { it.date })
         assertEquals(
-            DayComparison(DayRange(nov11, 68.0, 41.0), DayRange(nov10, 63.0, 44.0)),
+            DayComparison(DayRange(nov11, 68.0, 41.0), DayRange(nov10, 63.0, 44.0), tomorrow = DayRange(nov12, 55.0)),
             DayRangeHistory.compare(merged, nov11),
         )
         assertNull(DayRangeHistory.compare(merged, LocalDate(2026, 11, 13)))
+        // The last day on record has a yesterday and no tomorrow.
+        assertEquals(
+            DayComparison(DayRange(nov12, 55.0), DayRange(nov11, 68.0, 41.0)),
+            DayRangeHistory.compare(merged, nov12),
+        )
     }
 
     @Test
@@ -93,7 +98,14 @@ class DayRangeTest {
         val history = DayRangeHistory(PreferenceDataStoreFactory.createWithPath(produceFile = { file.toOkioPath() }))
         history.record("59.91,10.75", listOf(DayRange(nov10, 50.0, 40.0), DayRange(nov11, 47.0, 38.0)), nov10)
         val midday = history.record("59.91,10.75", listOf(DayRange(nov12, 45.0, 36.0)), nov11)
-        assertEquals(DayComparison(DayRange(nov11, 47.0, 38.0), DayRange(nov10, 50.0, 40.0)), midday)
+        assertEquals(
+            DayComparison(
+                today = DayRange(nov11, 47.0, 38.0),
+                yesterday = DayRange(nov10, 50.0, 40.0),
+                tomorrow = DayRange(nov12, 45.0, 36.0),
+            ),
+            midday,
+        )
     }
 
     @Test
@@ -249,10 +261,11 @@ class DayRangeTest {
         val evening = DayComparison(DayRange(nov11, 68.0, 41.0), DayRange(nov10, 63.0, 44.0))
         val soFar = MeasuredSoFar(nov11, highF = 64.0, lowF = 47.0, through = Instant.parse("2026-11-11T23:00:00Z"))
         assertEquals(DayRange(nov11, 68.0, 41.0), evening.withMeasured(soFar).today, "still ahead: the forecast stands")
-        val settled = evening.withMeasured(soFar, highIsIn = true)
+        val settled = evening.copy(tomorrow = DayRange(nov12, 60.0, 40.0)).withMeasured(soFar, highIsIn = true)
         assertEquals(DayRange(nov11, 64.0, 41.0), settled.today, "tonight's low is still ahead and stands")
         assertTrue(settled.todayHighSoFar)
         assertFalse(settled.todayLowSoFar)
+        assertEquals(DayRange(nov12, 60.0, 40.0), settled.tomorrow, "tomorrow is a forecast and is left alone")
         assertEquals(evening, evening.withMeasured(null, highIsIn = true), "nothing measured, nothing to go by")
     }
 

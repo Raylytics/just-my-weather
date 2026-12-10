@@ -215,11 +215,35 @@ class ViewConfigCodecTest {
             ]}"""
         val config = ViewConfigCodec.decode(stored)
         assertFalse(config.shows(ModuleKey.VsYesterday))
-        assertEquals(ModuleKey.VsYesterday, config.items.last().module)
+        // Vs. tomorrow came later still, and is appended after it.
+        assertEquals(listOf(ModuleKey.VsYesterday, ModuleKey.VsTomorrow), config.items.takeLast(2).map { it.module })
         assertTrue(config.shows(ModuleKey.Reading(WeatherField.WIND)))
         // And once switched on, it round-trips.
         val on = config.toggle(ModuleKey.VsYesterday)
         assertTrue(ViewConfigCodec.decode(ViewConfigCodec.encode(on)).shows(ModuleKey.VsYesterday))
+    }
+
+    @Test
+    fun `a config from before vs tomorrow existed gains it hidden, last, and keeps everything else`() {
+        // What 0.5.0 and 0.5.1 wrote: vs. yesterday on, at one cell, and no
+        // vs_tomorrow entry.
+        val stored =
+            """{"items":[
+                {"key":"temperature","visible":true},
+                {"key":"vs_yesterday","visible":true,"columns":1,"rows":1},
+                {"key":"forecast","visible":true}
+            ]}"""
+        val config = ViewConfigCodec.decode(stored)
+        assertFalse(config.shows(ModuleKey.VsTomorrow))
+        assertEquals(ModuleKey.VsTomorrow, config.items.last().module)
+        assertEquals(ModuleSize(2, 1), config.items.last().size)
+        assertTrue(config.shows(ModuleKey.VsYesterday))
+        assertEquals(ModuleSize.CELL, config.items.first { it.module == ModuleKey.VsYesterday }.size)
+        // And once switched on and shrunk, it round-trips.
+        val on = config.toggle(ModuleKey.VsTomorrow).resize(ModuleKey.VsTomorrow, ModuleSize.CELL)
+        val back = ViewConfigCodec.decode(ViewConfigCodec.encode(on))
+        assertTrue(back.shows(ModuleKey.VsTomorrow))
+        assertEquals(ModuleSize.CELL, back.items.first { it.module == ModuleKey.VsTomorrow }.size)
     }
 
     @Test

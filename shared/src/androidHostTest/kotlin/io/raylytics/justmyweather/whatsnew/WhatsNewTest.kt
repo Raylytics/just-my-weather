@@ -58,6 +58,14 @@ class WhatsNewTest {
     }
 
     @Test
+    fun `the 0_5_2 update from production 0_5_1 shows its own note and no older one`() {
+        val d = WhatsNew.decide("0.5.2 (build 26)", "0.5.1", hadEarlierData = true, withNotes = ReleaseNotes.versions)
+        assertEquals(listOf(v("0.5.2")), d.show)
+        // A tester already on an earlier 0.5.2 build has seen this version.
+        assertEquals(emptyList<AppVersion>(), WhatsNew.decide("0.5.2", "0.5.2", true, ReleaseNotes.versions).show)
+    }
+
+    @Test
     fun `a release without notes updates quietly and keeps the record current`() {
         val d = WhatsNew.decide("0.4.2", lastSeen = "0.4.1", hadEarlierData = true, withNotes = notes)
         assertEquals(emptyList<AppVersion>(), d.show)
@@ -79,5 +87,6 @@ class WhatsNewTest {
         assertTrue(AppVersion(0, 4, 1) in versions)
         assertTrue(AppVersion(0, 4, 2) in versions)
         assertTrue(AppVersion(0, 5, 0) in versions)
+        assertTrue(AppVersion(0, 5, 2) in versions)
     }
 }

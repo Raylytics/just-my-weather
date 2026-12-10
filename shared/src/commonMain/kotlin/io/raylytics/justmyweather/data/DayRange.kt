@@ -14,10 +14,10 @@ import kotlin.time.Instant
  * One day's forecast high and low at a place, in °F (canonical, like every
  * stored temperature). Either may be unknown.
  *
- * The "vs. yesterday" module compares two of these. No free source gives
- * yesterday's forecast after the fact, so the app keeps its own: each day's
- * range is recorded while that day is still in the forecast
- * ([DayRangeHistory]), and tomorrow it is yesterday's.
+ * The "vs. yesterday" and "vs. tomorrow" modules each compare two of these.
+ * No free source gives yesterday's forecast after the fact, so the app keeps
+ * its own: each day's range is recorded while that day is still in the
+ * forecast ([DayRangeHistory]), and tomorrow it is yesterday's.
  */
 data class DayRange(
     val date: LocalDate,
@@ -40,7 +40,10 @@ data class DayRange(
         }
 }
 
-/** Today's range beside yesterday's, as the module draws them. */
+/**
+ * Today's range beside yesterday's and tomorrow's. One value for both
+ * modules, so the two tiles side by side cannot disagree about today.
+ */
 data class DayComparison(
     val today: DayRange,
     val yesterday: DayRange?,
@@ -49,6 +52,8 @@ data class DayComparison(
     val todayHighSoFar: Boolean = false,
     /** Today's low is the coolest the station has measured so far. */
     val todayLowSoFar: Boolean = false,
+    /** Tomorrow's forecast, for the vs. tomorrow module. */
+    val tomorrow: DayRange? = null,
 ) {
     /**
      * This comparison, with what the station has measured [soFar] today laid

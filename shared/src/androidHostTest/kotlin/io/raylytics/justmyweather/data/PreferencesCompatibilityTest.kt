@@ -38,6 +38,11 @@ import java.io.File
  * visibility in it (01), the alerts screen's settings (02), a saved place
  * with its country (08), and `0.4.1-02-alert-rule`, the only fixture holding
  * a real alert rule: 02-alerts stopped before it removes the rule it made.
+ * `0.5.1-upgrade-check` is production 0.5.1 (v0.5.1, debug build), for the
+ * 0.5.2 cut that added the vs. tomorrow module: the file the 0.5.1 to 0.5.2
+ * upgrade check wrote (docs/RELEASES.md, versionCode 25), with a saved place
+ * shown, Wind and Vs. yesterday on the glance, the Vs. yesterday tile at one
+ * cell, an alert rule, quiet hours and the record of each day's range.
  *
  * If this fails, an upgrade would lose or rewrite someone's settings. Don't
  * re-capture the fixtures to make it pass: they are the old app's output, and
@@ -70,6 +75,7 @@ class PreferencesCompatibilityTest {
         strings = [
             "01-customize", "02-alerts", "04-quiet-hours", "05-safety-alerts", "08-places",
             "0.4.1-01-customize", "0.4.1-02-alerts", "0.4.1-02-alert-rule", "0.4.1-08-places",
+            "0.5.1-upgrade-check",
         ],
     )
     fun `the file re-serialises to the same bytes`(name: String) =
@@ -85,6 +91,7 @@ class PreferencesCompatibilityTest {
         strings = [
             "01-customize", "02-alerts", "04-quiet-hours", "05-safety-alerts", "08-places",
             "0.4.1-01-customize", "0.4.1-02-alerts", "0.4.1-02-alert-rule", "0.4.1-08-places",
+            "0.5.1-upgrade-check",
         ],
     )
     fun `every stored value decodes and re-encodes unchanged`(name: String) =

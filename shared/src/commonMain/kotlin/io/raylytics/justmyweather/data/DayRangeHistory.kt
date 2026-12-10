@@ -12,7 +12,8 @@ import kotlinx.datetime.plus
 
 /**
  * The app's own record of each day's high and low, per place — the
- * "yesterday" of the vs. yesterday module. In NWS territory yesterday is
+ * "yesterday" of the vs. yesterday module, and where the vs. tomorrow
+ * module reads tomorrow's forecast from. In NWS territory yesterday is
  * what the station measured, fetched once and kept here ([DayRange.observed]);
  * abroad, or when that fetch fails, it is the forecast recorded while
  * yesterday was still ahead, since MET Norway serves no history.
@@ -32,7 +33,8 @@ class DayRangeHistory(
     /**
      * Fold a fresh forecast's [ranges] for the place [placeKey] into the
      * record, keep only the days around [today], and return today's range
-     * against yesterday's — or null when today has no range at all.
+     * beside yesterday's and tomorrow's — or null when today has no range
+     * at all.
      */
     suspend fun record(placeKey: String, ranges: List<DayRange>, today: LocalDate): DayComparison? {
         var result: DayComparison? = null
@@ -76,11 +78,17 @@ class DayRangeHistory(
             return byDate.values.filter { it.date in earliest..latest }.sortedBy { it.date }
         }
 
-        /** Pure: today's range beside yesterday's, from a place's [days]. */
+        /** Pure: today's range beside yesterday's and tomorrow's, from a
+         * place's [days]. */
         fun compare(days: List<DayRange>, today: LocalDate): DayComparison? {
             val todays = days.firstOrNull { it.date == today } ?: return null
             val yesterday = today.minus(DatePeriod(days = 1))
-            return DayComparison(todays, days.firstOrNull { it.date == yesterday })
+            val tomorrow = today.plus(DatePeriod(days = 1))
+            return DayComparison(
+                today = todays,
+                yesterday = days.firstOrNull { it.date == yesterday },
+                tomorrow = days.firstOrNull { it.date == tomorrow },
+            )
         }
     }
 }

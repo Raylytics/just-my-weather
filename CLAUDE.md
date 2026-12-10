@@ -172,8 +172,11 @@ problem, and the same gate covers it.
 
 The fixtures come from 0.3.1 and from 0.4.1 (added for 0.5.0; they cover
 the fields 0.4.0 and 0.4.1 added, and `0.4.1-02-alert-rule` is the one
-holding a real alert rule). Known gaps (just-my-weather-rtu): Android
-widget configs have no fixture; the upgrade check is manual.
+holding a real alert rule), and from 0.5.1 (`0.5.1-upgrade-check`, added
+for 0.5.2's vs. tomorrow module: a glance with Vs. yesterday on it at one
+cell, an alert rule, quiet hours and the day-range record). Known gaps
+(just-my-weather-rtu): Android widget configs have no fixture; the upgrade
+check is manual.
 
 ## Release confirmation gate (agents)
 

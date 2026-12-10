@@ -219,6 +219,36 @@ class DetailsTest {
     }
 
     @Test
+    fun `vs tomorrow opens its comparison, tomorrow's forecast against the today on the glance`() {
+        val comparison =
+            DayComparison(
+                today = DayRange(LocalDate(2026, 11, 12), 73.0, 55.0),
+                yesterday = null,
+                todayHighSoFar = true,
+                tomorrow = DayRange(LocalDate(2026, 11, 13), 68.0, 58.0),
+            )
+        val detail = Details.ofVsTomorrow("Vs. tomorrow", comparison, Conventions.US)
+        assertEquals("Nov 13 against Nov 12", detail.subtitle)
+        assertEquals(
+            listOf(
+                DetailRow("High tomorrow · forecast", "68°"),
+                DetailRow("High today · measured so far", "73°"),
+                DetailRow("High change", "↓5°"),
+                DetailRow("Low tomorrow · forecast", "58°"),
+                DetailRow("Low today · forecast", "55°"),
+                DetailRow("Low change", "↑3°"),
+            ),
+            detail.rows,
+        )
+        // No forecast for tomorrow yet: dashes, and still a sheet.
+        val none = Details.ofVsTomorrow("Vs. tomorrow", comparison.copy(tomorrow = null), Conventions.US)
+        assertEquals("The day after against Nov 12", none.subtitle)
+        assertEquals(DetailRow("High tomorrow", "—"), none.rows.first())
+        assertEquals(DetailRow("High change", "—"), none.rows[2])
+        assertEquals("Not available yet", Details.ofVsTomorrow("Vs. tomorrow", null, Conventions.US).subtitle)
+    }
+
+    @Test
     fun `the reading-time sheet gives both times, the station and what each means`() {
         val reading = snapshot.copy(stationId = "KSDF", stationName = "Louisville International Airport")
         val detail = Details.ofReadingTime(reading, "7:00 PM", "25 min ago", "7:20 PM", "5 min ago")
