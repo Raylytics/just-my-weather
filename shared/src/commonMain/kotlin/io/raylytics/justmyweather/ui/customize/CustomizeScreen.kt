@@ -112,7 +112,7 @@ fun CustomizeScreen(
     /** The forecast preview needs a framing's data the glance may not have
      * fetched (the grid hidden, or the other framing). */
     onPreviewForecast: (ForecastMode) -> Unit,
-    onPreviewVsYesterday: () -> Unit,
+    onPreviewDayComparison: () -> Unit,
     onToggle: (ModuleKey) -> Unit,
     onRelabel: (ModuleKey, String?) -> Unit,
     onResize: (ModuleKey, ModuleSize) -> Unit,
@@ -216,7 +216,7 @@ fun CustomizeScreen(
                                     config = config,
                                     weather = weather,
                                     onPreviewForecast = onPreviewForecast,
-                                    onPreviewVsYesterday = onPreviewVsYesterday,
+                                    onPreviewDayComparison = onPreviewDayComparison,
                                     on = previewing[setting.module] == true,
                                     onSet = { previewing[setting.module] = it },
                                 )
@@ -564,7 +564,7 @@ private fun ModulePreviewPane(
     config: ViewConfig,
     weather: HomeUiState.Ready?,
     onPreviewForecast: (ForecastMode) -> Unit,
-    onPreviewVsYesterday: () -> Unit,
+    onPreviewDayComparison: () -> Unit,
     on: Boolean,
     onSet: (Boolean) -> Unit,
 ) {
@@ -593,14 +593,16 @@ private fun ModulePreviewPane(
     }
     var mode by remember(config.defaultForecastMode) { mutableStateOf(config.defaultForecastMode) }
     if (module == ModuleKey.Forecast) LaunchedEffect(mode) { onPreviewForecast(mode) }
-    if (module == ModuleKey.VsYesterday) LaunchedEffect(Unit) { onPreviewVsYesterday() }
+    if (module == ModuleKey.VsYesterday || module == ModuleKey.VsTomorrow) {
+        LaunchedEffect(Unit) { onPreviewDayComparison() }
+    }
     val value =
         config.renderModule(
             module = module,
             snapshot = weather.snapshot,
             sunDays = weather.previewSunDays,
             zone = config.displayZone(weather.zone),
-            forecast = weather.forecastData(mode).copy(vsYesterday = weather.previewVsYesterday),
+            forecast = weather.forecastData(mode).copy(dayComparison = weather.previewDayComparison),
             conventions = LocalConventions.current,
         ) ?: return
     val description = stringResource(Res.string.customize_preview_module, value.label)

@@ -94,7 +94,7 @@ open class AppGraph(
     // that most depends on it — it never gets a fix at all.
     val savedPlacesRepository = SavedPlacesRepository(dataStore)
 
-    /** Past days' forecast ranges, for the vs. yesterday module. */
+    /** Each day's range, for the vs. yesterday and vs. tomorrow modules. */
     val dayRangeHistory = DayRangeHistory(dataStore)
 
     // The region — units, dates, ads — and the user's choices about it. Its

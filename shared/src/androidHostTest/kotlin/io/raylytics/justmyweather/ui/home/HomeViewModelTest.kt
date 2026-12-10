@@ -21,12 +21,14 @@ import io.raylytics.justmyweather.data.nws.HttpTransport
 import io.raylytics.justmyweather.data.nws.NwsClient
 import io.raylytics.justmyweather.location.LocationResolver
 import io.raylytics.justmyweather.location.LocationSource
+import io.raylytics.justmyweather.view.Conventions
 import io.raylytics.justmyweather.view.DailyStyle
 import io.raylytics.justmyweather.view.Density
 import io.raylytics.justmyweather.view.ForecastMode
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSize
 import io.raylytics.justmyweather.view.ViewConfig
+import io.raylytics.justmyweather.view.VsTomorrow
 import io.raylytics.justmyweather.view.WeatherField
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -954,12 +956,12 @@ class HomeViewModelTest {
     fun `vs yesterday is published once its module is switched on, and only then`() = runTest(dispatcher) {
         val h = harness(dayHistory = recordedHistory())
         advanceUntilIdle()
-        assertNull(h.vm.ready().vsYesterday, "hidden: nothing")
+        assertNull(h.vm.ready().dayComparison, "hidden: nothing")
         h.configRepository.update { it.toggle(ModuleKey.VsYesterday) }
         advanceUntilIdle()
         assertEquals(
             DayComparison(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0), DayRange(LocalDate(2026, 7, 30), 84.0, 66.0)),
-            h.vm.ready().vsYesterday,
+            h.vm.ready().dayComparison,
         )
     }
 
@@ -981,8 +983,11 @@ class HomeViewModelTest {
         h.transport.observedRange = YESTERDAY_OBSERVED
         h.vm.refresh()
         advanceUntilIdle()
-        assertEquals(DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true), h.vm.ready().vsYesterday?.yesterday)
-        assertFalse(h.vm.ready().vsYesterday!!.todayHighSoFar, "the forecast had a high; nothing borrowed")
+        assertEquals(
+            DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true),
+            h.vm.ready().dayComparison?.yesterday,
+        )
+        assertFalse(h.vm.ready().dayComparison!!.todayHighSoFar, "the forecast had a high; nothing borrowed")
     }
 
     @Test
@@ -992,7 +997,10 @@ class HomeViewModelTest {
         advanceUntilIdle()
         h.configRepository.update { it.toggle(ModuleKey.VsYesterday) }
         advanceUntilIdle()
-        assertEquals(DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true), h.vm.ready().vsYesterday?.yesterday)
+        assertEquals(
+            DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true),
+            h.vm.ready().dayComparison?.yesterday,
+        )
         assertEquals(1, h.transport.yesterdayFetches)
         h.vm.refresh()
         advanceUntilIdle()
@@ -1033,7 +1041,10 @@ class HomeViewModelTest {
         now = Instant.parse("2026-07-31T07:00:00Z")
         h.vm.refresh()
         advanceUntilIdle()
-        assertEquals(DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true), h.vm.ready().vsYesterday?.yesterday)
+        assertEquals(
+            DayRange(LocalDate(2026, 7, 30), 86.0, 68.0, observed = true),
+            h.vm.ready().dayComparison?.yesterday,
+        )
     }
 
     @Test
@@ -1042,25 +1053,25 @@ class HomeViewModelTest {
         failing.transport.failObservedRange = true
         failing.vm.refresh()
         advanceUntilIdle()
-        assertEquals(DayRange(LocalDate(2026, 7, 30), 84.0, 66.0), failing.vm.ready().vsYesterday?.yesterday)
+        assertEquals(DayRange(LocalDate(2026, 7, 30), 84.0, 66.0), failing.vm.ready().dayComparison?.yesterday)
 
         // A station that reported only part of the day is no better.
         val partial = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = recordedHistory())
         partial.transport.observedRange = observedFor(hours = 8..20)
         partial.vm.refresh()
         advanceUntilIdle()
-        assertEquals(DayRange(LocalDate(2026, 7, 30), 84.0, 66.0), partial.vm.ready().vsYesterday?.yesterday)
+        assertEquals(DayRange(LocalDate(2026, 7, 30), 84.0, 66.0), partial.vm.ready().dayComparison?.yesterday)
     }
 
     @Test
     fun `Customize's preview loads the comparison with the module still hidden`() = runTest(dispatcher) {
         val h = harness(dayHistory = recordedHistory())
         advanceUntilIdle()
-        assertNull(h.vm.ready().previewVsYesterday, "nothing loaded for a hidden module")
-        h.vm.previewVsYesterday()
+        assertNull(h.vm.ready().previewDayComparison, "nothing loaded for a hidden module")
+        h.vm.previewDayComparison()
         advanceUntilIdle()
-        assertEquals(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0), h.vm.ready().previewVsYesterday?.today)
-        assertNull(h.vm.ready().vsYesterday, "the glance still does not show it")
+        assertEquals(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0), h.vm.ready().previewDayComparison?.today)
+        assertNull(h.vm.ready().dayComparison, "the glance still does not show it")
     }
 
     @Test
@@ -1082,7 +1093,7 @@ class HomeViewModelTest {
             ]}"""
         h.vm.refresh()
         advanceUntilIdle()
-        val compared = h.vm.ready().vsYesterday!!
+        val compared = h.vm.ready().dayComparison!!
         assertEquals(86.0, compared.today.highF!!, 0.01)
         assertTrue(compared.todayHighSoFar)
     }
@@ -1099,7 +1110,7 @@ class HomeViewModelTest {
             ]}"""
         h.vm.refresh()
         advanceUntilIdle()
-        val compared = h.vm.ready().vsYesterday!!
+        val compared = h.vm.ready().dayComparison!!
         assertEquals(95.0, compared.today.highF!!, 0.01)
         assertEquals(59.0, compared.today.lowF!!, 0.01)
         assertTrue(compared.todayHighSoFar)
@@ -1116,7 +1127,7 @@ class HomeViewModelTest {
             ]}"""
         h.vm.refresh()
         advanceUntilIdle()
-        val compared = h.vm.ready().vsYesterday!!
+        val compared = h.vm.ready().dayComparison!!
         assertEquals(DayRange(LocalDate(2026, 7, 31), 81.0, 70.0), compared.today)
         assertFalse(compared.todayHighSoFar)
         assertFalse(compared.todayLowSoFar)
@@ -1137,7 +1148,7 @@ class HomeViewModelTest {
         h.transport.observedRange = observedToday(hours = 0..18)
         h.vm.refresh()
         advanceUntilIdle()
-        val compared = h.vm.ready().vsYesterday!!
+        val compared = h.vm.ready().dayComparison!!
         assertEquals(DayRange(LocalDate(2026, 7, 31), 77.0, 64.0), compared.today)
         assertTrue(compared.todayHighSoFar)
         assertFalse(compared.todayLowSoFar, "tonight's low is still ahead")
@@ -1156,7 +1167,7 @@ class HomeViewModelTest {
         h.transport.observedRange = observedToday(hours = 12..18)
         h.vm.refresh()
         advanceUntilIdle()
-        val compared = h.vm.ready().vsYesterday!!
+        val compared = h.vm.ready().dayComparison!!
         assertEquals(DayRange(LocalDate(2026, 7, 31), 81.0, 64.0), compared.today)
         assertFalse(compared.todayHighSoFar)
     }
@@ -1173,9 +1184,43 @@ class HomeViewModelTest {
         h.transport.observedRange = observedToday(hours = 0..18)
         h.vm.refresh()
         advanceUntilIdle()
-        val compared = h.vm.ready().vsYesterday!!
+        val compared = h.vm.ready().dayComparison!!
         assertEquals(81.0, compared.today.highF!!, 0.01)
         assertFalse(compared.todayHighSoFar, "no forecast to say the daytime is over")
+    }
+
+    @Test
+    fun `vs tomorrow alone loads the comparison, with tomorrow's forecast in it`() = runTest(dispatcher) {
+        val h = harness(clock = { EVENING }, dayHistory = todayOnlyHistory())
+        h.transport.daily = DAILY_EVENING_TIMED
+        advanceUntilIdle()
+        assertNull(h.vm.ready().dayComparison, "neither module shown: nothing")
+        h.configRepository.update { it.toggle(ModuleKey.VsTomorrow) }
+        advanceUntilIdle()
+        val compared = h.vm.ready().dayComparison!!
+        assertEquals(DayRange(LocalDate(2026, 8, 1), 83.0, 66.0), compared.tomorrow)
+        assertEquals(DayRange(LocalDate(2026, 7, 31), 81.0, 64.0), compared.today)
+        // Switching it off again, with vs. yesterday off too, clears it.
+        h.configRepository.update { it.toggle(ModuleKey.VsTomorrow) }
+        advanceUntilIdle()
+        assertNull(h.vm.ready().dayComparison)
+    }
+
+    @Test
+    fun `tomorrow is compared with the same today vs yesterday shows, measured high included`() = runTest(dispatcher) {
+        val h =
+            harness(
+                config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday).toggle(ModuleKey.VsTomorrow),
+                clock = { EVENING },
+                dayHistory = todayOnlyHistory(),
+            )
+        h.transport.daily = DAILY_EVENING_TIMED
+        h.transport.observedRange = observedToday(hours = 0..18)
+        h.vm.refresh()
+        advanceUntilIdle()
+        val compared = h.vm.ready().dayComparison!!
+        assertEquals(77.0, compared.today.highF!!, 0.01)
+        assertEquals("High 83° ↑6°\nLow 66° ↑2°", VsTomorrow.format(compared, Conventions.US))
     }
 
     @Test
@@ -1207,7 +1252,7 @@ class HomeViewModelTest {
         h.vm.refresh()
         advanceUntilIdle()
         assertEquals("2026-07-31T09:00:00Z", today().last(), "two hours back of the last report counted")
-        val compared = h.vm.ready().vsYesterday!!
+        val compared = h.vm.ready().dayComparison!!
         assertEquals(95.0, compared.today.highF!!, 0.01)
         assertEquals(50.0, compared.today.lowF!!, 0.01)
 
@@ -1215,21 +1260,27 @@ class HomeViewModelTest {
         h.transport.failObservedRange = true
         h.vm.refresh()
         advanceUntilIdle()
-        assertEquals(95.0, h.vm.ready().vsYesterday!!.today.highF!!, 0.01)
+        assertEquals(95.0, h.vm.ready().dayComparison!!.today.highF!!, 0.01)
     }
 
     @Test
     fun `a refresh of the same place keeps the comparison on screen`() = runTest(dispatcher) {
         val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = recordedHistory())
         advanceUntilIdle()
-        val shown = h.vm.ready().vsYesterday
+        val shown = h.vm.ready().dayComparison
         assertTrue(shown != null)
         val seen = mutableListOf<DayComparison?>()
-        backgroundScope.launch { h.vm.state.collect { (it as? HomeUiState.Ready)?.let { r -> seen += r.vsYesterday } } }
+        backgroundScope.launch {
+            h.vm.state.collect {
+                (it as? HomeUiState.Ready)?.let { r ->
+                    seen += r.dayComparison
+                }
+            }
+        }
         h.vm.refresh()
         advanceUntilIdle()
         assertTrue(seen.none { it == null }, "never blanked: $seen")
-        assertEquals(shown, h.vm.ready().vsYesterday)
+        assertEquals(shown, h.vm.ready().dayComparison)
     }
 
     @Test
@@ -1237,10 +1288,16 @@ class HomeViewModelTest {
         val store = FakePreferencesDataStore()
         val h = harness(config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday), dayHistory = recordedHistory(store))
         advanceUntilIdle()
-        val shown = h.vm.ready().vsYesterday
+        val shown = h.vm.ready().dayComparison
         assertTrue(shown != null)
         val seen = mutableListOf<DayComparison?>()
-        backgroundScope.launch { h.vm.state.collect { (it as? HomeUiState.Ready)?.let { r -> seen += r.vsYesterday } } }
+        backgroundScope.launch {
+            h.vm.state.collect {
+                (it as? HomeUiState.Ready)?.let { r ->
+                    seen += r.dayComparison
+                }
+            }
+        }
         // The first refresh's load parks on its write to the record (a real
         // DataStore suspends there too); the second refresh cancels it while
         // it is genuinely in flight.
@@ -1253,7 +1310,7 @@ class HomeViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertTrue(seen.none { it == null }, "never blanked: $seen")
-        assertEquals(shown, h.vm.ready().vsYesterday)
+        assertEquals(shown, h.vm.ready().dayComparison)
     }
 
     @Test

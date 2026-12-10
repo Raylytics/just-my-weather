@@ -35,5 +35,5 @@ fun HomeUiState.Ready.forecastData(mode: ForecastMode = forecastMode): ForecastD
             },
         placeZone = zone,
         extended = extendedDaily,
-        vsYesterday = vsYesterday,
+        dayComparison = dayComparison,
     )

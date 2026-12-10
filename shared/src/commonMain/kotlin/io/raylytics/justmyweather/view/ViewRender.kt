@@ -101,9 +101,10 @@ data class ForecastData(
     /** The place's zone, whatever clock the screen reads in. */
     val placeZone: TimeZone = TimeZone.currentSystemDefault(),
     val extended: List<ExtendedDay>? = null,
-    /** Today's forecast range beside yesterday's, for the vs. yesterday
-     * module; null until loaded, or when today has no range. */
-    val vsYesterday: DayComparison? = null,
+    /** Today's range beside yesterday's and tomorrow's, for the vs.
+     * yesterday and vs. tomorrow modules; null until loaded, or when today
+     * has no range. */
+    val dayComparison: DayComparison? = null,
 )
 
 /**
@@ -223,15 +224,26 @@ private fun ViewConfig.moduleValue(
                         extended = forecast.extended,
                     )
                 ModuleKey.VsYesterday ->
-                    VsYesterday.rows(forecast.vsYesterday, conventions)
-                        ?.let {
-                            ModuleContent.Table(
-                                rows = it,
-                                text = VsYesterday.format(forecast.vsYesterday, conventions),
-                                changeColumn = VsYesterday.CHANGE_COLUMN,
-                                shortNames = VsYesterday.shortNames,
-                            )
-                        }
-                        ?: ModuleContent.Reading("—")
+                    dayChangeTable(
+                        VsYesterday.rows(forecast.dayComparison, conventions),
+                        VsYesterday.format(forecast.dayComparison, conventions),
+                    )
+                ModuleKey.VsTomorrow ->
+                    dayChangeTable(
+                        VsTomorrow.rows(forecast.dayComparison, conventions),
+                        VsTomorrow.format(forecast.dayComparison, conventions),
+                    )
             },
     )
+
+/** The vs. yesterday and vs. tomorrow modules' content: their [rows] as a
+ * table, or a single dash while there is no comparison to draw. */
+private fun dayChangeTable(rows: List<List<String>>?, text: String): ModuleContent =
+    rows?.let {
+        ModuleContent.Table(
+            rows = it,
+            text = text,
+            changeColumn = DayChange.CHANGE_COLUMN,
+            shortNames = DayChange.shortNames,
+        )
+    } ?: ModuleContent.Reading("—")

@@ -412,11 +412,17 @@ class ViewConfigTest {
     @Test
     fun `only a non-numeric module can be made collapsible`() {
         // Every module but a numeric reading folds: the phrase, the table,
-        // the forecast grid and the comparison. Conditions and Vs. yesterday
-        // reach one cell now and stay foldable all the same; a number is
-        // made small by resizing it.
+        // the forecast grid and the two comparisons. Conditions, Vs.
+        // yesterday and Vs. tomorrow reach one cell and stay foldable all
+        // the same; a number is made small by resizing it.
         assertEquals(
-            listOf(reading(WeatherField.CONDITIONS), ModuleKey.Sun, ModuleKey.Forecast, ModuleKey.VsYesterday),
+            listOf(
+                reading(WeatherField.CONDITIONS),
+                ModuleKey.Sun,
+                ModuleKey.Forecast,
+                ModuleKey.VsYesterday,
+                ModuleKey.VsTomorrow,
+            ),
             ModuleKey.catalog.filter { it.canCollapse },
         )
         val folded = ViewConfig.DEFAULT.setCollapsible(reading(WeatherField.CONDITIONS), true)

@@ -52,21 +52,22 @@ object Details {
         snapshot: WeatherSnapshot,
         zone: TimeZone,
         conventions: Conventions,
-        /** The vs. yesterday module's comparison, which its tile only shows
-         * the formatted face of. */
+        /** The vs. yesterday and vs. tomorrow modules' comparison, which
+         * their tiles only show the formatted face of. */
         comparison: DayComparison? = null,
     ): Detail? =
-        // Vs. yesterday is not an observation reading: it opens its own
-        // comparison, whatever it is drawn as.
-        if (module.module == ModuleKey.VsYesterday) {
-            ofVsYesterday(module.label, comparison, conventions)
-        } else {
-            when (val content = module.content) {
-                is ModuleContent.Reading -> ofObservation(module, snapshot, zone, conventions)
-                is ModuleContent.Sun -> ofSun(module.label, content.days, content.zone, conventions)
-                is ModuleContent.Table -> null
-                is ModuleContent.Forecast -> null
-            }
+        // Vs. yesterday and vs. tomorrow are not observation readings: each
+        // opens its own comparison, whatever it is drawn as.
+        when (module.module) {
+            ModuleKey.VsYesterday -> ofVsYesterday(module.label, comparison, conventions)
+            ModuleKey.VsTomorrow -> ofVsTomorrow(module.label, comparison, conventions)
+            else ->
+                when (val content = module.content) {
+                    is ModuleContent.Reading -> ofObservation(module, snapshot, zone, conventions)
+                    is ModuleContent.Sun -> ofSun(module.label, content.days, content.zone, conventions)
+                    is ModuleContent.Table -> null
+                    is ModuleContent.Forecast -> null
+                }
         }
 
     /**
@@ -78,14 +79,6 @@ object Details {
         val today = comparison?.today
         val yesterday = comparison?.yesterday
         val changes = VsYesterday.rows(comparison, conventions)
-
-        fun source(range: DayRange?, soFar: Boolean = false): String =
-            when {
-                range == null -> ""
-                range.observed -> " · measured"
-                soFar -> " · measured so far"
-                else -> " · forecast"
-            }
         return Detail(
             title = label,
             subtitle =
@@ -120,6 +113,56 @@ object Details {
                     "app kept for it. Outside the US both days are forecasts.",
         )
     }
+
+    /**
+     * The vs. tomorrow sheet: tomorrow's forecast beside the today it is
+     * measured against, which is the same today the vs. yesterday sheet
+     * shows.
+     */
+    fun ofVsTomorrow(label: String, comparison: DayComparison?, conventions: Conventions): Detail {
+        val today = comparison?.today
+        val tomorrow = comparison?.tomorrow
+        val changes = VsTomorrow.rows(comparison, conventions)
+        return Detail(
+            title = label,
+            subtitle =
+                if (today == null) {
+                    "Not available yet"
+                } else {
+                    (tomorrow?.date?.format(conventions.monthDay) ?: "The day after") +
+                        " against ${today.date.format(conventions.monthDay)}"
+                },
+            rows =
+                listOf(
+                    DetailRow("High tomorrow${source(tomorrow)}", conventions.degrees(tomorrow?.highF)),
+                    DetailRow(
+                        "High today${source(today, soFar = comparison?.todayHighSoFar == true)}",
+                        conventions.degrees(today?.highF),
+                    ),
+                    DetailRow("High change", changes?.getOrNull(0)?.getOrNull(2)?.ifEmpty { "—" } ?: "—"),
+                    DetailRow("Low tomorrow${source(tomorrow)}", conventions.degrees(tomorrow?.lowF)),
+                    DetailRow(
+                        "Low today${source(today, soFar = comparison?.todayLowSoFar == true)}",
+                        conventions.degrees(today?.lowF),
+                    ),
+                    DetailRow("Low change", changes?.getOrNull(1)?.getOrNull(2)?.ifEmpty { "—" } ?: "—"),
+                ),
+            body =
+                "Tomorrow is the forecast for this place: the National Weather Service's in the US, MET " +
+                    "Norway's elsewhere. Each change is how far tomorrow is from today. Today is the same " +
+                    "high and low the Vs. yesterday module shows: the forecast, with what the nearest " +
+                    "station has measured so far today counted in.",
+        )
+    }
+
+    /** Where one side of a day comparison came from, for its row's label. */
+    private fun source(range: DayRange?, soFar: Boolean = false): String =
+        when {
+            range == null -> ""
+            range.observed -> " · measured"
+            soFar -> " · measured so far"
+            else -> " · forecast"
+        }
 
     /**
      * What a tap on the line under the reading opens: both times, whichever

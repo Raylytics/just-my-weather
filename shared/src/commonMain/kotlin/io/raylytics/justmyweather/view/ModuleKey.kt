@@ -28,7 +28,7 @@ sealed interface ModuleKey {
 
     /**
      * The smallest footprint this module can be shrunk to. Sized to what it
-     * has to say: a reading or the vs. yesterday pair reads in one cell; the sun
+     * has to say: a reading or a vs. yesterday or tomorrow pair reads in one cell; the sun
      * table and the forecast grid do not. This is the floor the corner drag, the accessibility actions
      * and the customize screen all stop at, and the codec clamps a stored size
      * up to it, so a module is never drawn in a tile it cannot fill honestly.
@@ -94,8 +94,26 @@ sealed interface ModuleKey {
         /** Two lines, "High 68° ↑5°" over "Low 41° ↓3°", in half the width. */
         override val defaultSize: ModuleSize get() = ModuleSize(2, 1)
 
-        /** One cell drops the names: "68° ↑5°" over "41° ↓3°", high above
-         * low, which is all the module has to say. */
+        /** One cell swaps the names for a letter each: "H 68° ↑5°" over
+         * "L 41° ↓3°", which is all the module has to say. */
+        override val minSize: ModuleSize get() = ModuleSize.CELL
+    }
+
+    /**
+     * Tomorrow's forecast high and low against today's: the mirror of
+     * [VsYesterday], sized and drawn the same. Not offered as a widget for
+     * the same reason: its today is the one the app's record and the
+     * station's reports so far make up, which the widget refresh keeps
+     * neither of.
+     */
+    data object VsTomorrow : ModuleKey {
+        override val key: String get() = "vs_tomorrow"
+        override val defaultLabel: String get() = "Vs. tomorrow"
+
+        /** Two lines, "High 63° ↓5°" over "Low 44° ↑3°", in half the width. */
+        override val defaultSize: ModuleSize get() = ModuleSize(2, 1)
+
+        /** One cell swaps the names for a letter each, as [VsYesterday]. */
         override val minSize: ModuleSize get() = ModuleSize.CELL
     }
 
@@ -103,11 +121,11 @@ sealed interface ModuleKey {
         /** Every module, in the order a fresh config lists them: the station's
          * readings first, then the computed extras, then the forecast. New
          * modules go last, which is also where an upgrade appends them. */
-        val catalog: List<ModuleKey> = WeatherField.entries.map(::Reading) + Sun + Forecast + VsYesterday
+        val catalog: List<ModuleKey> = WeatherField.entries.map(::Reading) + Sun + Forecast + VsYesterday + VsTomorrow
 
         /** The modules a home screen widget can show: all but those whose
          * data the widget refresh does not fetch. */
-        val widgetable: List<ModuleKey> get() = catalog - VsYesterday
+        val widgetable: List<ModuleKey> get() = catalog - VsYesterday - VsTomorrow
 
         fun byKey(key: String): ModuleKey? = catalog.firstOrNull { it.key == key }
     }

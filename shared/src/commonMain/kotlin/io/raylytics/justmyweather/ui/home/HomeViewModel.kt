@@ -107,8 +107,8 @@ class HomeViewModel(
     /** Injected alongside the clock: which local day it is decides which rows
      * the glance shows, and that answer is a zone away from the instant. */
     private val zone: () -> TimeZone = TimeZone::currentSystemDefault,
-    /** The app's record of past days' forecast ranges, for the vs. yesterday
-     * module. Null (tests, mostly) leaves that module showing a dash. */
+    /** The app's record of each day's range, for the vs. yesterday and vs.
+     * tomorrow modules. Null (tests, mostly) leaves them showing a dash. */
     private val dayHistory: DayRangeHistory? = null,
     /** How old the last fetch may be before [tick] fetches again: the user's
      * "Update every" choice, read each time so a change applies at once. */
@@ -168,15 +168,16 @@ class HomeViewModel(
      * folded is a collapsible module's resting form (HomeUiState.expanded). */
     private val expanded = MutableStateFlow<Set<ModuleKey>>(emptySet())
 
-    /** Today's range against yesterday's, for the vs. yesterday module;
-     * fetched only while that module is on the grid. */
-    private val vsYesterday = MutableStateFlow<DayComparison?>(null)
-    private var vsYesterdayKey: String? = null
+    /** Today's range beside yesterday's and tomorrow's, for the vs.
+     * yesterday and vs. tomorrow modules; fetched only while one of them is
+     * on the grid ([comparesDays]). */
+    private val dayComparison = MutableStateFlow<DayComparison?>(null)
+    private var dayComparisonKey: String? = null
 
     /** The place the last refresh was for, so a refetch keeps the forecast on
      * screen only when it is still that place's (see [refresh]). */
     private var forecastKey: String? = null
-    private var vsYesterdayJob: Job? = null
+    private var dayComparisonJob: Job? = null
 
     // One fetch per framing at a time; re-entering a mode whose data already
     // arrived is a no-op, so chip-hopping never stampedes the API. Declared
@@ -209,13 +210,13 @@ class HomeViewModel(
 
     /** Bundled so the five-flow limit of the typed [combine] still fits: these
      * are the "what to show for right now" half of the screen. */
-    private val glance = combine(weather, placeTimes, expanded, vsYesterday, asOf, ::Glance)
+    private val glance = combine(weather, placeTimes, expanded, dayComparison, asOf, ::Glance)
 
     private data class Glance(
         val load: WeatherLoad,
         val times: PlaceTimes,
         val open: Set<ModuleKey>,
-        val vsYesterday: DayComparison?,
+        val dayComparison: DayComparison?,
         val asOf: Instant,
     )
 
@@ -287,8 +288,8 @@ class HomeViewModel(
                         // ObservedLine).
                         zone = times.zone ?: zone(),
                         expanded = open,
-                        vsYesterday = if (config.shows(ModuleKey.VsYesterday)) comparison else null,
-                        previewVsYesterday = comparison,
+                        dayComparison = if (config.comparesDays()) comparison else null,
+                        previewDayComparison = comparison,
                     )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
@@ -302,32 +303,33 @@ class HomeViewModel(
         viewModelScope.launch {
             forecast.collect { ensureForecast(it) }
         }
-        // Switching the module on mid-session fetches its data then, not at
-        // the next refresh. (The first emission is the stored config, which
-        // refresh() above has already covered — loading twice is harmless.)
+        // Switching a day comparison module on mid-session fetches its data
+        // then, not at the next refresh. (The first emission is the stored
+        // config, which refresh() above has already covered — loading twice
+        // is harmless.)
         viewModelScope.launch {
-            configRepository.config.map { it.shows(ModuleKey.VsYesterday) }.distinctUntilChanged().collect { shown ->
-                if (shown) loadVsYesterday(currentLocation())
+            configRepository.config.map { it.comparesDays() }.distinctUntilChanged().collect { shown ->
+                if (shown) loadDayComparison(currentLocation())
             }
         }
     }
 
     /**
      * Fetch the days ahead, fold them into the app's record, and publish
-     * today against yesterday. Best effort: a failed fetch still compares
+     * today beside yesterday and tomorrow. Best effort: a failed fetch still compares
      * what the record already holds for today, and failing that the module
      * shows a dash — never an error over the glance.
      */
-    private fun loadVsYesterday(location: WeatherLocation) {
+    private fun loadDayComparison(location: WeatherLocation) {
         val history = dayHistory ?: return
         val key = PointCacheKey.of(location)
         // Only a new place blanks the module: refreshing the same one keeps
         // the comparison on screen until its replacement lands, rather than
         // flashing a dash for a round trip. Only the newest load publishes.
-        if (key != vsYesterdayKey) vsYesterday.value = null
-        vsYesterdayKey = key
-        vsYesterdayJob?.cancel()
-        vsYesterdayJob =
+        if (key != dayComparisonKey) dayComparison.value = null
+        dayComparisonKey = key
+        dayComparisonJob?.cancel()
+        dayComparisonJob =
             viewModelScope.launch {
                 val placeZone = placeTimes.value.zone ?: zone()
                 val today = clock().toLocalDateTime(placeZone).date
@@ -342,7 +344,7 @@ class HomeViewModel(
                 // runCatching also swallows the cancellation a newer load
                 // sends; a cut-short load must publish nothing, not its null.
                 ensureActive()
-                vsYesterday.value = comparison
+                dayComparison.value = comparison
             }
     }
 
@@ -557,7 +559,7 @@ class HomeViewModel(
                 runCatching { SafetyAlerts.filter(repository.loadActiveAlerts(location)) }
                     .getOrDefault(emptyList())
             ensureForecast(forecast.value, refetch = keep)
-            if (configRepository.config.first().shows(ModuleKey.VsYesterday)) loadVsYesterday(location)
+            if (configRepository.config.first().comparesDays()) loadDayComparison(location)
         }
     }
 
@@ -689,13 +691,14 @@ class HomeViewModel(
         viewModelScope.launch { configRepository.update(transform) }
     }
 
-    /** Customize's preview of the vs. yesterday module, switched on or not:
-     * load its comparison, which the glance loads only while it shows. */
-    fun previewVsYesterday() {
+    /** Customize's preview of the vs. yesterday or vs. tomorrow module,
+     * switched on or not: load the comparison, which the glance loads only
+     * while one of them shows. */
+    fun previewDayComparison() {
         // Loaded fresh on every open: with the module hidden nothing else
         // keeps it current across midnight or the measured day settling, and
         // one forecast fetch per look is cheap next to a stale comparison.
-        viewModelScope.launch { loadVsYesterday(currentLocation()) }
+        viewModelScope.launch { loadDayComparison(currentLocation()) }
     }
 
     /**
@@ -902,3 +905,7 @@ fun weatherErrorMessage(e: Throwable): String =
         e is NwsHttpException -> "The weather service returned an error (HTTP ${e.status}). Try again shortly."
         else -> "Something went wrong fetching the weather."
     }
+
+/** Whether the glance shows a module that compares days, and so needs the
+ * comparison loaded: vs. yesterday or vs. tomorrow. */
+private fun ViewConfig.comparesDays(): Boolean = shows(ModuleKey.VsYesterday) || shows(ModuleKey.VsTomorrow)

@@ -475,7 +475,7 @@ private fun NowContent(
                 // from, which lives here and not on the tile.
                 onOpenModule = onOpenDetail?.let { open ->
                     { module ->
-                        Details.ofModule(module, snapshot, observedZone, conventions, forecast.vsYesterday)?.let(open)
+                        Details.ofModule(module, snapshot, observedZone, conventions, forecast.dayComparison)?.let(open)
                     }
                 },
                 onOpenDetail = onOpenDetail,

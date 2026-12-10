@@ -90,12 +90,13 @@ sealed interface HomeUiState {
          * the next launch finds it folded again.
          */
         val expanded: Set<ModuleKey> = emptySet(),
-        /** Today's forecast range against yesterday's, while the vs.
-         * yesterday module is shown and its data has loaded. */
-        val vsYesterday: DayComparison? = null,
-        /** The comparison whether or not the module is on the glance, for
-         * Customize's preview ([HomeViewModel.previewVsYesterday] loads it). */
-        val previewVsYesterday: DayComparison? = null,
+        /** Today's range beside yesterday's and tomorrow's, while the vs.
+         * yesterday or the vs. tomorrow module is shown and its data has
+         * loaded. */
+        val dayComparison: DayComparison? = null,
+        /** The comparison whether or not either module is on the glance, for
+         * Customize's preview ([HomeViewModel.previewDayComparison] loads it). */
+        val previewDayComparison: DayComparison? = null,
     ) : HomeUiState
 
     /** Network or NWS failure, with a short plain-language message. */

@@ -1,0 +1,48 @@
+# Vs. tomorrow: switched on in Customize, the module lands on the glance
+# with tomorrow's forecast high and low, and a tap opens its comparison.
+#
+# The mirror of 11-vs-yesterday. Tomorrow is always in the forecast, but how
+# far it is from today depends on live data (and reads "—" where today has
+# no value to compare with), so this checks only that the module is offered,
+# that switching it on fetches its data, that it draws its two lines, and
+# that its sheet names both days.
+appId: io.raylytics.justmyweather
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
+- extendedWaitUntil:
+    visible: "Customize Modules"
+    timeout: 60000
+- assertNotVisible: "Vs. tomorrow"
+
+- tapOn: "Customize Modules"
+- scrollUntilVisible:
+    element:
+      id: "toggle_vs_tomorrow"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "toggle_vs_tomorrow"
+- tapOn: "Done"
+
+- extendedWaitUntil:
+    visible: "Vs. tomorrow"
+    timeout: 10000
+# Tomorrow's high and low, each with its change (or a dash, see above).
+- extendedWaitUntil:
+    visible: "High .*"
+    timeout: 20000
+
+# The sheet: tomorrow's forecast beside the today it is compared with.
+- tapOn: "High .*"
+- extendedWaitUntil:
+    visible: "High tomorrow.*"
+    timeout: 10000
+- assertVisible: "High today.*"
+- assertVisible: "Low tomorrow.*"
