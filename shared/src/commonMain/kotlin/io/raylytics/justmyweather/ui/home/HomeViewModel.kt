@@ -332,9 +332,13 @@ class HomeViewModel(
                 val placeZone = placeTimes.value.zone ?: zone()
                 val today = clock().toLocalDateTime(placeZone).date
                 val ranges = runCatching { repository.loadDayRanges(location, placeZone) }.getOrDefault(emptyList())
+                // A forecast that answered, with no high for today in it: by
+                // the evening NWS lists "Tonight" and no "Today". A fetch
+                // that failed says nothing either way.
+                val daytimeOver = ranges.isNotEmpty() && ranges.none { it.date == today && it.highF != null }
                 val observed = measuredYesterday(history, key, location)
                 val recorded = runCatching { history.record(key, ranges + listOfNotNull(observed), today) }.getOrNull()
-                val comparison = recorded?.let { withMeasuredSoFar(it, key, location) }
+                val comparison = recorded?.let { withMeasuredSoFar(it, key, location, daytimeOver) }
                 // runCatching also swallows the cancellation a newer load
                 // sends; a cut-short load must publish nothing, not its null.
                 ensureActive()
@@ -343,17 +347,21 @@ class HomeViewModel(
     }
 
     /**
-     * [comparison] with today's range widened by what the station has
-     * measured so far today ([DayComparison.widenedBy] has the why). Only in
-     * the place's own zone, for the same reason as [measuredYesterday]; kept
-     * in memory ([measuredToday]), never recorded, since the day is not
-     * over. Best effort: a failed fetch leaves what earlier ones found, and
-     * with nothing measured the forecast stands as it is.
+     * [comparison] with what the station has measured so far today laid over
+     * today's range ([DayComparison.withMeasured] has the why). With
+     * [daytimeOver], the fresh forecast listing no daytime for today any
+     * more, the measured high is the day's when the station reported through
+     * enough of the hours that are over. Only in the place's own zone, for
+     * the same reason as [measuredYesterday]; kept in memory
+     * ([measuredToday]), never recorded, since the day is not over. Best
+     * effort: a failed fetch leaves what earlier ones found, and with
+     * nothing measured the forecast stands as it is.
      */
     private suspend fun withMeasuredSoFar(
         comparison: DayComparison,
         key: String,
         location: WeatherLocation,
+        daytimeOver: Boolean,
     ): DayComparison {
         val zone = runCatching { repository.cachedZone(location) }.getOrNull()?.let(::parseZone) ?: return comparison
         val now = clock()
@@ -363,7 +371,8 @@ class HomeViewModel(
         val soFar =
             runCatching { repository.loadMeasuredSoFar(location, date, zone, now, known) }.getOrDefault(known)
         if (soFar != null) measuredToday = key to soFar
-        return comparison.widenedBy(soFar)
+        val highIsIn = daytimeOver && soFar?.covers(hoursOver = now.toLocalDateTime(zone).hour) == true
+        return comparison.withMeasured(soFar, highIsIn)
     }
 
     /** What [withMeasuredSoFar] last found, and the place it was for: each

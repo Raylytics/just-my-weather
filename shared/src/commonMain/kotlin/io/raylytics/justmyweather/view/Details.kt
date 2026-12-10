@@ -114,6 +114,8 @@ object Details {
                 "Today is the National Weather Service forecast for this place, widened by what the nearest " +
                     "station has measured so far today: a high the day has already passed, or a low it has " +
                     "already dipped to, counts even when the forecast for the hours left says otherwise. " +
+                    "From the evening on, the high is what that station measured, when it reported through " +
+                    "most of the day. " +
                     "Yesterday is what that station measured, or, where it has no record, the forecast the " +
                     "app kept for it. Outside the US both days are forecasts.",
         )
