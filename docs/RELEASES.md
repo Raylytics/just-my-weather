@@ -231,6 +231,51 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.2 — versionCode 26, Play internal 2026-12-10
+
+Cut with Evan's go-ahead ("get the internal track to the current
+version"), internal track only. Built from main at 2f9b59d: build 25 plus
+#41 and #42, below. CI, Maestro included, was green on 2f9b59d.
+verify.sh passed in the cut (718 tests). Uploaded bundle 33,586,246
+bytes.
+
+Settings: #42 appends one module, Vs. tomorrow, to the catalog. A stored
+glance from before it gains the module on read, hidden and last, which is
+the one change `PreferencesCompatibilityTest` allows. A fixture from
+0.5.1 (`0.5.1-upgrade-check`: Vs. yesterday at one cell, an alert rule,
+quiet hours, the day-range record) was added with it and is green beside
+the 0.3.1 and 0.4.1 ones. #41 changes no persisted state.
+
+The upgrade check (CLAUDE.md rule 6) has NOT been run on this build. The
+one logged under build 25 predates #41 and #42. Run it again before a
+production promote, and expect the What's new sheet this time.
+
+What's new note: "How tomorrow compares with today", with a button to
+Customize Modules. A phone that already ran a 0.5.2 test build has
+0.5.2 stored as seen and will not get the sheet; an update from 0.5.1
+will.
+
+Tester notes: "0.5.2 test build 26: a new Vs. tomorrow module shows
+tomorrow's forecast high and low, and how far each is from today's. It
+starts switched off: turn it on in Customize Modules. Also: from the
+evening on, today's High is what the nearest station measured, not a
+forecast high the day never reached."
+
+### Added
+- Vs. tomorrow, a module in the same form as Vs. yesterday: tomorrow's
+  forecast high and low, each with its change from today. Hidden by
+  default, last in Customize Modules, not offered as a widget. Tapping it
+  opens the details sheet with both days' figures
+  (just-my-weather-kgf8, #42).
+
+### Fixed
+- Today's high no longer stays at a forecast figure the day never
+  reached. Once the forecast has dropped today's daytime period, the high
+  is what the nearest station measured, provided the station reported in
+  at least three quarters of the hours that are over. Places with no
+  station, which is everywhere outside NWS territory, are unchanged
+  (just-my-weather-6xzv, #41).
+
 ## 0.5.2 — versionCode 25, Play internal 2026-12-08
 
 Cut with Evan's go-ahead ("build and push", then "Merge and upload 25"
