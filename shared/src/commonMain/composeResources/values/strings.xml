@@ -220,6 +220,8 @@
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_dismiss">Got it</string>
     <string name="whats_new_open_customize">Open Customize Modules</string>
+    <string name="whats_new_0_5_2_tomorrow_title">How tomorrow compares with today</string>
+    <string name="whats_new_0_5_2_tomorrow_body">A new Vs. tomorrow module shows tomorrow's forecast high and low, and how far each is from today's. It starts switched off: turn it on in Customize Modules.</string>
     <string name="whats_new_0_5_1_updates_title">Choose how often it updates</string>
     <string name="whats_new_0_5_1_updates_body">Settings → Update every, from every minute to every hour.</string>
     <string name="whats_new_0_5_1_reading_time_title">See when it last refreshed</string>

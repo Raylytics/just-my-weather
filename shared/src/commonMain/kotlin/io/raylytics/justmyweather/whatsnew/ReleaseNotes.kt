@@ -17,6 +17,8 @@ import io.raylytics.justmyweather.resources.whats_new_0_5_1_reading_time_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_1_reading_time_title
 import io.raylytics.justmyweather.resources.whats_new_0_5_1_updates_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_1_updates_title
+import io.raylytics.justmyweather.resources.whats_new_0_5_2_tomorrow_body
+import io.raylytics.justmyweather.resources.whats_new_0_5_2_tomorrow_title
 import org.jetbrains.compose.resources.StringResource
 
 /*
@@ -46,6 +48,18 @@ data class ReleaseNote(val version: AppVersion, val highlights: List<Highlight>)
 object ReleaseNotes {
     val all: List<ReleaseNote> =
         listOf(
+            // One highlight: the new module. The rest of 0.5.2 is fixes to
+            // Vs. yesterday, which docs/RELEASES.md records.
+            ReleaseNote(
+                AppVersion(0, 5, 2),
+                listOf(
+                    Highlight(
+                        Res.string.whats_new_0_5_2_tomorrow_title,
+                        Res.string.whats_new_0_5_2_tomorrow_body,
+                        HighlightAction.CUSTOMIZE,
+                    ),
+                ),
+            ),
             // Both highlights exist on both platforms; the alert sound row and
             // the Gadgetbridge sync are Android-only, so they are not here.
             ReleaseNote(
