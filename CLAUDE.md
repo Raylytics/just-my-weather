@@ -139,7 +139,8 @@ What enforces it today:
   (`shared/src/androidHostTest/resources/prefs/*.preferences_pb`). Each must
   re-serialize to the same bytes, and every stored value must decode and
   re-encode unchanged through its codec. The one change allowed is a
-  catalog module appended on read, hidden.
+  catalog module added on read, hidden (last, or directly after the module
+  it names in `ModuleKey.placedAfter`); what was stored keeps its order.
 - It runs in the pre-commit hook, `scripts/verify.sh`, CI, and so in every
   `release-internal.sh` cut. iOS uses the same DataStore file format and
   the same codecs, so the same test covers it.
