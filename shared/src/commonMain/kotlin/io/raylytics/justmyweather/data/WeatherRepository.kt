@@ -292,8 +292,8 @@ class WeatherRepository(
 
     /**
      * The warmest and coolest the place's station has measured on [date] up
-     * to [now], in [zone]'s calendar: what today's forecast range is widened
-     * by ([DayComparison.widenedBy]). Null abroad or with no reports; a
+     * to [now], in [zone]'s calendar: what is laid over today's forecast
+     * range ([DayComparison.withMeasured]). Null abroad or with no reports; a
      * failed fetch throws.
      *
      * [known] is what an earlier call gave for this place and day. With it,
@@ -314,7 +314,7 @@ class WeatherRepository(
         val earlier = known?.takeIf { it.date == date }
         val since = earlier?.let { maxOf(dayStart, it.through - LATE_REPORTS) } ?: dayStart
         val readings = nws.getObservedTemperatures(resolved.point.observationStationId, since, now)
-        return earlier?.add(readings) ?: MeasuredSoFar.of(date, readings)
+        return earlier?.add(readings, zone) ?: MeasuredSoFar.of(date, readings, zone)
     }
 
     /** MET Norway's daily forecast for [location], or empty with no extended

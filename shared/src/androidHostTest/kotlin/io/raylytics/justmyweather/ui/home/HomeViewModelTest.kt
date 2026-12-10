@@ -1123,6 +1123,62 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `in the evening a forecast high the day never reached gives way to the measured one`() = runTest(dispatcher) {
+        // 7:05pm in New York. The record says 81 for the day; NWS now lists
+        // "Tonight" and no "Today"; the station reported every hour and
+        // peaked at 25 °C (77 °F).
+        val h =
+            harness(
+                config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday),
+                clock = { EVENING },
+                dayHistory = todayOnlyHistory(),
+            )
+        h.transport.daily = DAILY_EVENING_TIMED
+        h.transport.observedRange = observedToday(hours = 0..18)
+        h.vm.refresh()
+        advanceUntilIdle()
+        val compared = h.vm.ready().vsYesterday!!
+        assertEquals(DayRange(LocalDate(2026, 7, 31), 77.0, 64.0), compared.today)
+        assertTrue(compared.todayHighSoFar)
+        assertFalse(compared.todayLowSoFar, "tonight's low is still ahead")
+    }
+
+    @Test
+    fun `the forecast high stands in the evening when the station missed too much of the day`() = runTest(dispatcher) {
+        val h =
+            harness(
+                config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday),
+                clock = { EVENING },
+                dayHistory = todayOnlyHistory(),
+            )
+        h.transport.daily = DAILY_EVENING_TIMED
+        // Silent until noon: its 77 may not be the day's warmest.
+        h.transport.observedRange = observedToday(hours = 12..18)
+        h.vm.refresh()
+        advanceUntilIdle()
+        val compared = h.vm.ready().vsYesterday!!
+        assertEquals(DayRange(LocalDate(2026, 7, 31), 81.0, 64.0), compared.today)
+        assertFalse(compared.todayHighSoFar)
+    }
+
+    @Test
+    fun `a forecast fetch that fails in the evening does not settle the high`() = runTest(dispatcher) {
+        val h =
+            harness(
+                config = ViewConfig.DEFAULT.toggle(ModuleKey.VsYesterday),
+                clock = { EVENING },
+                dayHistory = todayOnlyHistory(),
+            )
+        h.transport.failDaily = true
+        h.transport.observedRange = observedToday(hours = 0..18)
+        h.vm.refresh()
+        advanceUntilIdle()
+        val compared = h.vm.ready().vsYesterday!!
+        assertEquals(81.0, compared.today.highF!!, 0.01)
+        assertFalse(compared.todayHighSoFar, "no forecast to say the daytime is over")
+    }
+
+    @Test
     fun `today's reports are asked for once, then only the ones since`() = runTest(dispatcher) {
         var now = NOW
         val h =
@@ -1637,6 +1693,18 @@ class HomeViewModelTest {
 
         val YESTERDAY_OBSERVED = observedFor()
 
+        /** 7:05pm on July 31 in New York: NWS's daytime period is over. */
+        val EVENING: Instant = Instant.parse("2026-07-31T23:05:00Z")
+
+        /** One report in each of these [hours] of July 31 in New York:
+         * 20 °C (68 °F), but for 25 °C (77 °F) at 3pm. */
+        fun observedToday(hours: IntRange): String =
+            hours.joinToString(",", prefix = """{"features":[""", postfix = "]}") { hour ->
+                val at = Instant.parse("2026-07-31T04:00:00Z") + hour.hours
+                val c = if (hour == 15) 25.0 else 20.0
+                """{"properties":{"timestamp":"$at","temperature":{"value":$c,"unitCode":"wmoUnit:degC"}}}"""
+            }
+
         /** Midnight of July 30 in New York: where a fetch of the whole of
          * yesterday starts. */
         const val YESTERDAY_START = "2026-07-30T04:00:00Z"
@@ -1647,6 +1715,19 @@ class HomeViewModelTest {
                 "temperature":81,"temperatureUnit":"F","shortForecast":"Sunny"},
                 {"name":"Tonight","isDaytime":false,
                 "temperature":64,"temperatureUnit":"F","shortForecast":"Clear"}]}}"""
+
+        /** The forecast as NWS gives it on the evening of July 31 in New
+         * York, with its start times: "Tonight" first, and no "Today". */
+        const val DAILY_EVENING_TIMED =
+            """{"properties":{"periods":[{"name":"Tonight","isDaytime":false,
+                "startTime":"2026-07-31T18:00:00-04:00",
+                "temperature":64,"temperatureUnit":"F","shortForecast":"Clear"},
+                {"name":"Saturday","isDaytime":true,
+                "startTime":"2026-08-01T06:00:00-04:00",
+                "temperature":83,"temperatureUnit":"F","shortForecast":"Sunny"},
+                {"name":"Saturday Night","isDaytime":false,
+                "startTime":"2026-08-01T18:00:00-04:00",
+                "temperature":66,"temperatureUnit":"F","shortForecast":"Clear"}]}}"""
 
         /** An evening forecast: it ends on an afternoon NWS has given no
          * night for, as its fourteen half-days from "Tonight" always do. */

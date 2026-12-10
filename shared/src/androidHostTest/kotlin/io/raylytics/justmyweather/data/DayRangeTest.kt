@@ -178,18 +178,36 @@ class DayRangeTest {
 
     @Test
     fun `what the station measured so far is the warmest and coolest report, and the latest time`() {
-        val soFar = MeasuredSoFar.of(nov11, listOf(at("2026-11-11T09:00:00Z", 48.0), at("2026-11-11T05:00:00Z", 55.0)))
+        // Louisville is five hours behind UTC in November: 09:00Z is 4am.
+        val soFar =
+            MeasuredSoFar.of(
+                nov11,
+                listOf(at("2026-11-11T09:00:00Z", 48.0), at("2026-11-11T05:00:00Z", 55.0)),
+                louisville,
+            )
         assertEquals(
-            MeasuredSoFar(nov11, highF = 55.0, lowF = 48.0, through = Instant.parse("2026-11-11T09:00:00Z")),
+            MeasuredSoFar(
+                nov11,
+                highF = 55.0,
+                lowF = 48.0,
+                through = Instant.parse("2026-11-11T09:00:00Z"),
+                hours = setOf(0, 4),
+            ),
             soFar,
         )
-        assertNull(MeasuredSoFar.of(nov11, emptyList()), "no reports, nothing measured")
+        assertNull(MeasuredSoFar.of(nov11, emptyList(), louisville), "no reports, nothing measured")
         // Later reports only ever stretch it, and none leaves it as it was.
         assertEquals(
-            MeasuredSoFar(nov11, highF = 55.0, lowF = 41.0, through = Instant.parse("2026-11-11T15:00:00Z")),
-            soFar!!.add(listOf(at("2026-11-11T08:00:00Z", 50.0), at("2026-11-11T15:00:00Z", 41.0))),
+            MeasuredSoFar(
+                nov11,
+                highF = 55.0,
+                lowF = 41.0,
+                through = Instant.parse("2026-11-11T15:00:00Z"),
+                hours = setOf(0, 3, 4, 10),
+            ),
+            soFar!!.add(listOf(at("2026-11-11T08:00:00Z", 50.0), at("2026-11-11T15:00:00Z", 41.0)), louisville),
         )
-        assertEquals(soFar, soFar.add(emptyList()))
+        assertEquals(soFar, soFar.add(emptyList(), louisville))
     }
 
     @Test
@@ -198,31 +216,59 @@ class DayRangeTest {
         // high is about the temperature at the time.
         val falling = DayComparison(DayRange(nov11, 38.0, 28.0), DayRange(nov10, 67.0, 52.0, observed = true))
         val soFar = MeasuredSoFar(nov11, highF = 55.4, lowF = 36.0, through = Instant.parse("2026-11-11T21:00:00Z"))
-        val widened = falling.widenedBy(soFar)
-        assertEquals(DayRange(nov11, 55.4, 28.0), widened.today)
-        assertTrue(widened.todayHighSoFar)
-        assertFalse(widened.todayLowSoFar, "tonight's forecast low is still colder than anything measured")
-        assertEquals(falling.yesterday, widened.yesterday)
+        val measured = falling.withMeasured(soFar)
+        assertEquals(DayRange(nov11, 55.4, 28.0), measured.today)
+        assertTrue(measured.todayHighSoFar)
+        assertFalse(measured.todayLowSoFar, "tonight's forecast low is still colder than anything measured")
+        assertEquals(falling.yesterday, measured.yesterday)
     }
 
     @Test
     fun `a low the day has already dipped to outranks tonight's forecast`() {
         val morning = DayComparison(DayRange(nov11, 60.0, 41.0), null)
         val soFar = MeasuredSoFar(nov11, highF = 44.0, lowF = 33.0, through = Instant.parse("2026-11-11T13:00:00Z"))
-        val widened = morning.widenedBy(soFar)
-        assertEquals(DayRange(nov11, 60.0, 33.0), widened.today, "the forecast high is still ahead and stands")
-        assertFalse(widened.todayHighSoFar)
-        assertTrue(widened.todayLowSoFar)
+        val measured = morning.withMeasured(soFar)
+        assertEquals(DayRange(nov11, 60.0, 33.0), measured.today, "the forecast high is still ahead and stands")
+        assertFalse(measured.todayHighSoFar)
+        assertTrue(measured.todayLowSoFar)
     }
 
     @Test
     fun `a forecast with no value takes the measured one, and nothing measured changes nothing`() {
         val evening = DayComparison(DayRange(nov11, lowF = 41.0), null)
         val soFar = MeasuredSoFar(nov11, highF = 70.0, lowF = 50.0, through = Instant.parse("2026-11-12T01:00:00Z"))
-        assertEquals(DayRange(nov11, 70.0, 41.0), evening.widenedBy(soFar).today)
-        assertTrue(evening.widenedBy(soFar).todayHighSoFar)
-        assertEquals(evening, evening.widenedBy(null))
-        assertEquals(evening, evening.widenedBy(soFar.copy(date = nov10)), "another day's readings say nothing")
+        assertEquals(DayRange(nov11, 70.0, 41.0), evening.withMeasured(soFar).today)
+        assertTrue(evening.withMeasured(soFar).todayHighSoFar)
+        assertEquals(evening, evening.withMeasured(null))
+        assertEquals(evening, evening.withMeasured(soFar.copy(date = nov10)), "another day's readings say nothing")
+    }
+
+    @Test
+    fun `once the high is in, a forecast the day never reached gives way to what was measured`() {
+        // Forecast 68, and the day peaked at 64.
+        val evening = DayComparison(DayRange(nov11, 68.0, 41.0), DayRange(nov10, 63.0, 44.0))
+        val soFar = MeasuredSoFar(nov11, highF = 64.0, lowF = 47.0, through = Instant.parse("2026-11-11T23:00:00Z"))
+        assertEquals(DayRange(nov11, 68.0, 41.0), evening.withMeasured(soFar).today, "still ahead: the forecast stands")
+        val settled = evening.withMeasured(soFar, highIsIn = true)
+        assertEquals(DayRange(nov11, 64.0, 41.0), settled.today, "tonight's low is still ahead and stands")
+        assertTrue(settled.todayHighSoFar)
+        assertFalse(settled.todayLowSoFar)
+        assertEquals(evening, evening.withMeasured(null, highIsIn = true), "nothing measured, nothing to go by")
+    }
+
+    @Test
+    fun `the measured high stands only when the station reported through most of the hours so far`() {
+        fun reportedIn(hours: Iterable<Int>) =
+            MeasuredSoFar(nov11, 64.0, 47.0, Instant.parse("2026-11-11T23:00:00Z"), hours.toSet())
+        // 7pm: nineteen hours are over, and three quarters of them is 14.25.
+        assertTrue(reportedIn(0..18).covers(hoursOver = 19))
+        assertTrue(reportedIn(0..14).covers(hoursOver = 19), "fifteen of nineteen")
+        assertFalse(reportedIn(0..13).covers(hoursOver = 19), "fourteen of nineteen: silent since 2pm")
+        assertFalse(reportedIn(12..18).covers(hoursOver = 19), "a station that came up at noon")
+        // The hour in progress has no report yet, and is not asked for one.
+        assertTrue(reportedIn((0..14) + 19).covers(hoursOver = 19))
+        assertFalse(reportedIn((0..13) + 19).covers(hoursOver = 19), "a report in the hour under way is not coverage")
+        assertFalse(reportedIn(emptyList()).covers(hoursOver = 0), "just after midnight nothing is over")
     }
 
     @Test
