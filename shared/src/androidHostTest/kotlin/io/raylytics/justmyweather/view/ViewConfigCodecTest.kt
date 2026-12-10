@@ -224,7 +224,7 @@ class ViewConfigCodecTest {
     }
 
     @Test
-    fun `a config from before vs tomorrow existed gains it hidden, last, and keeps everything else`() {
+    fun `a config from before vs tomorrow existed gains it hidden, after vs yesterday, and keeps the rest`() {
         // What 0.5.0 and 0.5.1 wrote: vs. yesterday on, at one cell, and no
         // vs_tomorrow entry.
         val stored =
@@ -235,8 +235,16 @@ class ViewConfigCodecTest {
             ]}"""
         val config = ViewConfigCodec.decode(stored)
         assertFalse(config.shows(ModuleKey.VsTomorrow))
-        assertEquals(ModuleKey.VsTomorrow, config.items.last().module)
-        assertEquals(ModuleSize(2, 1), config.items.last().size)
+        // Beside its partner, which this user had moved up above the
+        // forecast, and not at the foot of the list.
+        val modules = config.items.map { it.module }
+        assertEquals(modules.indexOf(ModuleKey.VsYesterday) + 1, modules.indexOf(ModuleKey.VsTomorrow))
+        assertEquals(ModuleSize(2, 1), config.items.first { it.module == ModuleKey.VsTomorrow }.size)
+        // The glance is as it was: the same tiles in the same order.
+        assertEquals(
+            listOf(ModuleKey.Reading(WeatherField.TEMPERATURE), ModuleKey.VsYesterday, ModuleKey.Forecast),
+            config.visible.map { it.module },
+        )
         assertTrue(config.shows(ModuleKey.VsYesterday))
         assertEquals(ModuleSize.CELL, config.items.first { it.module == ModuleKey.VsYesterday }.size)
         // And once switched on and shrunk, it round-trips.

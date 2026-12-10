@@ -42,7 +42,10 @@ went in exactly this way in 0.4.1; `git log -S VISIBILITY` shows every file.)
    lists every `WeatherField` from the snapshot (`view/Details.ofObservation`),
    so the new point appears there with no further wiring. Leave it out of
    `ViewConfig.DEFAULT`'s visible set: the glance ships calm, and an upgrade
-   appends it hidden to everyone's saved view.
+   adds it hidden to everyone's saved view. It goes last there unless it
+   names a partner in `ModuleKey.placedAfter` (`view/ModuleKey.kt`), as Dew
+   point names Humidity: then it lands directly after that module, wherever
+   the user has moved it.
 2. **`data/WeatherSnapshot.kt`** — add `val cloudCoverPercent: Double? = null`,
    then carry it through the two caches that store a snapshot:
    `data/SnapshotCodec.kt` and `widget/WidgetDataCodec.kt` (app). Both default

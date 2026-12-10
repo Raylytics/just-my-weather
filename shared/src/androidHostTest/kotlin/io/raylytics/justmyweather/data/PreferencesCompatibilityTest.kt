@@ -101,7 +101,7 @@ class PreferencesCompatibilityTest {
                 mapOf(
                     "view_config" to { stored ->
                         // A module added to the catalog since the old app wrote
-                        // this is appended on read, hidden, at its default size
+                        // this is added on read, hidden, at its default size
                         // (ViewConfigCodec): that is the one change an upgrade
                         // may make. Everything the old app wrote must still
                         // write back as it was, so the additions are set aside.
