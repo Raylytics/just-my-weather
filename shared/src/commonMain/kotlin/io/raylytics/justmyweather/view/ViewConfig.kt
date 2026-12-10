@@ -250,9 +250,12 @@ data class ViewConfig(
         /**
          * Complete a possibly-partial, possibly-stale list of settings into a
          * valid config: keep recognised settings in their stored order, drop
-         * duplicates, then append any module the list is missing (a newly-added
-         * data point, or one that did not exist in an older build) as hidden,
-         * in catalog order.
+         * duplicates, then add any module the list is missing (a newly-added
+         * data point, or one that did not exist in an older build) as hidden.
+         * A module that names a partner ([placedAfter]) goes directly after
+         * it, wherever the user has put it; the rest go last, in catalog
+         * order. Either way the stored settings keep their order and nothing
+         * on the glance moves: what is added is hidden.
          */
         fun normalized(
             settings: List<ModuleSetting>,
@@ -271,11 +274,15 @@ data class ViewConfig(
         ): ViewConfig {
             val seen = LinkedHashMap<ModuleKey, ModuleSetting>()
             settings.forEach { setting -> seen.getOrPut(setting.module) { setting } }
+            val items = seen.values.toMutableList()
             ModuleKey.catalog.forEach { module ->
-                seen.getOrPut(module) { ModuleSetting(module, visible = false) }
+                if (module in seen) return@forEach
+                val partner = module.placedAfter
+                val after = if (partner == null) -1 else items.indexOfFirst { it.module == partner }
+                items.add(if (after == -1) items.size else after + 1, ModuleSetting(module, visible = false))
             }
             return ViewConfig(
-                seen.values.toList(),
+                items,
                 density,
                 defaultForecastMode,
                 dailyStyle,

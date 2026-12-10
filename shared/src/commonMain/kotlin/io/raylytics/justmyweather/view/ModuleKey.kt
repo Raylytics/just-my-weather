@@ -119,8 +119,10 @@ sealed interface ModuleKey {
 
     companion object {
         /** Every module, in the order a fresh config lists them: the station's
-         * readings first, then the computed extras, then the forecast. New
-         * modules go last, which is also where an upgrade appends them. */
+         * readings first, then the computed extras, then the forecast, with
+         * modules that belong together side by side. An upgrade adds a new
+         * module to a saved view at the end, or beside the module it names
+         * ([placedAfter]). */
         val catalog: List<ModuleKey> = WeatherField.entries.map(::Reading) + Sun + Forecast + VsYesterday + VsTomorrow
 
         /** The modules a home screen widget can show: all but those whose
@@ -135,6 +137,38 @@ sealed interface ModuleKey {
  * one. Saves callers a `when` when all they want is "is this a reading?". */
 val ModuleKey.field: WeatherField?
     get() = (this as? ModuleKey.Reading)?.field
+
+/**
+ * The module this one belongs beside, or null when it stands alone. A saved
+ * view lists modules in the user's own order, so an update that adds a
+ * module cannot rely on [ModuleKey.catalog] to keep a pair together: the
+ * user may have moved the older half anywhere. Naming it here puts the new
+ * module directly after it ([ViewConfig.normalized]), hidden, so the two
+ * are neighbours in Customize and on the glance once it is switched on.
+ *
+ * The module named must come earlier in the catalog, so it is already in
+ * the list when this one is placed. Exhaustive on purpose: a new module or
+ * field has to say whether it has a partner.
+ */
+val ModuleKey.placedAfter: ModuleKey?
+    get() =
+        when (this) {
+            is ModuleKey.Reading ->
+                when (this.field) {
+                    WeatherField.FEELS_LIKE -> ModuleKey.Reading(WeatherField.TEMPERATURE)
+                    WeatherField.DEW_POINT -> ModuleKey.Reading(WeatherField.HUMIDITY)
+                    WeatherField.TEMPERATURE,
+                    WeatherField.CONDITIONS,
+                    WeatherField.WIND,
+                    WeatherField.PRECIPITATION,
+                    WeatherField.PRESSURE,
+                    WeatherField.HUMIDITY,
+                    WeatherField.VISIBILITY,
+                    -> null
+                }
+            ModuleKey.VsTomorrow -> ModuleKey.VsYesterday
+            ModuleKey.Sun, ModuleKey.Forecast, ModuleKey.VsYesterday -> null
+        }
 
 /**
  * Whether this module may be folded to a single cell that carries only its

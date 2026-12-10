@@ -159,6 +159,46 @@ class ViewConfigTest {
     }
 
     @Test
+    fun `normalized puts a missing module directly after the partner it names`() {
+        // Humidity moved to the top by the user, in a list from before dew
+        // point existed.
+        val stored =
+            listOf(
+                ModuleSetting(reading(WeatherField.HUMIDITY), visible = true),
+                ModuleSetting(reading(WeatherField.TEMPERATURE), visible = true),
+                ModuleSetting(ModuleKey.Forecast, visible = true),
+            )
+        val config = ViewConfig.normalized(stored)
+        val modules = config.items.map { it.module }
+        assertEquals(
+            listOf(
+                reading(WeatherField.HUMIDITY),
+                reading(WeatherField.DEW_POINT),
+                reading(WeatherField.TEMPERATURE),
+                reading(WeatherField.FEELS_LIKE),
+                ModuleKey.Forecast,
+            ),
+            modules.take(5),
+        )
+        // A module with no partner still goes to the end, and a pair that is
+        // new together arrives together.
+        assertEquals(listOf(ModuleKey.Sun, ModuleKey.VsYesterday, ModuleKey.VsTomorrow), modules.takeLast(3))
+        // What was stored keeps its order, and the glance with it.
+        assertEquals(stored, config.items.filter { it.visible })
+    }
+
+    @Test
+    fun `a module's partner comes before it in the catalog`() {
+        // normalized places a module after its partner in one pass over the
+        // catalog, so the partner has to be in the list by then.
+        ModuleKey.catalog.forEachIndexed { index, module ->
+            val partner = module.placedAfter ?: return@forEachIndexed
+            assertTrue(ModuleKey.catalog.indexOf(partner) in 0 until index, "$partner must precede $module")
+        }
+        assertEquals(ModuleKey.VsYesterday, ModuleKey.VsTomorrow.placedAfter)
+    }
+
+    @Test
     fun `render projects the visible modules, in order, with their sizes`() {
         // temp, conditions, wind and the forecast visible, in catalog order
         val config = ViewConfig.DEFAULT.toggle(reading(WeatherField.WIND))
