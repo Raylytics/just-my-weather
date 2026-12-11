@@ -25,6 +25,19 @@ date/time **format patterns** in `Conventions.kt` (month/day names render in
 English on purpose — see that file's docstring). Per-file "glyphs/patterns"
 notes below give their lines so nothing is hidden.
 
+**Every `view/` and `alerts/` file is accounted for.** The ones not listed
+below carry no user-facing label text to translate: codecs
+(`ThemeConfigCodec`, `ViewConfigCodec`, `AlertRulesCodec`, `AlertSettingsCodec`),
+config/data models (`ViewConfig`, `ViewRender`, `ModuleSize`'s other members,
+`AlertSettings`, `WeatherContext`, `VsYesterday`, `VsTomorrow`), count-only
+enums (`DailyDays`, `HourlyHours`, `SunDays`), pure logic (`GridPacking`,
+`AlertCheck`, `AlertScheduling`, `AlertTransitions`, `BackgroundAlerts`,
+`AlertNotifications`), and format-pattern-only files (`TimeFormat`, like
+`Conventions`' patterns). `SafetyAlerts` names NWS hazard events
+("Air Quality Alert", "Heat Advisory") only inside KDoc explaining the severity
+filter — those strings come from the NWS API, not app copy, so there is nothing
+to translate.
+
 ---
 
 ## Why some of these are harder than a `stringResource` swap
@@ -39,8 +52,8 @@ Two consumer groups cannot use `composeResources` the way a screen does:
   strings (`AlertNotifier.kt:58` → `setContentText(decision.reason)`). The
   fired-branch reasons interpolate `WeatherField.defaultLabel`,
   `Comparison.word`, the `AlertSubject` suffix/unit labels, `Conventions` unit
-  labels, and `AlertWindow.phrase` (the last lives in `AlertWindow.kt`, outside
-  this sweep's file list — add it when migrating). The notification's **title**
+  labels, and `AlertWindow.phrase` (catalogued in the `AlertWindow.kt` section
+  below; its phrases reach the notification body). The notification's **title**
   and its **channel** names/descriptions are also user-facing English, in
   Android-only Kotlin — see the `AlertNotifier.kt` section below.
 
@@ -160,6 +173,41 @@ widget and notification". `key` skipped; `label` is the unit abbreviation.
 (`:129` `temperature` → `…°` and `:132` `—` are the degree glyph / no-data glyph.
 Format **patterns** at `:166,169,172,175,178,182,187` are specifiers, not labels.)
 
+## More `view/` enums & label helpers (Customize, pickers, App Settings, glance)
+Each carries user-facing `label`/`defaultLabel` text; all compose UI unless
+noted. `key` tokens skipped.
+
+### `SH/view/ThemeConfig.kt` — `Mood` / `Accent` / `Type`
+| line | symbol | literal |
+|---|---|---|
+| `:16`,`:17`,`:18` | `Mood` SYSTEM/LIGHT/DARK | `System` / `Light` / `Dark` |
+| `:33`–`:38` | `Accent` AMBER…VIOLET | `Amber` / `Tangerine` / `Rose` / `Sky` / `Sage` / `Violet` |
+| `:50`,`:51`,`:52` | `Type` SANS/SERIF/MONO | `Sans` / `Serif` / `Mono` |
+
+### Other `view/` enums
+| file:line | symbol | literal |
+|---|---|---|
+| `ReadingTime.kt:21–23` | OBSERVED/REFRESHED/BOTH | `Observed` / `Refreshed` / `Both` |
+| `TimesIn.kt:20–21` | DEVICE/PLACE | `Phone location` / `Weather location` |
+| `ForecastMode.kt:20–21` | HOURLY/DAILY | `Hourly` / `Daily` |
+| `DailyStyle.kt:21–22` | COMBINED/HALF_DAY | `High & low` / `Day & night` |
+| `ForecastTileLayout.kt:12–13` | SPREAD/STACKED | `Spread out` / `Stacked` |
+| `AlertBannerPosition.kt:16–17` | TOP/BOTTOM | `Top` / `Bottom` |
+| `ModuleKey.kt:52,72,92,111` | `defaultLabel` | `Sun` / `Forecast` / `Vs. yesterday` / `Vs. tomorrow` |
+| `ModuleSize.kt:45` | `label` | `$columns wide, $rows tall` |
+| `DayChange.kt:48,49` | `rows()` row names | `High` / `Low` |
+
+(`ModuleKey` default labels are user-overridable and show on glance module
+headers and in Customize. `DayChange.rows` feeds the Vs. yesterday/tomorrow
+modules and their spoken/printed text.)
+
+> **Also user-facing, outside `view/`+`alerts/`:** `RefreshInterval.label`
+> (`SH/data/RefreshSettingsRepository.kt:54`) → `${minutes}m` / `${minutes / 60}h`,
+> the "Update every" value in App Settings. This sweep covers `view/` and
+> `alerts/` in full, plus the specific non-composable label sources elsewhere
+> (`weatherErrorMessage`, `ObservationAge`, `AlertNotifier`, `RefreshInterval`);
+> `data/` and the `ui/` composables are not otherwise exhaustively swept.
+
 ## `SH/alerts/AlertSubject.kt` — `sealed class AlertSubject`
 `Field` subclass reuses `WeatherField` key/label (above). Unique here:
 
@@ -196,8 +244,30 @@ notification body; the not-fired reasons are built but only shown on entering-fi
 | `:66` | `limitSummary` (multi) | `${limit.label} · fired $firedCount so far` |
 
 (`summary()` at `:51-52` only glues `subject.label`/`comparison.word`/
-`window.phrase`/`limit.label`; `limit.label` comes from `FireLimit` —
-out of this sweep's file list, add it when migrating.)
+`window.phrase`/`limit.label`; `window.phrase` → `AlertWindow.kt` and
+`limit.label` → `FireLimit.kt`, both catalogued below.)
+
+## `SH/alerts/AlertWindow.kt` — `enum AlertWindow(key, label, phrase)`
+`label` is the window chip in the alert builder (compose UI); `phrase` is
+interpolated into the **notification body** via `AlertEvaluator` (`:57`,`:73`,`:75`).
+`key` skipped.
+
+| line | symbol | `label` | `phrase` (→ notification) |
+|---|---|---|---|
+| `:35` | `NOW` | `Right now` | (empty) |
+| `:36` | `NEXT_6H` | `Next 6h` | `within 6 hours` |
+| `:37` | `NEXT_12H` | `Next 12h` | `within 12 hours` |
+| `:38` | `NEXT_24H` | `Next 24h` | `within 24 hours` |
+| `:39` | `OVERNIGHT` | `Overnight` | `overnight` |
+
+## `SH/alerts/FireLimit.kt` — `label`
+Used by `AlertRule.limitSummary` (compose UI, rule row) and the builder's Notify chip.
+
+| line | literal |
+|---|---|
+| `:22` | `Every time` |
+| `:23` | `Once` |
+| `:24` | `Up to $times times` |
 
 `SH/alerts/AlertTransitions.kt`: **no** user-facing literals.
 
