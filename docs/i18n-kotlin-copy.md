@@ -29,7 +29,7 @@ notes below give their lines so nothing is hidden.
 below carry no user-facing label text to translate: codecs
 (`ThemeConfigCodec`, `ViewConfigCodec`, `AlertRulesCodec`, `AlertSettingsCodec`),
 config/data models (`ViewConfig`, `ViewRender`, `ModuleSize`'s other members,
-`AlertSettings`, `WeatherContext`, `VsYesterday`, `VsTomorrow`), count-only
+`WeatherContext`, `VsYesterday`, `VsTomorrow`), count-only
 enums (`DailyDays`, `HourlyHours`, `SunDays`), pure logic (`GridPacking`,
 `AlertCheck`, `AlertScheduling`, `AlertTransitions`, `BackgroundAlerts`,
 `AlertNotifications`), and format-pattern-only files (`TimeFormat`, like
@@ -261,13 +261,22 @@ interpolated into the **notification body** via `AlertEvaluator` (`:57`,`:73`,`:
 | `:39` | `OVERNIGHT` | `Overnight` | `overnight` |
 
 ## `SH/alerts/FireLimit.kt` — `label`
-Used by `AlertRule.limitSummary` (compose UI, rule row) and the builder's Notify chip.
+Used by `AlertRule.limitSummary` (compose UI, rule row). The builder's "Notify"
+chip does **not** use this — it shows the separate private `LimitChoice` enum
+(`Every time` / `Once` / `Up to…`), catalogued in the `AlertsScreen.kt` section.
 
 | line | literal |
 |---|---|
 | `:22` | `Every time` |
 | `:23` | `Once` |
 | `:24` | `Up to $times times` |
+
+## `SH/alerts/AlertSettings.kt` — `pollLabel`
+| line | literal | consumer |
+|---|---|---|
+| `:54` | `${minutes}m` / `${minutes / 60}h` | compose UI — the alert check-frequency chips (`AlertsScreen.kt:243`) |
+
+(Same format as `RefreshInterval.label`, but a distinct enum in `alerts/`.)
 
 `SH/alerts/AlertTransitions.kt`: **no** user-facing literals.
 
