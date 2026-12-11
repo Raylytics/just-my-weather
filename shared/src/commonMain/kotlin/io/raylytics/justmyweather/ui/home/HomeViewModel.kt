@@ -251,22 +251,31 @@ class HomeViewModel(
                         )
                     // The strip's first tile takes the hero's temperature so
                     // the two agree — but only when the hero is a real
-                    // measurement, not itself a forecast or a value the
-                    // forecast already filled (hourlyStrip).
+                    // measurement (not a forecast or a forecast-filled
+                    // value) AND belongs to the same place as these hours.
+                    // The same-place guard mirrors the one on StandIn above:
+                    // during a place switch the snapshot and the held hours
+                    // are different places', and one place's reading must
+                    // not be shown as the other's tile.
                     val measuredTemperature =
                         heroSnapshot.temperatureF?.takeIf {
-                            !heroSnapshot.fromForecast && WeatherField.TEMPERATURE !in heroSnapshot.forecastFields
+                            forecasts.hourlyFor == load.placeKey &&
+                                !heroSnapshot.fromForecast &&
+                                WeatherField.TEMPERATURE !in heroSnapshot.forecastFields
                         }
                     HomeUiState.Ready(
                         snapshot = heroSnapshot,
                         config = config,
                         refreshing = load.refreshing,
                         forecastMode = framing,
-                        // Against the ticking clock, not the fetch (the list
-                        // is the same list an hour later): the strip starts
-                        // at the next hour, its first tile agreeing with the
-                        // measured hero.
-                        hourly = forecasts.hourly?.let { hourlyStrip(it, measuredTemperature, now) },
+                        // Hours that are over are dropped here, against the
+                        // ticking clock, and not at the fetch: the list is
+                        // the same list an hour later. The in-progress hour
+                        // stays — the Daily borrow keys "today" off it.
+                        hourly = forecasts.hourly?.let { upcomingHours(it, now) },
+                        // The tiles' own view: the in-progress hour hidden,
+                        // the first tile matched to the measured hero.
+                        hourlyStrip = forecasts.hourly?.let { hourlyStrip(it, measuredTemperature, now) },
                         daily = forecasts.daily,
                         extendedDaily = forecasts.extended,
                         // Only the visible framing's own error — a Daily

@@ -31,7 +31,17 @@ sealed interface HomeUiState {
         val config: ViewConfig,
         val refreshing: Boolean = false,
         val forecastMode: ForecastMode = ForecastMode.DEFAULT,
+        /** The upcoming hours as the fetch returned them, moved with the
+         * clock (the in-progress hour kept). The Daily rest-of-today borrow
+         * reads this and keys "today" off its first hour, so it must keep
+         * the in-progress hour and the forecast's own temperatures; the
+         * Hourly tiles read [hourlyStrip] instead. */
         val hourly: List<ForecastPoint>? = null,
+        /** [hourly] as the Hourly tiles show it: the in-progress hour hidden
+         * so the strip starts at the next one, and its first tile matched to
+         * the measured reading. Only the tiles use this — never a date
+         * calculation, which would misread the dropped hour. */
+        val hourlyStrip: List<ForecastPoint>? = null,
         val daily: List<DailyPeriod>? = null,
         /** Days past NWS's reach from the extended source; null until
          * fetched, and only fetched when the user asks for more than NWS

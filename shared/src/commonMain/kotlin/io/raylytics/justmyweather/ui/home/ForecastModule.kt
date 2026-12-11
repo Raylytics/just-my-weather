@@ -166,7 +166,10 @@ internal fun ForecastModuleContent(
                 .verticalScroll(scroll, enabled = !arranging)
         when (content.mode) {
             ForecastMode.HOURLY ->
-                ForecastFrame(items = content.hours, error = content.error) { list ->
+                // The tiles' own view of the hours: the in-progress hour
+                // hidden, the first matched to the reading. Falls back to the
+                // plain hours when a preview or test builds no strip.
+                ForecastFrame(items = content.stripHours ?: content.hours, error = content.error) { list ->
                     Box(viewport) {
                         TileGrid(
                             items = list.take(content.hourlyHours),

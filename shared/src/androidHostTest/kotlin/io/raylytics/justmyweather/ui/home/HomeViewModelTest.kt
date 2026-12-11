@@ -365,13 +365,7 @@ class HomeViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertEquals(2, h.transport.hourlyFetches, "and it was refetched, not merely kept")
-        // The fresh fixture landed: the in-progress noon hour is hidden, so
-        // the strip is its 1 and 2 o'clock — hours the old one-hour fixture
-        // did not have.
-        assertEquals(
-            listOf(Instant.parse("2026-07-31T13:00:00Z"), Instant.parse("2026-07-31T14:00:00Z")),
-            h.vm.ready().hourly?.map { it.startTime },
-        )
+        assertEquals(3, h.vm.ready().hourly?.size)
     }
 
     @Test
@@ -403,12 +397,15 @@ class HomeViewModelTest {
         advanceUntilIdle()
         h.vm.setForecastMode(ForecastMode.HOURLY)
         advanceUntilIdle()
-        val strip = h.vm.ready().hourly!!
+        val strip = h.vm.ready().hourlyStrip!!
         assertEquals(Instant.parse("2026-07-31T13:00:00Z"), strip.first().startTime, "noon hidden, one o'clock leads")
         assertEquals(68.0, strip.first().temperatureF, "the measured 68 in place of the forecast 73")
         assertEquals(68.0, h.vm.ready().snapshot.temperatureF, "the same number as the hero")
         assertEquals(74.0, strip[1].temperatureF, "the rest are the forecast's own")
         assertFalse(h.vm.ready().snapshot.fromForecast, "and the reading is still a measurement")
+        // The plain hours the Daily borrow reads keep the in-progress noon
+        // hour and its own forecast 72 — untouched by the strip.
+        assertEquals(listOf(72.0, 73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
     }
 
     @Test
@@ -428,13 +425,11 @@ class HomeViewModelTest {
         advanceUntilIdle()
         assertTrue(h.vm.ready().snapshot.fromForecast, "the hero is the two o'clock forecast now")
         assertEquals(74.0, h.vm.ready().snapshot.temperatureF)
-        // Two o'clock is in progress, so three o'clock leads — and it keeps
-        // its own 80, not the forecast hero's 74.
-        assertEquals(
-            listOf(Instant.parse("2026-07-31T15:00:00Z")),
-            h.vm.ready().hourly?.map { it.startTime },
-        )
-        assertEquals(listOf(80.0), h.vm.ready().hourly?.map { it.temperatureF })
+        // Two o'clock is in progress, so three o'clock leads the strip — and
+        // it keeps its own 80, not the forecast hero's 74.
+        val strip = h.vm.ready().hourlyStrip!!
+        assertEquals(listOf(Instant.parse("2026-07-31T15:00:00Z")), strip.map { it.startTime })
+        assertEquals(listOf(80.0), strip.map { it.temperatureF })
     }
 
     @Test
@@ -571,30 +566,21 @@ class HomeViewModelTest {
 
     @Test
     fun `forecast hours that are over leave the glance with the clock, not with a fetch`() = runTest(dispatcher) {
-        // Five to one: the noon hour is in progress, so the strip starts at
-        // one o'clock (the in-progress hour is hidden).
+        // Five to one: the noon hour is still in progress when it is fetched.
         var now = Instant.parse("2026-07-31T12:55:00Z")
         val h = harness(clock = { now })
         h.transport.hourly = HOURLY_THREE
         advanceUntilIdle()
         h.vm.setForecastMode(ForecastMode.HOURLY)
         advanceUntilIdle()
-        assertEquals(
-            listOf(Instant.parse("2026-07-31T13:00:00Z"), Instant.parse("2026-07-31T14:00:00Z")),
-            h.vm.ready().hourly?.map { it.startTime },
-        )
+        assertEquals(listOf(72.0, 73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
 
-        // Ten minutes on, into the next hour: too soon to fetch, and now one
-        // o'clock is in progress and drops out too — the clock advances the
-        // strip, no refetch.
+        // Ten minutes on, into the next hour: too soon to fetch, and noon is gone.
         now = Instant.parse("2026-07-31T13:05:00Z")
         h.vm.tick()
         advanceUntilIdle()
         assertEquals(1, h.transport.hourlyFetches)
-        assertEquals(
-            listOf(Instant.parse("2026-07-31T14:00:00Z")),
-            h.vm.ready().hourly?.map { it.startTime },
-        )
+        assertEquals(listOf(73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
     }
 
     @Test

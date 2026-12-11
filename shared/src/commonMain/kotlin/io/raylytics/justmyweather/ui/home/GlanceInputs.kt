@@ -27,6 +27,7 @@ fun HomeUiState.Ready.forecastData(mode: ForecastMode = forecastMode): ForecastD
     ForecastData(
         mode = mode,
         hours = hourly,
+        stripHours = hourlyStrip,
         periods = daily,
         error =
             when (mode) {
