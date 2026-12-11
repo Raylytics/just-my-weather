@@ -231,6 +231,62 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.2 — versionCode 28, Play internal 2026-12-11
+
+Cut with Evan's go-ahead ("go. cut build 28 also approved if 1 and 2 +
+automated testing passes"), internal track only. Built from main at
+ad5723a: build 27 (#46, the versionCode-27 record) plus the fix below
+(#47). CI, Maestro included, was green on both PRs; #47 was re-run green
+after `gh pr update-branch` so its checks ran against the merge of main.
+verify.sh passed in the cut (730 tests); `:shared:allTests` passed on the
+JVM and the iOS 27 simulator. Uploaded bundle 33,598,869 bytes. This is
+the build meant for production; it supersedes build 27, which never left
+internal.
+
+Settings: #47 adds `forecastFields` to the remembered reading
+(`SnapshotCodec`), a list of field keys that defaults to empty and is not
+written for an ordinary reading; no stored key is renamed or repurposed.
+`PreferencesCompatibilityTest` is green on the 0.3.1, 0.4.1 and 0.5.1
+fixtures with its assertions untouched. No new fixture (the change is to
+the snapshot cache, not the settings store, and both share the codecs the
+test covers).
+
+Settings survive the update: the upgrade check (CLAUDE.md rule 6) was run
+on 2026-12-11 on Pixel_7_API_35. A build of v0.5.1 was installed fresh and
+used (Louisville saved and showing, Wind and Vs. yesterday switched on,
+Vs. yesterday moved above the forecast, an alert "Temperature below 40",
+quiet hours on with a 23:00–06:00 window), then a build of b6343d7 — the
+same app code as this bundle, merged as #47 — was installed over it with
+`adb install -r`. The What's new sheet showed once ("Version 0.5.2", "How
+tomorrow compares with today"), its button opened Customize Modules, and
+it did not show on the second launch. Vs. tomorrow arrived hidden, after
+Vs. yesterday; the alert rule, quiet hours and its window were intact. No
+FATAL in logcat.
+
+What's new note: the one build 26 carries; none added.
+
+Tester notes: "0.5.2 test build 28: the same as build 27, plus one fix.
+On the glance, a current value the nearest station doesn't report (often
+Conditions) now falls back to the forecast for the hour, instead of a
+reading an older nearby station sent up to two hours ago. The reading is
+still a measurement; a value that came from the forecast is marked
+'· forecast' when you tap the tile, and listed under 'From the forecast'
+in the reading-time sheet."
+
+### Fixed
+- A current value the nearest station left out was borrowed from a backup
+  station whose report could be up to two hours older than the nearest
+  one's, shown under the nearest station's own time, and never from the
+  forecast. On a night the nearest station's conditions were blank, the
+  glance could show "Cloudy" from a station last heard two hours earlier
+  while it was raining. A borrowed value now has to come from a report
+  under 90 minutes old (`ObservationFill.MAX_AGE`), and a value no station
+  in reach reports comes from the forecast for the hour
+  (`StandIn.fillGaps`: temperature, conditions, wind, humidity, dew
+  point). The reading stays a measurement; the lent values are recorded on
+  the snapshot (`WeatherSnapshot.forecastFields`) and marked in the detail
+  sheets (just-my-weather-mtbn, #47).
+
 ## 0.5.2 — versionCode 27, Play internal 2026-12-10
 
 Cut with Evan's go-ahead ("merge approved. complete all standard tests
