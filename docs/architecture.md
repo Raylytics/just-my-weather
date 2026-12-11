@@ -273,6 +273,19 @@ applies it again to a reading that goes stale on screen while refreshes
 fail, from the hours it already holds. `WeatherSnapshot.staleStation` names
 the station stood in for, and the reading-time sheet shows it.
 
+A single value takes the same path as the whole reading. What the nearest
+station leaves out comes from the next two (`ObservationFill`), but only
+from a report under 90 minutes old: a borrowed value shows under the
+nearest station's time, so it must be weather from about now (Louisville,
+2026-12-10: a station last heard at 8:35 PM could lend its "Cloudy" to a
+9:53 PM reading fetched at 10:32 PM, while it rained). What no station in reach reports then comes from
+the forecast for the hour (`StandIn.fillGaps`): temperature, conditions,
+wind, humidity and dew point, which are what the hourly forecast carries.
+The reading stays a measurement with its own time and station;
+`WeatherSnapshot.forecastFields` names the lent values, and the module's
+detail sheet ("· forecast") and the reading-time sheet ("From the
+forecast") say so. The tile itself carries no mark.
+
 The rule this encodes: **never substitute the current clock for a missing or
 older observation time.** Doing so renders absent or stale data as freshly
 observed. The same rule is why `Density` no longer hides the timestamp — a

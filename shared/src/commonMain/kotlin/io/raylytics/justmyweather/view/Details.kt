@@ -239,11 +239,16 @@ object Details {
                     DetailRow("Observed", timeAndAge(observedTime, observedAge)),
                     refreshed,
                     station?.let { DetailRow("Station", it) },
+                    // The values no station reported (StandIn.fillGaps).
+                    WeatherField.entries.filter { it in snapshot.forecastFields }
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { lent -> DetailRow("From the forecast", lent.joinToString(", ") { it.defaultLabel }) },
                 ) + nearest + DetailRow("Source", "National Weather Service"),
             body =
                 whose + "Stations report " +
                     "on their own schedule, often hourly, so this time can stay put across several refreshes. " +
-                    "When the station leaves a value out, the next nearest stations fill it in. " +
+                    "When the station leaves a value out, the next nearest stations fill it in, and when " +
+                    "none of them has a recent one, the forecast for the hour does. " +
                     refreshedMeaning,
         )
     }
@@ -280,7 +285,10 @@ object Details {
                                     )
                                 else -> field.format(snapshot, conventions) ?: "—"
                             }
-                        add(DetailRow(field.defaultLabel, value))
+                        // A value no station reported is the forecast's for
+                        // the hour (StandIn.fillGaps), and says so.
+                        val lent = if (field in snapshot.forecastFields) " · forecast" else ""
+                        add(DetailRow(field.defaultLabel, value + lent))
                     }
                 },
         )

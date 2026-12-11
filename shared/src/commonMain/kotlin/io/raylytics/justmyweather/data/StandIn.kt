@@ -3,6 +3,7 @@ package io.raylytics.justmyweather.data
 import io.raylytics.justmyweather.data.nws.CurrentObservation
 import io.raylytics.justmyweather.data.nws.ForecastPoint
 import io.raylytics.justmyweather.data.nws.Units
+import io.raylytics.justmyweather.view.WeatherField
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -102,10 +103,71 @@ object StandIn {
             visibilityMi = null,
             observedAt = hour.startTime,
             fromForecast = true,
+            forecastFields = emptySet(),
             stationId = null,
             stationName = null,
             staleStation = standsInFor,
         )
+
+    /**
+     * Whether a station's reading lacks a value the hourly forecast could
+     * lend it ([fillGaps]). A forecast reading has no such gaps: it already
+     * is the forecast.
+     */
+    fun hasGaps(snapshot: WeatherSnapshot): Boolean =
+        !snapshot.fromForecast &&
+            (
+                snapshot.temperatureF == null ||
+                    snapshot.conditions == null ||
+                    snapshot.windMph == null ||
+                    snapshot.relativeHumidityPercent == null ||
+                    snapshot.dewpointF == null
+            )
+
+    /**
+     * [snapshot], a station's reading, with each value no station in reach
+     * reported taken from [hour]'s forecast: the last step of the same path
+     * a whole reading takes (nearest station, the stations behind it, the
+     * forecast). Every value the station reading has stays its own.
+     *
+     * The hourly forecast carries temperature, conditions, wind, humidity
+     * and dew point; pressure, visibility and the hour's rain are measured
+     * or nothing. The reading stays a measurement, with its own time and
+     * station, so what was lent is named in
+     * [WeatherSnapshot.forecastFields] and the detail sheets say so.
+     */
+    fun fillGaps(snapshot: WeatherSnapshot, hour: ForecastPoint): WeatherSnapshot {
+        if (snapshot.fromForecast) return snapshot
+        val conditions = hour.shortForecast?.takeIf { it.isNotBlank() }
+        val lent =
+            buildSet {
+                if (snapshot.temperatureF == null && hour.temperatureF != null) {
+                    add(WeatherField.TEMPERATURE)
+                    // With no heat index or wind chill, feels-like shows the
+                    // temperature, which is then the forecast's too.
+                    if (snapshot.feelsLikeF == null) add(WeatherField.FEELS_LIKE)
+                }
+                if (snapshot.conditions == null && conditions != null) add(WeatherField.CONDITIONS)
+                if (snapshot.windMph == null && hour.windMph != null) add(WeatherField.WIND)
+                if (snapshot.relativeHumidityPercent == null && hour.relativeHumidityPercent != null) {
+                    add(WeatherField.HUMIDITY)
+                }
+                if (snapshot.dewpointF == null && hour.dewpointF != null) add(WeatherField.DEW_POINT)
+            }
+        if (lent.isEmpty()) return snapshot
+        val wind = WeatherField.WIND in lent
+        return snapshot.copy(
+            temperatureF = snapshot.temperatureF ?: hour.temperatureF,
+            conditions = snapshot.conditions ?: conditions,
+            windMph = snapshot.windMph ?: hour.windMph,
+            // The direction belongs to the speed it came with.
+            windDirectionDegrees =
+                if (wind) Units.compassDegrees(hour.windDirection)?.toDouble() else snapshot.windDirectionDegrees,
+            relativeHumidityPercent = snapshot.relativeHumidityPercent ?: hour.relativeHumidityPercent,
+            dewpointF = snapshot.dewpointF ?: hour.dewpointF,
+            forecastFields = lent,
+        )
+    }
 
     /** The forecast hour [now] falls in, when it carries a temperature. */
     fun currentHour(hours: List<ForecastPoint>?, now: Instant): ForecastPoint? =

@@ -1,6 +1,7 @@
 package io.raylytics.justmyweather.data
 
 import io.raylytics.justmyweather.view.ReadingHeading
+import io.raylytics.justmyweather.view.WeatherField
 import kotlinx.datetime.TimeZone
 import kotlin.time.Instant
 
@@ -56,6 +57,14 @@ data class WeatherSnapshot(
      * measurement.
      */
     val fromForecast: Boolean = false,
+    /**
+     * The values of a station's reading that no station in reach reported,
+     * and that are the forecast's for the current hour instead
+     * ([StandIn.fillGaps]). The reading as a whole is still a measurement;
+     * the detail sheets mark these. Empty for an ordinary reading, and for
+     * a [fromForecast] one, which is the forecast throughout.
+     */
+    val forecastFields: Set<WeatherField> = emptySet(),
     /**
      * When the app fetched this reading, as opposed to [observedAt], when
      * the weather service took it. Set by the repository on every load, and

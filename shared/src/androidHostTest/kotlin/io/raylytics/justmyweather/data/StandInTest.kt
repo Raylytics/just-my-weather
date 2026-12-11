@@ -2,6 +2,7 @@ package io.raylytics.justmyweather.data
 
 import io.raylytics.justmyweather.data.nws.CurrentObservation
 import io.raylytics.justmyweather.data.nws.ForecastPoint
+import io.raylytics.justmyweather.view.WeatherField
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -144,5 +145,68 @@ class StandInTest {
         assertEquals(39.0, next.temperatureF)
         assertEquals("KLOU", next.staleStation?.id)
         assertEquals("NWS", next.forecastSource)
+    }
+
+    @Test
+    fun `a value no station reported comes from the forecast for the hour, and is named`() {
+        // Bowman Field is current but sent no description and no humidity.
+        val current = stale.copy(observedAt = now - 20.minutes, conditions = null, relativeHumidityPercent = null)
+        assertTrue(StandIn.hasGaps(current))
+        val filled = StandIn.fillGaps(current, hour("2026-12-07T13:00:00Z"))
+        assertEquals("Mostly Sunny", filled.conditions)
+        assertEquals(70.0, filled.relativeHumidityPercent)
+        assertEquals(setOf(WeatherField.CONDITIONS, WeatherField.HUMIDITY), filled.forecastFields)
+        // Everything the station measured is still its own, and so is the reading.
+        assertEquals(51.8, filled.temperatureF)
+        assertEquals(6.0, filled.windMph)
+        assertEquals(180.0, filled.windDirectionDegrees, "the station's wind keeps its own direction")
+        assertEquals(49.0, filled.dewpointF)
+        assertEquals(29.8, filled.pressureInHg)
+        assertFalse(filled.fromForecast)
+        assertEquals("KLOU", filled.stationId)
+        assertEquals(now - 20.minutes, filled.observedAt)
+    }
+
+    @Test
+    fun `a forecast wind brings its direction, and a forecast temperature is what it feels like`() {
+        val bare =
+            stale.copy(
+                observedAt = now - 20.minutes,
+                temperatureF = null,
+                feelsLikeF = null,
+                windMph = null,
+                dewpointF = null,
+            )
+        val filled = StandIn.fillGaps(bare, hour("2026-12-07T13:00:00Z"))
+        assertEquals(38.0, filled.temperatureF)
+        assertNull(filled.feelsLikeF, "the forecast has no wind chill; the tile falls back to the temperature")
+        assertEquals(5.0, filled.windMph)
+        assertEquals(315.0, filled.windDirectionDegrees, "NW, the forecast's, not the station's 180")
+        assertEquals(29.0, filled.dewpointF)
+        assertEquals(
+            setOf(WeatherField.TEMPERATURE, WeatherField.FEELS_LIKE, WeatherField.WIND, WeatherField.DEW_POINT),
+            filled.forecastFields,
+        )
+    }
+
+    @Test
+    fun `a complete reading, a forecast reading, and an hour with nothing to lend are left as they are`() {
+        val current = stale.copy(observedAt = now - 20.minutes)
+        assertFalse(StandIn.hasGaps(current), "pressure, visibility and rain are not the forecast's to give")
+        assertFalse(StandIn.hasGaps(current.copy(pressureInHg = null, visibilityMi = null, precipitationIn = null)))
+        assertSame(current, StandIn.fillGaps(current, hour("2026-12-07T13:00:00Z")))
+        val forecast = StandIn.forHour(stale, hours, now)
+        assertFalse(StandIn.hasGaps(forecast.copy(conditions = null)))
+        assertSame(forecast, StandIn.fillGaps(forecast, hour("2026-12-07T13:00:00Z")))
+        val noSky = current.copy(conditions = null)
+        val silent = ForecastPoint(Instant.parse("2026-12-07T13:00:00Z"), temperatureF = 38.0, windMph = 5.0)
+        assertSame(noSky, StandIn.fillGaps(noSky, silent))
+        assertSame(noSky, StandIn.fillGaps(noSky, silent.copy(shortForecast = " ")))
+    }
+
+    @Test
+    fun `a reading that goes stale on screen drops its lent values with the rest`() {
+        val lent = stale.copy(forecastFields = setOf(WeatherField.CONDITIONS))
+        assertEquals(emptySet<WeatherField>(), StandIn.forHour(lent, hours, now).forecastFields)
     }
 }

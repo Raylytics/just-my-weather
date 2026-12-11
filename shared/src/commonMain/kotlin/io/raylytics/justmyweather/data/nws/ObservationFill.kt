@@ -2,6 +2,8 @@ package io.raylytics.justmyweather.data.nws
 
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /**
  * The nearest station's reading, with what it does not report taken from the
@@ -12,7 +14,9 @@ import kotlin.time.Duration.Companion.hours
  * description, visibility or rain gauge, so those modules would read "—"
  * for good. The readings it has stay its own; only its gaps are filled, each
  * from the nearest [backups] station (nearest first) that reports it, and
- * only from a reading taken near the same time.
+ * only from a reading that is recent and taken near the same time. What no
+ * station in reach reports is left for the forecast for the hour
+ * (`StandIn.fillGaps`).
  *
  * Two values are then completed by NWS's own conventions rather than left
  * blank: a full station that describes the sky and reports nothing falling
@@ -25,6 +29,17 @@ object ObservationFill {
      * the same moment's weather. */
     private val MAX_SKEW = 2.hours
 
+    /**
+     * A backup reading older than this, by the clock, lends nothing. A
+     * borrowed value shows under the nearest station's time, so it has to
+     * be weather from about now: an hourly station's latest report is at
+     * most an hour old plus the minutes NWS takes to publish it, and one
+     * older than this has missed a report. (Louisville, 2026-12-10: a
+     * station last heard at 8:35 PM could lend its "Cloudy" to a 9:53 PM
+     * reading fetched at 10:32 PM, while it rained.)
+     */
+    val MAX_AGE = 90.minutes
+
     /** Whether [observation] has a gap the stations behind it could fill. */
     fun hasGaps(observation: CurrentObservation): Boolean =
         observation.conditions == null ||
@@ -36,10 +51,11 @@ object ObservationFill {
             observation.temperatureF == null ||
             (observation.precipitationIn == null && !observation.reportsNoWeather)
 
-    fun fill(primary: CurrentObservation, backups: List<CurrentObservation>): CurrentObservation {
+    fun fill(primary: CurrentObservation, backups: List<CurrentObservation>, now: Instant): CurrentObservation {
         val usable =
             backups.filter { b ->
                 val at = b.observedAt ?: return@filter false
+                if (now - at > MAX_AGE) return@filter false
                 val ref = primary.observedAt ?: return@filter true
                 abs((at - ref).inWholeSeconds) <= MAX_SKEW.inWholeSeconds
             }

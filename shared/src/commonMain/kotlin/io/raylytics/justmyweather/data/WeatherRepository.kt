@@ -394,6 +394,10 @@ class WeatherRepository(
      * 2 and 3 name the station they stand in for
      * ([WeatherSnapshot.staleStation]). With nothing at all to show, the
      * nearest station's own failure is what the caller sees.
+     *
+     * A single value follows the same order: what a current reading (1 or
+     * 2) still lacks after the stations behind it comes from the forecast
+     * for the hour, and is named as the forecast's ([forecastFilled]).
      */
     private suspend fun stationReading(
         location: WeatherLocation,
@@ -414,25 +418,18 @@ class WeatherRepository(
             }
         if (nearest != null && !StandIn.isStale(nearest.observedAt, now)) {
             val backups = if (ObservationFill.hasGaps(nearest)) backups(location, nearestId) else emptyList()
-            return snapshotOf(ObservationFill.fill(nearest, backups), label, point)
+            return forecastFilled(snapshotOf(ObservationFill.fill(nearest, backups, now), label, point), point, now)
         }
         val stale = StaleStation(nearestId, nearest?.stationName, nearest?.observedAt)
         val backups = backups(location, nearestId)
         StandIn.liveStation(backups, now)?.let { live ->
             // Only the stations still reporting may fill its gaps.
             val others = backups.filter { it !== live && !StandIn.isStale(it.observedAt, now) }
-            return snapshotOf(ObservationFill.fill(live, others), label, point).copy(staleStation = stale)
+            val reading = snapshotOf(ObservationFill.fill(live, others, now), label, point)
+            return forecastFilled(reading.copy(staleStation = stale), point, now)
         }
-        val staleReading = nearest?.let { snapshotOf(ObservationFill.fill(it, backups), label, point) }
-        val hours =
-            try {
-                nws.getHourlyForecast(point.gridId, point.gridX, point.gridY)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-        StandIn.currentHour(hours, now)?.let { hour ->
+        val staleReading = nearest?.let { snapshotOf(ObservationFill.fill(it, backups, now), label, point) }
+        StandIn.currentHour(hourlyOrNull(point), now)?.let { hour ->
             // Laid over the stale reading, for its place and zone; over a
             // blank one when the station gave nothing at all.
             val place =
@@ -453,6 +450,30 @@ class WeatherRepository(
         // own age; with no reading at all, the station's failure is the story.
         return staleReading ?: throw failure ?: IllegalStateException("no reading for $nearestId")
     }
+
+    /**
+     * A current station [reading] with the values no station in reach
+     * reported taken from the forecast for the hour ([StandIn.fillGaps]).
+     * The forecast is only asked for when something is missing, and a
+     * forecast that fails, or has no hour for now, leaves the reading as it
+     * was.
+     */
+    private suspend fun forecastFilled(reading: WeatherSnapshot, point: PointsLookup, now: Instant): WeatherSnapshot {
+        if (!StandIn.hasGaps(reading)) return reading
+        val hour = StandIn.currentHour(hourlyOrNull(point), now) ?: return reading
+        return StandIn.fillGaps(reading, hour)
+    }
+
+    /** The hourly forecast for [point], or null when it cannot be had: a
+     * stand-in is best effort, and never what fails a reading. */
+    private suspend fun hourlyOrNull(point: PointsLookup): List<ForecastPoint>? =
+        try {
+            nws.getHourlyForecast(point.gridId, point.gridX, point.gridY)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
 
     private fun snapshotOf(obs: CurrentObservation, label: String, point: PointsLookup) =
         WeatherSnapshot(

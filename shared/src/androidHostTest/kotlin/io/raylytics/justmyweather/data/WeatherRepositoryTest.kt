@@ -6,6 +6,7 @@ import io.raylytics.justmyweather.data.nws.HttpTransport
 import io.raylytics.justmyweather.data.nws.NwsClient
 import io.raylytics.justmyweather.data.nws.NwsHttpException
 import io.raylytics.justmyweather.data.places.Place
+import io.raylytics.justmyweather.view.WeatherField
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -124,9 +125,15 @@ class WeatherRepositoryTest {
         }}]}"""
     private val morning = Instant.parse("2026-12-07T13:35:00Z")
 
-    private fun report(at: String, celsius: Double, name: String? = null) =
+    /** A station's report with every value the forecast could otherwise
+     * lend; [description] null is a report that left the sky out. */
+    private fun report(at: String, celsius: Double, name: String? = null, description: String? = "Cloudy") =
         """{"properties":{"timestamp":"$at",${name?.let { "\"stationName\":\"$it\"," }.orEmpty()}
-            "temperature":{"value":$celsius,"unitCode":"wmoUnit:degC"},"textDescription":"Cloudy"}}"""
+            "temperature":{"value":$celsius,"unitCode":"wmoUnit:degC"},
+            "windSpeed":{"value":10.0,"unitCode":"wmoUnit:km_h-1"},
+            "relativeHumidity":{"value":80.0,"unitCode":"wmoUnit:percent"},
+            "dewpoint":{"value":3.0,"unitCode":"wmoUnit:degC"},
+            "textDescription":"${description.orEmpty()}"}}"""
 
     private val silentKlou = report("2026-12-07T05:30:00Z", 11.0, name = "Louisville, Bowman Field")
 
@@ -153,6 +160,82 @@ class WeatherRepositoryTest {
         )
         assertTrue(!reading.fromForecast, "a measurement, from a station")
         assertTrue(transport.requested.none { it.endsWith("/forecast/hourly") }, "no forecast needed")
+    }
+
+    @Test
+    fun `a value no station in reach reports comes from the forecast for the hour`() = runTest {
+        // Louisville, 2026-12-10, 10:32 PM: Bowman Field's 9:53 PM report and
+        // the airport's 9:56 PM one had no description, and Clark Regional
+        // had last reported, "Cloudy", at 8:35 PM. It was raining.
+        val night = Instant.parse("2026-12-11T03:32:00Z")
+        val hourly =
+            """{"properties":{"periods":[{"startTime":"2026-12-10T22:00:00-05:00","temperature":42,
+              "temperatureUnit":"F","windSpeed":"14 mph","windDirection":"NW",
+              "shortForecast":"Rain Showers Likely"}]}}"""
+        val readings =
+            mapOf(
+                "KLOU" to report("2026-12-11T02:53:00Z", 6.7, name = "Louisville, Bowman Field", description = null),
+                "KSDF" to report("2026-12-11T02:56:00Z", 6.7, description = null),
+                "KJVY" to report("2026-12-11T01:35:00Z", 7.8),
+            )
+        val transport = RoutingTransport(stations = louisvilleStations, readings = readings, hourly = hourly)
+        val snapshots = InMemorySnapshotCache()
+        val reading = repo(transport, snapshots = snapshots, now = night).load(WeatherLocation.DEFAULT)
+        assertEquals("Rain Showers Likely", reading.conditions, "not Clark Regional's two-hour-old sky")
+        assertEquals(setOf(WeatherField.CONDITIONS), reading.forecastFields)
+        // Everything else is Bowman Field's own measurement, at its own time.
+        assertTrue(!reading.fromForecast)
+        assertEquals("KLOU", reading.stationId)
+        assertEquals(Instant.parse("2026-12-11T02:53:00Z"), reading.observedAt)
+        assertEquals(44.06, reading.temperatureF!!, 0.01)
+        assertEquals(6.2, reading.windMph!!, 0.05, "the station's 10 km/h, not the forecast's 14 mph")
+        assertNull(reading.staleStation)
+        // A cold start still knows which value was the forecast's.
+        val remembered = repo(transport, snapshots = snapshots, now = night).lastReading(WeatherLocation.DEFAULT)
+        assertEquals(setOf(WeatherField.CONDITIONS), remembered?.forecastFields)
+
+        // With no forecast to be had, the value stays blank and the reading stands.
+        val noForecast = RoutingTransport(stations = louisvilleStations, readings = readings)
+        val bare = repo(noForecast, now = night).load(WeatherLocation.DEFAULT)
+        assertNull(bare.conditions)
+        assertEquals("KLOU", bare.stationId)
+        assertEquals(emptySet<WeatherField>(), bare.forecastFields)
+    }
+
+    @Test
+    fun `a station that takes over has its own gaps filled from the forecast too`() = runTest {
+        val transport =
+            RoutingTransport(
+                stations = louisvilleStations,
+                readings =
+                    mapOf(
+                        "KLOU" to silentKlou,
+                        "KSDF" to report("2026-12-07T13:10:00Z", 6.0, description = null),
+                        "KJVY" to null,
+                    ),
+                hourly = LOUISVILLE_HOURLY,
+            )
+        val reading = repo(transport, now = morning).load(WeatherLocation.DEFAULT)
+        assertEquals("KSDF", reading.stationId)
+        assertEquals("KLOU", reading.staleStation?.id)
+        assertEquals("Mostly Sunny", reading.conditions)
+        assertEquals(setOf(WeatherField.CONDITIONS), reading.forecastFields)
+        assertEquals(42.8, reading.temperatureF!!, 0.01, "KSDF's own 6 °C")
+        assertTrue(!reading.fromForecast)
+    }
+
+    @Test
+    fun `a reading with nothing missing never asks for the forecast`() = runTest {
+        val transport =
+            RoutingTransport(
+                stations = louisvilleStations,
+                readings = mapOf("KLOU" to report("2026-12-07T13:10:00Z", 6.0)),
+                hourly = LOUISVILLE_HOURLY,
+            )
+        val reading = repo(transport, now = morning).load(WeatherLocation.DEFAULT)
+        assertEquals("Cloudy", reading.conditions)
+        assertEquals(emptySet<WeatherField>(), reading.forecastFields)
+        assertTrue(transport.requested.none { it.endsWith("/forecast/hourly") })
     }
 
     @Test
