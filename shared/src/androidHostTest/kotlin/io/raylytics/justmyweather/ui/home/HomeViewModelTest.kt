@@ -1704,9 +1704,16 @@ class HomeViewModelTest {
                 "forecastZone":"https://api.weather.gov/zones/forecast/NYZ072",
                 "relativeLocation":{"properties":{"city":"Brooklyn","state":"NY"}}}}"""
         const val STATIONS = """{"features":[{"properties":{"stationIdentifier":"KNYC"}}]}"""
+
+        /** A report with every value the hourly forecast could otherwise
+         * lend it (StandIn.fillGaps), so a load asks for the hours only
+         * when a test means it to. */
         const val OBSERVATION =
             """{"properties":{"timestamp":"2026-07-31T12:00:00+00:00",
-                "temperature":{"value":20.0,"unitCode":"wmoUnit:degC"},"textDescription":"Sunny"}}"""
+                "temperature":{"value":20.0,"unitCode":"wmoUnit:degC"},"textDescription":"Sunny",
+                "windSpeed":{"value":10.0,"unitCode":"wmoUnit:km_h-1"},
+                "relativeHumidity":{"value":50.0,"unitCode":"wmoUnit:percent"},
+                "dewpoint":{"value":9.0,"unitCode":"wmoUnit:degC"}}}"""
         const val HOURLY =
             """{"properties":{"periods":[{"startTime":"2026-07-31T12:00:00+00:00",
                 "temperature":72,"temperatureUnit":"F","windSpeed":"5 mph"}]}}"""

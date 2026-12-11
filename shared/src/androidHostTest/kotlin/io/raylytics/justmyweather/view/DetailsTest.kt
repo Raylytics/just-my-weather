@@ -68,6 +68,33 @@ class DetailsTest {
     }
 
     @Test
+    fun `a value lent by the forecast says so in its row, and in the reading-time sheet`() {
+        val lent =
+            snapshot.copy(
+                conditions = "Rain Showers Likely",
+                forecastFields = setOf(WeatherField.HUMIDITY, WeatherField.CONDITIONS),
+            )
+        val detail = Details.ofModule(module(WeatherField.CONDITIONS), lent, newYork, Conventions.US)!!
+        assertEquals("Observed 7:00 PM · Louisville, KY", detail.subtitle, "the reading is still a measurement")
+        assertEquals("Rain Showers Likely · forecast", detail.rows.first().value)
+        assertEquals("58% · forecast", detail.rows.first { it.label == "Humidity" }.value)
+        assertEquals("93°", detail.rows.first { it.label == "Temperature" }.value)
+
+        val times = Details.ofReadingTime(lent.copy(stationId = "KLOU"), "7:00 PM", "25 min ago", "7:20 PM", null)
+        assertEquals(
+            listOf(
+                DetailRow("Observed", "7:00 PM · 25 min ago"),
+                DetailRow("Refreshed", "7:20 PM"),
+                DetailRow("Station", "KLOU"),
+                DetailRow("From the forecast", "Conditions, Humidity"),
+                DetailRow("Source", "National Weather Service"),
+            ),
+            times.rows,
+        )
+        assertTrue("the forecast for the hour does" in times.body!!)
+    }
+
+    @Test
     fun `a reading with nothing behind it still opens, with dashes`() {
         val empty = WeatherSnapshot("Nowhere", null, null, null, null, null, observedAt = null)
         val detail = Details.ofModule(module(WeatherField.TEMPERATURE), empty, newYork, Conventions.US)!!

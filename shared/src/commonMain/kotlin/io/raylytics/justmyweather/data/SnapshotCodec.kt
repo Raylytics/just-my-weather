@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.data
 
+import io.raylytics.justmyweather.view.WeatherField
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -43,6 +44,10 @@ object SnapshotCodec {
         val staleStationId: String? = null,
         val staleStationName: String? = null,
         val staleStationLastReportEpochMillis: Long? = null,
+        // The stable keys of the values lent by the forecast
+        // (WeatherSnapshot.forecastFields); empty, and so unwritten, for an
+        // ordinary reading.
+        val forecastFields: List<String> = emptyList(),
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -72,6 +77,7 @@ object SnapshotCodec {
                 staleStationId = s.staleStation?.id,
                 staleStationName = s.staleStation?.name,
                 staleStationLastReportEpochMillis = s.staleStation?.lastReportAt?.toEpochMilliseconds(),
+                forecastFields = WeatherField.entries.filter { it in s.forecastFields }.map { it.key },
             ),
         )
     }
@@ -93,6 +99,8 @@ object SnapshotCodec {
                     windDirectionDegrees = stored.windDirectionDegrees,
                     feelsLikeF = stored.feelsLikeF,
                     fromForecast = stored.fromForecast,
+                    // A key this build does not know is dropped, not fatal.
+                    forecastFields = WeatherField.entries.filter { it.key in stored.forecastFields }.toSet(),
                     dewpointF = stored.dewpointF,
                     visibilityMi = stored.visibilityMi,
                     stationId = stored.stationId,

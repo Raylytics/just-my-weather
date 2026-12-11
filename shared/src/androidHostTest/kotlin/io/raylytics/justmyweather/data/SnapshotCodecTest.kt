@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.data
 
+import io.raylytics.justmyweather.view.WeatherField
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -62,6 +63,20 @@ class SnapshotCodecTest {
         assertEquals(StaleStation("KLOU"), SnapshotCodec.decode(SnapshotCodec.encode(bare))!!.snapshot.staleStation)
         assertFalse("staleStation" in SnapshotCodec.encode(entry), "nothing new is written for an ordinary reading")
         assertNull(SnapshotCodec.decode(SnapshotCodec.encode(entry))!!.snapshot.staleStation)
+    }
+
+    @Test
+    fun `the values lent by the forecast survive the round trip, and an ordinary reading encodes as before`() {
+        val lent = setOf(WeatherField.CONDITIONS, WeatherField.DEW_POINT)
+        val filled = entry.copy(snapshot = entry.snapshot.copy(forecastFields = lent))
+        val raw = SnapshotCodec.encode(filled)
+        assertTrue(""""forecastFields":["conditions","dew_point"]""" in raw, raw)
+        assertEquals(lent, SnapshotCodec.decode(raw)!!.snapshot.forecastFields)
+        assertFalse("forecastFields" in SnapshotCodec.encode(entry), "nothing new is written for an ordinary reading")
+        // A key from a build that knows more fields is dropped, and costs nothing else.
+        val newer = raw.replace(""""dew_point"""", """"uv_index"""")
+        assertEquals(setOf(WeatherField.CONDITIONS), SnapshotCodec.decode(newer)!!.snapshot.forecastFields)
+        assertEquals(78.4, SnapshotCodec.decode(newer)!!.snapshot.temperatureF)
     }
 
     @Test
