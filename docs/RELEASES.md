@@ -231,17 +231,31 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
-## 0.5.2 — versionCode 28, Play internal 2026-12-11
+## 0.5.2 — versionCode 28, Play production 2026-12-11 (internal the same day)
 
 Cut with Evan's go-ahead ("go. cut build 28 also approved if 1 and 2 +
-automated testing passes"), internal track only. Built from main at
+automated testing passes"), internal track first. Built from main at
 ad5723a: build 27 (#46, the versionCode-27 record) plus the fix below
 (#47). CI, Maestro included, was green on both PRs; #47 was re-run green
 after `gh pr update-branch` so its checks ran against the merge of main.
 verify.sh passed in the cut (730 tests); `:shared:allTests` passed on the
-JVM and the iOS 27 simulator. Uploaded bundle 33,598,869 bytes. This is
-the build meant for production; it supersedes build 27, which never left
-internal.
+JVM and the iOS 27 simulator. Uploaded bundle 33,598,869 bytes. It
+supersedes build 27, which never left internal.
+
+Promoted internal -> production 2026-12-11 at 20% (staged rollout) with
+Evan's go-ahead ("promote and text approved"). In Play review from that
+date. The other 80% stay on 0.5.1 vc23 until the rollout is raised; the
+leftover vc23 draft that had sat on the production track was cleared by
+the promote. The first production release since 0.5.1 (versionCode 23):
+it carries the whole 0.5.2 changeset — the Vs. tomorrow module, the Vs.
+yesterday measured-high fix, the placement fix (#43) and the
+missing-value forecast fallback below. Store "What's new" text (416
+chars): "New: a Vs. tomorrow module shows tomorrow's forecast high and
+low, and how far each is from today's. Turn it on in Customize Modules.
+Vs. yesterday is more accurate through the day: today's high and low now
+count what the nearest station has already measured, so an early high
+still shows after it cools off, and from the evening on the high is the
+measured one. At its smallest size the tile marks its rows H and L."
 
 Settings: #47 adds `forecastFields` to the remembered reading
 (`SnapshotCodec`), a list of field keys that defaults to empty and is not
