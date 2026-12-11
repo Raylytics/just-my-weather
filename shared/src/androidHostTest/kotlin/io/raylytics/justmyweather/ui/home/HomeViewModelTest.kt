@@ -365,7 +365,13 @@ class HomeViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertEquals(2, h.transport.hourlyFetches, "and it was refetched, not merely kept")
-        assertEquals(3, h.vm.ready().hourly?.size)
+        // The fresh fixture landed: the in-progress noon hour is hidden, so
+        // the strip is its 1 and 2 o'clock — hours the old one-hour fixture
+        // did not have.
+        assertEquals(
+            listOf(Instant.parse("2026-07-31T13:00:00Z"), Instant.parse("2026-07-31T14:00:00Z")),
+            h.vm.ready().hourly?.map { it.startTime },
+        )
     }
 
     @Test
@@ -385,6 +391,50 @@ class HomeViewModelTest {
         assertEquals(2, h.transport.hourlyFetches)
         assertEquals(before, h.vm.ready().hourly)
         assertNull(h.vm.ready().forecastError)
+    }
+
+    @Test
+    fun `the strip's first hour takes the measured current temperature when they differ`() = runTest(dispatcher) {
+        // Noon is in progress and the station reads 68; the strip's next
+        // hour forecasts 73. The first tile shows the measured 68 so the
+        // hero and the strip agree, and the rest keep the forecast's own.
+        val h = harness(clock = { NOW })
+        h.transport.hourly = HOURLY_THREE
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+        val strip = h.vm.ready().hourly!!
+        assertEquals(Instant.parse("2026-07-31T13:00:00Z"), strip.first().startTime, "noon hidden, one o'clock leads")
+        assertEquals(68.0, strip.first().temperatureF, "the measured 68 in place of the forecast 73")
+        assertEquals(68.0, h.vm.ready().snapshot.temperatureF, "the same number as the hero")
+        assertEquals(74.0, strip[1].temperatureF, "the rest are the forecast's own")
+        assertFalse(h.vm.ready().snapshot.fromForecast, "and the reading is still a measurement")
+    }
+
+    @Test
+    fun `a forecast reading never overwrites the strip's first hour`() = runTest(dispatcher) {
+        // Offline until the reading itself is the forecast for the hour:
+        // there is no measurement to prefer, so the strip keeps its own.
+        var now = NOW
+        val h = harness(clock = { now })
+        h.transport.hourly = HOURLY_FOUR
+        advanceUntilIdle()
+        h.vm.setForecastMode(ForecastMode.HOURLY)
+        advanceUntilIdle()
+
+        h.transport.offline = true
+        now = NOW + 2.hours + 10.minutes // 2:15: the noon reading has gone stale
+        h.vm.tick()
+        advanceUntilIdle()
+        assertTrue(h.vm.ready().snapshot.fromForecast, "the hero is the two o'clock forecast now")
+        assertEquals(74.0, h.vm.ready().snapshot.temperatureF)
+        // Two o'clock is in progress, so three o'clock leads — and it keeps
+        // its own 80, not the forecast hero's 74.
+        assertEquals(
+            listOf(Instant.parse("2026-07-31T15:00:00Z")),
+            h.vm.ready().hourly?.map { it.startTime },
+        )
+        assertEquals(listOf(80.0), h.vm.ready().hourly?.map { it.temperatureF })
     }
 
     @Test
@@ -521,21 +571,30 @@ class HomeViewModelTest {
 
     @Test
     fun `forecast hours that are over leave the glance with the clock, not with a fetch`() = runTest(dispatcher) {
-        // Five to one: the noon hour is still in progress when it is fetched.
+        // Five to one: the noon hour is in progress, so the strip starts at
+        // one o'clock (the in-progress hour is hidden).
         var now = Instant.parse("2026-07-31T12:55:00Z")
         val h = harness(clock = { now })
         h.transport.hourly = HOURLY_THREE
         advanceUntilIdle()
         h.vm.setForecastMode(ForecastMode.HOURLY)
         advanceUntilIdle()
-        assertEquals(listOf(72.0, 73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
+        assertEquals(
+            listOf(Instant.parse("2026-07-31T13:00:00Z"), Instant.parse("2026-07-31T14:00:00Z")),
+            h.vm.ready().hourly?.map { it.startTime },
+        )
 
-        // Ten minutes on, into the next hour: too soon to fetch, and noon is gone.
+        // Ten minutes on, into the next hour: too soon to fetch, and now one
+        // o'clock is in progress and drops out too — the clock advances the
+        // strip, no refetch.
         now = Instant.parse("2026-07-31T13:05:00Z")
         h.vm.tick()
         advanceUntilIdle()
         assertEquals(1, h.transport.hourlyFetches)
-        assertEquals(listOf(73.0, 74.0), h.vm.ready().hourly?.map { it.temperatureF })
+        assertEquals(
+            listOf(Instant.parse("2026-07-31T14:00:00Z")),
+            h.vm.ready().hourly?.map { it.startTime },
+        )
     }
 
     @Test
@@ -1724,6 +1783,16 @@ class HomeViewModelTest {
                 {"startTime":"2026-07-31T12:00:00+00:00","temperature":72,"temperatureUnit":"F","windSpeed":"5 mph"},
                 {"startTime":"2026-07-31T13:00:00+00:00","temperature":73,"temperatureUnit":"F","windSpeed":"5 mph"},
                 {"startTime":"2026-07-31T14:00:00+00:00","temperature":74,"temperatureUnit":"F","windSpeed":"5 mph"}]}}"""
+
+        /** Noon through 3 pm UTC, each a different temperature, for telling a
+         * forecast-derived hero (the 2 pm hour) from the strip's leading
+         * tile (3 pm). */
+        const val HOURLY_FOUR =
+            """{"properties":{"periods":[
+                {"startTime":"2026-07-31T12:00:00+00:00","temperature":72,"temperatureUnit":"F","windSpeed":"5 mph"},
+                {"startTime":"2026-07-31T13:00:00+00:00","temperature":73,"temperatureUnit":"F","windSpeed":"5 mph"},
+                {"startTime":"2026-07-31T14:00:00+00:00","temperature":74,"temperatureUnit":"F","windSpeed":"5 mph"},
+                {"startTime":"2026-07-31T15:00:00+00:00","temperature":80,"temperatureUnit":"F","windSpeed":"5 mph"}]}}"""
 
         /** Eight six-hour blocks, Sep 29 00Z through Sep 30 18Z. In New
          * York (the points fixture's zone) that is a full Sep 29 and a Sep 30

@@ -322,4 +322,55 @@ class ForecastGroupingTest {
         val blocks = listOf(at("2026-12-01T12:00:00Z"), at("2026-12-01T18:00:00Z"))
         assertEquals(blocks, upcomingHours(blocks, Instant.parse("2026-12-01T16:00:00Z")))
     }
+
+    private fun hour(iso: String, temperatureF: Double) =
+        ForecastPoint(startTime = Instant.parse(iso), temperatureF = temperatureF, windMph = 5.0)
+
+    private val stripHours =
+        listOf(
+            hour("2026-12-01T15:00:00Z", 39.0),
+            hour("2026-12-01T16:00:00Z", 41.0),
+            hour("2026-12-01T17:00:00Z", 44.0),
+        )
+
+    @Test
+    fun `the strip hides the hour in progress and starts at the next one`() {
+        // 8:56, the 8 o'clock block in progress: it is hidden, 9 leads.
+        val shown = hourlyStrip(stripHours, currentTemperatureF = null, now = Instant.parse("2026-12-01T15:56:00Z"))
+        assertEquals(
+            listOf(Instant.parse("2026-12-01T16:00:00Z"), Instant.parse("2026-12-01T17:00:00Z")),
+            shown.map { it.startTime },
+        )
+        // Fetched a moment early (8 has not begun): 8 is upcoming, not hidden.
+        assertEquals(stripHours, hourlyStrip(stripHours, null, Instant.parse("2026-12-01T14:59:00Z")))
+    }
+
+    @Test
+    fun `the first shown hour takes the measured current temperature when they differ`() {
+        // Measured 43 while the forecast's next hour (9) says 41: the first
+        // tile shows 43, the rest are left alone.
+        val shown = hourlyStrip(stripHours, currentTemperatureF = 43.0, now = Instant.parse("2026-12-01T15:56:00Z"))
+        assertEquals(listOf(43.0, 44.0), shown.map { it.temperatureF })
+        assertEquals(Instant.parse("2026-12-01T16:00:00Z"), shown.first().startTime, "still the 9 o'clock hour")
+    }
+
+    @Test
+    fun `nothing is overwritten with no measurement, or when it already agrees`() {
+        val now = Instant.parse("2026-12-01T15:56:00Z")
+        // No measurement to prefer (the hero is itself a forecast): untouched.
+        assertEquals(listOf(41.0, 44.0), hourlyStrip(stripHours, null, now).map { it.temperatureF })
+        // The measurement already matches the first shown hour: untouched.
+        assertEquals(listOf(41.0, 44.0), hourlyStrip(stripHours, 41.0, now).map { it.temperatureF })
+    }
+
+    @Test
+    fun `the last point stands rather than an empty strip`() {
+        // Every hour has gone by: upcomingHours keeps the last one, and the
+        // strip does not then drop it to nothing. It is still overwritten.
+        val late = Instant.parse("2026-12-01T20:00:00Z")
+        val kept = hourlyStrip(stripHours, null, late)
+        assertEquals(listOf(Instant.parse("2026-12-01T17:00:00Z")), kept.map { it.startTime })
+        assertEquals(listOf(50.0), hourlyStrip(stripHours, 50.0, late).map { it.temperatureF })
+        assertEquals(emptyList<ForecastPoint>(), hourlyStrip(emptyList(), 50.0, late))
+    }
 }

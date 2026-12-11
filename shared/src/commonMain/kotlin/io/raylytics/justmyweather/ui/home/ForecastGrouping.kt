@@ -313,6 +313,38 @@ fun upcomingHours(points: List<ForecastPoint>, now: Instant): List<ForecastPoint
     return if (current <= 0) points else points.drop(current)
 }
 
+/**
+ * The hours the glance's Hourly strip shows: the next hour on, with its
+ * first tile made to agree with the measured current reading.
+ *
+ * Two things are wrong with the in-progress hour's forecast sitting at the
+ * head of the strip. It is a prediction for an hour we are already part way
+ * through and already measuring, and when the forecast runs cold or warm it
+ * openly contradicts the measured hero — Louisville, 2026-12-11: a measured
+ * 43° over a strip that forecast 39°, 41°, 43° for 11am, noon and 1pm. So
+ * the strip drops the hour in progress and starts at the next one, and that
+ * first remaining tile — the oldest it shows — takes the hero's measured
+ * temperature when it reads differently, so the hero and the strip never
+ * disagree. Only the temperature is replaced; the hour keeps its own
+ * conditions and everything else.
+ *
+ * [currentTemperatureF] is the measured reading in canonical units, or null
+ * when there is no measurement to prefer — the hero is itself a forecast
+ * (abroad, a stale stand-in) or its temperature was filled from the
+ * forecast. The in-progress hour is dropped either way: the strip always
+ * starts at the next hour. When the whole list has gone by, [upcomingHours]
+ * keeps its last point, and that one stands rather than an empty strip.
+ */
+fun hourlyStrip(points: List<ForecastPoint>, currentTemperatureF: Double?, now: Instant): List<ForecastPoint> {
+    val upcoming = upcomingHours(points, now)
+    // Hide the hour in progress, but never the last point left: an empty
+    // strip says less than one tile that states what it last knew.
+    val fromNext = if (upcoming.size > 1 && upcoming.first().startTime <= now) upcoming.drop(1) else upcoming
+    val first = fromNext.firstOrNull() ?: return fromNext
+    if (currentTemperatureF == null || first.temperatureF == currentTemperatureF) return fromNext
+    return listOf(first.copy(temperatureF = currentTemperatureF)) + fromNext.drop(1)
+}
+
 /** One calendar day's worth of hourly points, for the date labels that group
  * the hourly strip. The label formatting stays in the screen. */
 data class HourDayGroup(

@@ -28,6 +28,7 @@ import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSize
 import io.raylytics.justmyweather.view.SunDays
 import io.raylytics.justmyweather.view.ViewConfig
+import io.raylytics.justmyweather.view.WeatherField
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -236,26 +237,36 @@ class HomeViewModel(
             when (load) {
                 is WeatherLoad.Loading -> HomeUiState.Loading
                 is WeatherLoad.Error -> HomeUiState.Error(load.message)
-                is WeatherLoad.Ready ->
+                is WeatherLoad.Ready -> {
+                    // A reading that has gone stale on screen (the refreshes
+                    // since have failed) gives way to the forecast for the
+                    // hour, when the hours held are this same place's. The
+                    // repository does the same on every fetch that succeeds
+                    // (StandIn).
+                    val heroSnapshot =
+                        StandIn.forHour(
+                            load.snapshot,
+                            forecasts.hourly?.takeIf { forecasts.hourlyFor == load.placeKey },
+                            now,
+                        )
+                    // The strip's first tile takes the hero's temperature so
+                    // the two agree — but only when the hero is a real
+                    // measurement, not itself a forecast or a value the
+                    // forecast already filled (hourlyStrip).
+                    val measuredTemperature =
+                        heroSnapshot.temperatureF?.takeIf {
+                            !heroSnapshot.fromForecast && WeatherField.TEMPERATURE !in heroSnapshot.forecastFields
+                        }
                     HomeUiState.Ready(
-                        // A reading that has gone stale on screen (the
-                        // refreshes since have failed) gives way to the
-                        // forecast for the hour, when the hours held are
-                        // this same place's. The repository does the same
-                        // on every fetch that succeeds (StandIn).
-                        snapshot =
-                            StandIn.forHour(
-                                load.snapshot,
-                                forecasts.hourly?.takeIf { forecasts.hourlyFor == load.placeKey },
-                                now,
-                            ),
+                        snapshot = heroSnapshot,
                         config = config,
                         refreshing = load.refreshing,
                         forecastMode = framing,
-                        // Hours that are over are dropped here, against the
-                        // ticking clock, and not at the fetch: the list is
-                        // the same list an hour later.
-                        hourly = forecasts.hourly?.let { upcomingHours(it, now) },
+                        // Against the ticking clock, not the fetch (the list
+                        // is the same list an hour later): the strip starts
+                        // at the next hour, its first tile agreeing with the
+                        // measured hero.
+                        hourly = forecasts.hourly?.let { hourlyStrip(it, measuredTemperature, now) },
                         daily = forecasts.daily,
                         extendedDaily = forecasts.extended,
                         // Only the visible framing's own error — a Daily
@@ -291,6 +302,7 @@ class HomeViewModel(
                         dayComparison = if (config.comparesDays()) comparison else null,
                         previewDayComparison = comparison,
                     )
+                }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
