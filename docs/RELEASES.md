@@ -231,6 +231,53 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.2 — versionCode 27, Play internal 2026-12-10
+
+Cut with Evan's go-ahead ("merge approved. complete all standard tests
+and the cut build 27"), internal track only. Built from main at e2b1bd6:
+build 26 plus #43, below. CI, Maestro included, was green on #44 at
+d4a0a6c, the same tree as e2b1bd6. verify.sh passed in the cut (720
+tests); `:shared:allTests` passed on the JVM and the iOS 27 simulator.
+Uploaded bundle 33,587,842 bytes. This is the build meant for production.
+
+Settings: #43 changes where a module added on read lands, not what is
+stored. `PreferencesCompatibilityTest` is green on the 0.3.1, 0.4.1 and
+0.5.1 fixtures with its assertions untouched. No new fixture.
+
+Settings survive the update: the upgrade check (CLAUDE.md rule 6) was run
+on 2026-12-10 on Pixel_7_API_35. A debug build of v0.5.1 was installed
+fresh and used (Louisville saved and showing, Wind and Vs. yesterday
+switched on, Vs. yesterday moved above the forecast, an alert
+"Temperature below 40", quiet hours on with a 23:00–06:00 window), then a
+debug build of 8913bb7, the same code as this bundle, was installed over
+it with `adb install -r`. The What's new sheet showed once ("Version
+0.5.2", "How tomorrow compares with today"), its button opened Customize
+Modules, and it did not show on the second launch. Vs. tomorrow arrived
+hidden, directly after Vs. yesterday and before the forecast; switched
+on, the two tiles sat side by side. The place, the layout, the alert
+rule, quiet hours and its window were intact. Of the 13 stored keys, 10
+were byte-identical before and after; the three that changed are
+`last_snapshot` (a new reading), `view_config` (vs_tomorrow added, and
+switched on by the check) and `whats_new_seen` (0.5.1 to 0.5.2). No crash
+in logcat.
+
+What's new note: the one build 26 carries; none added.
+
+Tester notes: "0.5.2 test build 27: the same as build 26, plus one fix.
+When an update adds the new Vs. tomorrow module, it now lands directly
+after Vs. yesterday in Customize Modules, wherever you had moved Vs.
+yesterday, and not at the foot of the list. A phone that already saved
+its layout under build 26 keeps the order it has."
+
+### Fixed
+- An update put a new module at the end of the saved view, so Vs.
+  tomorrow landed away from Vs. yesterday on a phone where that tile had
+  been moved. A module can now name the one it belongs beside
+  (`ModuleKey.placedAfter`) and is added directly after it, hidden. Vs.
+  tomorrow names Vs. yesterday, Feels like names Temperature, Dew point
+  names Humidity. Saved layouts are not regrouped
+  (just-my-weather-9ze5, #43).
+
 ## 0.5.2 — versionCode 26, Play internal 2026-12-10
 
 Cut with Evan's go-ahead ("get the internal track to the current
