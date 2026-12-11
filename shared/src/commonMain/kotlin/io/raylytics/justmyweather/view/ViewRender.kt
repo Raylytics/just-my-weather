@@ -64,6 +64,11 @@ sealed interface ModuleContent {
      */
     data class Forecast(
         val hours: List<ForecastPoint>?,
+        /** [hours] as the Hourly tiles show it: the in-progress hour hidden
+         * and the first tile matched to the current reading. The tiles use
+         * this; the date-sensitive Daily borrow uses [hours]. Null falls
+         * back to [hours]. */
+        val stripHours: List<ForecastPoint>? = null,
         val periods: List<DailyPeriod>?,
         val error: String?,
         val mode: ForecastMode,
@@ -96,6 +101,12 @@ sealed interface ModuleContent {
 data class ForecastData(
     val mode: ForecastMode = ForecastMode.DEFAULT,
     val hours: List<ForecastPoint>? = null,
+    /** [hours] as the Hourly tiles show it: the in-progress hour hidden and
+     * the first tile matched to the current reading. The tiles use this;
+     * everything that reasons about dates (the Daily rest-of-today borrow)
+     * uses [hours], which keeps the in-progress hour and the forecast's own
+     * temperatures. Null falls back to [hours]. */
+    val stripHours: List<ForecastPoint>? = null,
     val periods: List<DailyPeriod>? = null,
     val error: String? = null,
     /** The place's zone, whatever clock the screen reads in. */
@@ -211,6 +222,7 @@ private fun ViewConfig.moduleValue(
                 ModuleKey.Forecast ->
                     ModuleContent.Forecast(
                         hours = forecast.hours,
+                        stripHours = forecast.stripHours,
                         periods = forecast.periods,
                         error = forecast.error,
                         mode = forecast.mode,

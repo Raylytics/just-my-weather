@@ -28,6 +28,7 @@ import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ModuleSize
 import io.raylytics.justmyweather.view.SunDays
 import io.raylytics.justmyweather.view.ViewConfig
+import io.raylytics.justmyweather.view.WeatherField
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -236,26 +237,45 @@ class HomeViewModel(
             when (load) {
                 is WeatherLoad.Loading -> HomeUiState.Loading
                 is WeatherLoad.Error -> HomeUiState.Error(load.message)
-                is WeatherLoad.Ready ->
+                is WeatherLoad.Ready -> {
+                    // A reading that has gone stale on screen (the refreshes
+                    // since have failed) gives way to the forecast for the
+                    // hour, when the hours held are this same place's. The
+                    // repository does the same on every fetch that succeeds
+                    // (StandIn).
+                    val heroSnapshot =
+                        StandIn.forHour(
+                            load.snapshot,
+                            forecasts.hourly?.takeIf { forecasts.hourlyFor == load.placeKey },
+                            now,
+                        )
+                    // The strip's first tile takes the hero's temperature so
+                    // the two agree — but only when the hero is a real
+                    // measurement (not a forecast or a forecast-filled
+                    // value) AND belongs to the same place as these hours.
+                    // The same-place guard mirrors the one on StandIn above:
+                    // during a place switch the snapshot and the held hours
+                    // are different places', and one place's reading must
+                    // not be shown as the other's tile.
+                    val measuredTemperature =
+                        heroSnapshot.temperatureF?.takeIf {
+                            forecasts.hourlyFor == load.placeKey &&
+                                !heroSnapshot.fromForecast &&
+                                WeatherField.TEMPERATURE !in heroSnapshot.forecastFields
+                        }
                     HomeUiState.Ready(
-                        // A reading that has gone stale on screen (the
-                        // refreshes since have failed) gives way to the
-                        // forecast for the hour, when the hours held are
-                        // this same place's. The repository does the same
-                        // on every fetch that succeeds (StandIn).
-                        snapshot =
-                            StandIn.forHour(
-                                load.snapshot,
-                                forecasts.hourly?.takeIf { forecasts.hourlyFor == load.placeKey },
-                                now,
-                            ),
+                        snapshot = heroSnapshot,
                         config = config,
                         refreshing = load.refreshing,
                         forecastMode = framing,
                         // Hours that are over are dropped here, against the
                         // ticking clock, and not at the fetch: the list is
-                        // the same list an hour later.
+                        // the same list an hour later. The in-progress hour
+                        // stays — the Daily borrow keys "today" off it.
                         hourly = forecasts.hourly?.let { upcomingHours(it, now) },
+                        // The tiles' own view: the in-progress hour hidden,
+                        // the first tile matched to the measured hero.
+                        hourlyStrip = forecasts.hourly?.let { hourlyStrip(it, measuredTemperature, now) },
                         daily = forecasts.daily,
                         extendedDaily = forecasts.extended,
                         // Only the visible framing's own error — a Daily
@@ -291,6 +311,7 @@ class HomeViewModel(
                         dayComparison = if (config.comparesDays()) comparison else null,
                         previewDayComparison = comparison,
                     )
+                }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState.Loading)
 
