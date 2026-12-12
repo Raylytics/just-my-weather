@@ -22,7 +22,7 @@ class WhatsNewRepository(
      * The notes to show for [current] (the host's version label), newest
      * first, or none. Called once at launch. A fresh install is recorded
      * here, before any of this launch's own writes can make it look like an
-     * update — see [EARLIER_APP_KEYS].
+     * update — see [EarlierAppData].
      */
     suspend fun pending(current: String): List<ReleaseNote> {
         val prefs = dataStore.data.first()
@@ -30,7 +30,7 @@ class WhatsNewRepository(
             WhatsNew.decide(
                 current = current,
                 lastSeen = prefs[SEEN],
-                hadEarlierData = EARLIER_APP_KEYS.any { prefs.contains(it) },
+                hadEarlierData = EarlierAppData.present(prefs),
                 withNotes = ReleaseNotes.versions,
             )
         if (decision.recordNow) markSeen(current)
@@ -45,24 +45,5 @@ class WhatsNewRepository(
 
     private companion object {
         val SEEN = stringPreferencesKey("whats_new_seen")
-
-        /**
-         * Keys only an earlier run of the app can have written by the time
-         * this launch first reads the file: things the user set, and caches
-         * that need a location and a network round trip. Left out on purpose
-         * are the ones a fresh install writes in its first second (the
-         * region's clues, the last location, the ads entitlement), which
-         * would make every new user look like an upgrading one.
-         */
-        val EARLIER_APP_KEYS =
-            listOf(
-                "view_config",
-                "theme_config",
-                "alert_rules",
-                "alert_settings",
-                "saved_places",
-                "last_snapshot",
-                "point_cache",
-            ).map(::stringPreferencesKey)
     }
 }

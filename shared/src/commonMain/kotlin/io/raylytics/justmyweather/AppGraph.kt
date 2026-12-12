@@ -13,6 +13,7 @@ import io.raylytics.justmyweather.data.DataStoreLastLocationStore
 import io.raylytics.justmyweather.data.DataStorePointCache
 import io.raylytics.justmyweather.data.DataStoreSnapshotCache
 import io.raylytics.justmyweather.data.DayRangeHistory
+import io.raylytics.justmyweather.data.FirstRunGuideRepository
 import io.raylytics.justmyweather.data.GadgetbridgeSettingsRepository
 import io.raylytics.justmyweather.data.RefreshInterval
 import io.raylytics.justmyweather.data.RefreshSettingsRepository
@@ -151,4 +152,7 @@ open class AppGraph(
 
     /** Which release's "What's new" sheet has been seen (whatsnew/). */
     val whatsNewRepository = WhatsNewRepository(dataStore)
+
+    /** Whether the fresh-install first-run guide still needs showing (firstrun/). */
+    val firstRunGuideRepository = FirstRunGuideRepository(dataStore)
 }

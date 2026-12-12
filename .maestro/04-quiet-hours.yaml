@@ -15,6 +15,7 @@ appId: io.raylytics.justmyweather
       all: allow
 # Answer the CMP notice a fresh install shows where ads are configured.
 - runFlow: subflows/consent.yaml
+- runFlow: subflows/first-run-guide.yaml
 
 # Wait on "Refresh", which exists only on the glance. NOT "Alerts": that string
 # is both the home button AND this screen's own title, so waiting on it can
