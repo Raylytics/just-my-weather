@@ -1,0 +1,18 @@
+# Dismiss the first-run guide (just-my-weather-n61) that a fresh install
+# shows over the glance. Every flow starts with clearState: true, so every
+# flow meets it right after the consent notice. The smoke flow (00-smoke)
+# asserts it appears and dismisses it explicitly; every other flow runs this
+# to get it out of the way.
+#
+# Optional throughout: a build or flow that somehow doesn't show it (an
+# upgrade install, a future redesign) just pays the wait once and moves on.
+appId: io.raylytics.justmyweather
+---
+- extendedWaitUntil:
+    visible:
+      id: "firstRunGuideSheet"
+    timeout: 30000
+    optional: true
+- tapOn:
+    id: "firstRunGuideDismiss"
+    optional: true

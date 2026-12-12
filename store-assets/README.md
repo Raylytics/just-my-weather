@@ -29,3 +29,9 @@ run while the two launcher-vector copies differ. Two one-colour derivatives live
 the app only — `ic_launcher_monochrome.xml` (Android 13 themed icons) and
 `ic_stat_notify.xml` (the notification icon): the frame and the sun, since the
 clouds and rain flatten into a blob as a single tint.
+
+**Before capturing screenshots, clear the overlays a fresh install shows over
+the glance.** Captures start from `adb shell pm clear …` / `simctl uninstall`
+(a fresh install), so the first-run guide (just-my-weather-n61) is up over the
+glance on first launch, and the "What's new" sheet can be too. Dismiss both and
+let the glance settle before the capture, or they land in the store art.

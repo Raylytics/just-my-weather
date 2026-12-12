@@ -95,6 +95,11 @@ fun AppRoot(
     // can make a fresh install look like an update (WhatsNewRepository).
     var whatsNew by remember { mutableStateOf<List<ReleaseNote>>(emptyList()) }
     LaunchedEffect(version) { whatsNew = graph.whatsNewRepository.pending(version) }
+    // The first-run guide: the fresh-install sibling of the sheet above, read
+    // the same way and at the same point. The two are mutually exclusive — one
+    // is for updates, one for fresh installs — so they never show together.
+    var showFirstRunGuide by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { showFirstRunGuide = graph.firstRunGuideRepository.pending() }
     val scope = rememberCoroutineScope()
     JustMyWeatherTheme(themeConfig) {
         // The background paints the full edge-to-edge window (so the areas
@@ -135,6 +140,11 @@ fun AppRoot(
                     onWhatsNewSeen = {
                         whatsNew = emptyList()
                         scope.launch { graph.whatsNewRepository.markSeen(version) }
+                    },
+                    showFirstRunGuide = showFirstRunGuide,
+                    onFirstRunGuideSeen = {
+                        showFirstRunGuide = false
+                        scope.launch { graph.firstRunGuideRepository.markSeen() }
                     },
                 )
             }
