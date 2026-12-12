@@ -15,6 +15,7 @@ import io.raylytics.justmyweather.data.DataStorePointCache
 import io.raylytics.justmyweather.data.DataStoreSnapshotCache
 import io.raylytics.justmyweather.data.DayRangeHistory
 import io.raylytics.justmyweather.data.GadgetbridgeSettingsRepository
+import io.raylytics.justmyweather.data.ProfilesRepository
 import io.raylytics.justmyweather.data.RefreshInterval
 import io.raylytics.justmyweather.data.RefreshSettingsRepository
 import io.raylytics.justmyweather.data.ThemeConfigRepository
@@ -119,6 +120,9 @@ open class AppGraph(
         )
     val viewConfigRepository = ViewConfigRepository(dataStore)
     val themeConfigRepository = ThemeConfigRepository(dataStore)
+
+    // Saved Customize setups (Settings → Advanced → Profiles).
+    val profilesRepository = ProfilesRepository(dataStore)
     val alertRulesRepository = AlertRulesRepository(dataStore)
     val alertSettingsRepository = AlertSettingsRepository(dataStore)
 

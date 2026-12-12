@@ -40,7 +40,9 @@ class ViewConfigRepository(
         }
     }
 
-    private companion object {
+    // Internal, not private: ProfilesRepository writes the live setup
+    // in the same edit as the profile list.
+    internal companion object {
         val KEY = stringPreferencesKey("view_config")
     }
 }

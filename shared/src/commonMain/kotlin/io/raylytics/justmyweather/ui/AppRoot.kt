@@ -25,6 +25,7 @@ import io.raylytics.justmyweather.ui.home.HomeUiState
 import io.raylytics.justmyweather.ui.home.HomeViewModel
 import io.raylytics.justmyweather.ui.home.describe
 import io.raylytics.justmyweather.ui.places.PlacesViewModel
+import io.raylytics.justmyweather.ui.profiles.ProfilesViewModel
 import io.raylytics.justmyweather.ui.settings.AppSettingsViewModel
 import io.raylytics.justmyweather.ui.settings.RegionViewModel
 import io.raylytics.justmyweather.ui.theme.JustMyWeatherTheme
@@ -49,6 +50,7 @@ class AppViewModels(
     val alerts: AlertsViewModel,
     val places: PlacesViewModel,
     val theme: ThemeViewModel,
+    val profiles: ProfilesViewModel,
 )
 
 /**
@@ -116,6 +118,7 @@ fun AppRoot(
                     regionViewModel = viewModels.region,
                     alertsViewModel = viewModels.alerts,
                     placesViewModel = viewModels.places,
+                    profilesViewModel = viewModels.profiles,
                     themeConfig = themeConfig,
                     onThemeChange = viewModels.theme::save,
                     onEnterAlerts = onEnterAlerts,
