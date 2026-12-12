@@ -8,7 +8,8 @@ package io.raylytics.justmyweather.alerts
  * means hushed, not dropped. [pollMinutes] is how often the background check
  * runs.
  *
- * A small, pure, persistable value. Per-rule tone and snooze are a follow-up.
+ * A small, pure, persistable value. Snooze is per rule ([AlertRule.snoozedUntil]);
+ * a per-rule sound is a follow-up (just-my-weather-n6o7).
  */
 data class AlertSettings(
     val quietHoursEnabled: Boolean = false,

@@ -1,6 +1,7 @@
 package io.raylytics.justmyweather.alerts
 
 import io.raylytics.justmyweather.view.Conventions
+import kotlin.time.Instant
 
 /** Which side of the threshold fires the alert. */
 enum class Comparison(val key: String, val word: String) {
@@ -43,7 +44,20 @@ data class AlertRule(
     /** Notifications sent so far under the current [limit]. Reset to zero when
      * a spent rule is switched back on. Meaningless for an unlimited rule. */
     val firedCount: Int = 0,
+    /** Set from the notification's snooze actions ([AlertSnooze]): until this
+     * instant the rule is skipped as if switched off. Null when not snoozed;
+     * a past instant means the snooze has run out. */
+    val snoozedUntil: Instant? = null,
 ) {
+    /** True while a snooze holds the rule back at [now]. */
+    fun isSnoozedAt(now: Instant): Boolean = snoozedUntil?.let { now < it } == true
+
+    /** Whether a notification for this rule firing now offers snooze. Not
+     * when this firing is its last: the rule switches itself off, and
+     * snoozing a rule that is off would mean nothing. */
+    val offersSnooze: Boolean
+        get() = afterFiring().enabled
+
     /** A plain-language description for the rule list: "Temperature above 75°",
      * or "Chance of rain above 50% within 12 hours" for a forecast window —
      * the threshold in the user's units. */

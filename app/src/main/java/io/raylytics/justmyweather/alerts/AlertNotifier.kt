@@ -16,7 +16,9 @@ import io.raylytics.justmyweather.data.nws.ActiveAlert
  * Posts a local notification when a personal alert fires. Two channels: a
  * default one that sounds, and a low-importance "quiet" one that doesn't — the
  * worker picks the quiet channel during the user's quiet hours, so an overnight
- * alert is waiting silently rather than waking them. Honest about permissions:
+ * alert is waiting silently rather than waking them. A rule's notification
+ * carries the two snooze buttons ([SnoozeChoice], handled by
+ * AlertSnoozeReceiver) unless this firing is its last. Honest about permissions:
  * if the user hasn't granted POST_NOTIFICATIONS (Android 13+), we simply don't
  * post — the worker still updates firing state, so nothing is lost or
  * double-fired.
@@ -51,16 +53,20 @@ class AlertNotifier(
     override fun notify(rule: AlertRule, decision: FireDecision, silent: Boolean) {
         if (!hasPermission()) return
         val channel = if (silent) QUIET_CHANNEL_ID else CHANNEL_ID
-        val notification =
+        val builder =
             NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_stat_notify)
                 .setContentTitle("${rule.subject.label} alert")
                 .setContentText(decision.reason)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
-                .build()
-        // Stable id per rule so a re-fire updates rather than stacks.
-        post(rule.id.hashCode(), notification)
+        if (rule.offersSnooze) {
+            SnoozeChoice.entries.forEach { choice ->
+                // No icon: Android has not drawn action icons since 7.0.
+                builder.addAction(0, choice.label, AlertSnoozeReceiver.intent(context, rule.id, choice))
+            }
+        }
+        post(notificationId(rule.id), builder.build())
     }
 
     /**
@@ -128,5 +134,9 @@ class AlertNotifier(
         const val CHANNEL_ID = "personal_alerts"
         private const val QUIET_CHANNEL_ID = "personal_alerts_quiet"
         private const val SAFETY_CHANNEL_ID = "safety_alerts"
+
+        /** One id per rule, so a re-fire updates rather than stacks, and a
+         * snooze can take the notification away (AlertSnoozeReceiver). */
+        fun notificationId(ruleId: String): Int = ruleId.hashCode()
     }
 }

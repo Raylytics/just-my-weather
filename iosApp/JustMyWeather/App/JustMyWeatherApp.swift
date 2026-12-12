@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // Must be registered before launch finishes (BGTaskScheduler's rule).
         AlertRefresh.register(app: Self.app)
         UNUserNotificationCenter.current().delegate = self
+        Notifier.registerCategories()
         Self.platform.storeService.start()
         Self.platform.locationService.onFirstFix = { Self.app.locationGranted() }
         // A first launch's location prompt is asked from ComposeView, once
@@ -55,6 +56,26 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         completionHandler([.banner, .list, .sound])
+    }
+
+    /// A snooze button on a personal alert. Saved in the background (the
+    /// action opens nothing); iOS has already taken the notification away.
+    /// Any other response, a tap included, needs nothing from us: the tap
+    /// opens the app as it did before this delegate method existed.
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        guard let choiceKey = Notifier.snoozeChoiceKey(for: response.actionIdentifier),
+              let ruleId = response.notification.request.content.userInfo[Notifier.ruleIdKey] as? String
+        else {
+            completionHandler()
+            return
+        }
+        Self.app.snoozeAlert(ruleId: ruleId, choiceKey: choiceKey) {
+            DispatchQueue.main.async { completionHandler() }
+        }
     }
 }
 

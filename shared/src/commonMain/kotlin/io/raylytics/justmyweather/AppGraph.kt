@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import io.raylytics.justmyweather.alerts.AlertCheck
 import io.raylytics.justmyweather.alerts.AlertNotifications
+import io.raylytics.justmyweather.alerts.AlertSnoozer
 import io.raylytics.justmyweather.billing.BillingGateway
 import io.raylytics.justmyweather.billing.RemoveAdsManager
 import io.raylytics.justmyweather.data.AdsEntitlementRepository
@@ -131,6 +132,9 @@ open class AppGraph(
             regionRepository,
             alertNotifications,
         )
+
+    /** What a notification's snooze action calls, on both platforms. */
+    val alertSnoozer = AlertSnoozer(alertRulesRepository, alertSettingsRepository)
 
     // Gadgetbridge is Android-only, but its switch is a plain stored setting
     // that App Settings reads on both (iOS never shows it).

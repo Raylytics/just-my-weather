@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import io.raylytics.justmyweather.alerts.AlertCheck
 import io.raylytics.justmyweather.alerts.AlertScheduling
 import io.raylytics.justmyweather.alerts.BackgroundAlerts
+import io.raylytics.justmyweather.alerts.SnoozeChoice
 import io.raylytics.justmyweather.billing.AppStoreProducts
 import io.raylytics.justmyweather.billing.BillingEvent
 import io.raylytics.justmyweather.billing.BillingGateway
@@ -166,6 +167,25 @@ class IosApp(private val platform: IosPlatform) {
     private fun updateAdsState() {
         canShowAds.value = platform.ads.canRequestAds()
         privacyOptionsRequired.value = platform.ads.privacyOptionsRequired()
+    }
+
+    /** A snooze button on a personal alert's notification, from the host's
+     * notification delegate. [completion] runs once the snooze is saved (or
+     * at once for a key this build doesn't know), so the delegate can tell
+     * iOS it is done. */
+    fun snoozeAlert(
+        ruleId: String,
+        choiceKey: String,
+        completion: () -> Unit,
+    ) {
+        val choice = SnoozeChoice.byKey(choiceKey) ?: return completion()
+        scope.launch {
+            try {
+                graph.alertSnoozer.snooze(ruleId, choice)
+            } finally {
+                completion()
+            }
+        }
     }
 
     /** One alert check, for the BGAppRefreshTask. [completion] says whether it

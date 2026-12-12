@@ -55,7 +55,9 @@ Pre-1.0, but the core product is in place:
 - ✅ Free with one banner ad at the foot of the glance (personalized only
   with consent, through Google's consent form);
   a one-time $0.99 purchase in App settings removes it
-- ⏳ Custom quiet-hours window, per-rule tone/snooze
+- ✅ Snooze an alert from its notification: for an hour, or until tomorrow
+  morning
+- ⏳ A sound of your choosing for each alert
 
 See the issue tracker (beads) for the live plan.
 

@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.time.Instant
 
 /**
  * Pure JSON (de)serialisation for the alert rule list, split from the DataStore
@@ -30,6 +31,10 @@ object AlertRulesCodec {
         // keep firing every time, which is what they always did.
         val limit: Int = 0,
         val fired: Int = 0,
+        // Epoch milliseconds the rule is snoozed until, or absent. Null by
+        // default, and a default is never written, so a rule that was never
+        // snoozed stores exactly the bytes it did before snooze existed.
+        @SerialName("snoozed") val snoozedUntil: Long? = null,
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -46,6 +51,7 @@ object AlertRulesCodec {
                     it.window.key,
                     it.limit.stored,
                     it.firedCount,
+                    it.snoozedUntil?.toEpochMilliseconds(),
                 )
             },
         )
@@ -68,6 +74,7 @@ object AlertRulesCodec {
                 window,
                 FireLimit.fromStored(s.limit),
                 s.fired.coerceAtLeast(0),
+                s.snoozedUntil?.let(Instant::fromEpochMilliseconds),
             )
         }
     }
