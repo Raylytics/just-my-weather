@@ -75,6 +75,10 @@ targets:
       # The gazetteer, shared with Android rather than copied.
       - path: ../app/src/main/assets/places.tsv
         buildPhase: resources
+      # The alert chime (AlertSound.CHIME), also Android's. A notification
+      # sound must sit at the bundle's top level to be found by name.
+      - path: ../app/src/main/res/raw/alert_chime.wav
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.raylytics.justmyweather

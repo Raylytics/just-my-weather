@@ -57,7 +57,8 @@ Pre-1.0, but the core product is in place:
   a one-time $0.99 purchase in App settings removes it
 - ✅ Snooze an alert from its notification: for an hour, or until tomorrow
   morning
-- ⏳ A sound of your choosing for each alert
+- ✅ A sound for each alert: the phone's own, silent, or a chime made for
+  the app (quiet hours stay silent)
 
 See the issue tracker (beads) for the live plan.
 

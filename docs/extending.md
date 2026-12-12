@@ -116,6 +116,34 @@ Subjects that aren't view fields — like chance of rain — are `AlertSubject`s
 The evaluator compares whatever the subject reports against the threshold, so no
 evaluator changes are needed.
 
+## Add an alert sound
+
+A rule's sound is an `AlertSound`. A sound the app ships is one audio file
+that both apps bundle; nothing compiles its homes together, so
+`BundledAlertSoundsTest` fails until all of them exist.
+
+1. **The file**, in `app/src/main/res/raw/`, named as an Android resource
+   (lowercase, digits, underscores). 16-bit PCM WAV plays on both
+   platforms; keep it short (past 30 seconds iOS plays its own default
+   sound instead). It must be ours to ship in an open-source app: make it
+   (`scripts/sounds/make-chime.py` shows how) or use CC0, and say which in
+   the entry's KDoc.
+2. **`alerts/AlertSound.kt`**: a new entry with a new `key` and the `file`.
+   Never rename or reuse a key: rules store it. Keep it one plain
+   lowercase word, because Android shows it in the sound's channel name.
+3. **`app/src/main/res/raw/keep.xml`**: add `@raw/<name>` to `tools:keep`.
+   The file is reached only by name, so without this a release build
+   removes it and the alert cannot play it.
+4. **`iosApp/project.yml`**: a `resources` entry for the same file, beside
+   the chime's, then `xcodegen generate`.
+5. **Words**: the name and one-line description in `strings.xml`, and the
+   two `when`s in `ui/alerts/AlertsScreen.kt` (`soundName`, `soundDetail`),
+   which are exhaustive.
+
+Android gives each bundled sound its own notification channel the first
+time a rule on it fires (`AlertNotifier.channelFor`), and iOS names the file
+on each notification (`Notifier.swift`); neither needs touching.
+
 ## Add a forecast framing
 
 **`view/ForecastMode.kt`** — add an entry (stable `key`, chip `label`), give it

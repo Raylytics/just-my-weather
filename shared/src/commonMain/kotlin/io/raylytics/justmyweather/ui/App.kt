@@ -16,6 +16,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import io.raylytics.justmyweather.alerts.AlertSound
 import io.raylytics.justmyweather.alerts.BackgroundAlerts
 import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.app_my_location
@@ -109,6 +110,9 @@ fun App(
     /** Opens the system's page for the personal-alert sound; null where the
      * system has none, and the Alerts screen then leaves the row out. */
     onChooseAlertSound: (() -> Unit)? = null,
+    /** Plays a sound the app ships, for the alert sound picker's Play button;
+     * null where the host cannot. */
+    onPreviewAlertSound: ((AlertSound) -> Unit)? = null,
     /** The app state a bug report attaches, read fresh from the stores. */
     loadBugReportState: suspend () -> List<Pair<String, String>>,
     /** Release notes to show once over the glance, or none (whatsnew/). */
@@ -415,6 +419,8 @@ fun App(
                 backgroundAlerts = backgroundAlerts,
                 onChooseSound = onChooseAlertSound,
                 onResume = alertsViewModel::resume,
+                onSetSound = alertsViewModel::setSound,
+                onPreviewSound = onPreviewAlertSound,
             )
         }
     }

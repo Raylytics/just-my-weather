@@ -1,0 +1,88 @@
+# A personal alert's own sound: a new rule starts on the phone's sound, the
+# "Sound" line on its row opens the picker, and the choice is saved and shown.
+#
+# Covers choosing, not hearing: Play and the notification's sound need ears
+# (checked by hand on each platform), and AlertRulesCodecTest covers what is
+# stored. The rule is never expected to fire here.
+appId: io.raylytics.justmyweather
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
+
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 60000
+- tapOn: "Alerts"
+# The POST_NOTIFICATIONS prompt, if this install still shows it (02-alerts).
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Add an alert"
+    timeout: 10000
+
+# Make a rule, as 02-alerts does.
+- scrollUntilVisible:
+    element:
+      id: "addRule"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "thresholdValue"
+- inputText: "40"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: "addRule"
+- assertVisible: "Alert created"
+
+# It starts on the phone's sound.
+- scrollUntilVisible:
+    element:
+      id: "ruleSound"
+    direction: UP
+    centerElement: true
+- assertVisible: "Sound: Default"
+
+# Choose Chime. The picker is a dialog, its own window; its tags are exposed
+# again inside it (AlertsScreen's SoundDialog).
+- tapOn:
+    id: "ruleSound"
+- assertVisible: "Sound for this alert"
+- assertVisible:
+    id: "play_chime"
+- tapOn:
+    id: "sound_chime"
+- tapOn:
+    id: "saveSound"
+- assertVisible: "Sound: Chime"
+
+# Cancel changes nothing.
+- tapOn:
+    id: "ruleSound"
+- tapOn:
+    id: "sound_silent"
+- tapOn: "Cancel"
+- assertVisible: "Sound: Chime"
+
+# And it is the rule's: leaving Alerts and coming back finds it still set.
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 10000
+- tapOn: "Alerts"
+- scrollUntilVisible:
+    element:
+      id: "ruleSound"
+    direction: UP
+    centerElement: true
+- assertVisible: "Sound: Chime"

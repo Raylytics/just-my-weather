@@ -5,6 +5,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,7 +18,16 @@ import io.raylytics.justmyweather.data.nws.ActiveAlert
  * Posts a local notification when a personal alert fires. Two channels: a
  * default one that sounds, and a low-importance "quiet" one that doesn't — the
  * worker picks the quiet channel during the user's quiet hours, so an overnight
- * alert is waiting silently rather than waking them. A rule's notification
+ * alert is waiting silently rather than waking them.
+ *
+ * A rule's [AlertSound] picks among them: the phone's sound is the default
+ * channel, Silent is the quiet one, and a bundled sound gets a channel of its
+ * own, because from Android 8 a channel's sound is fixed when it is created.
+ * That channel is created the first time a rule on that sound fires, never up
+ * front, so system settings lists only the sounds someone chose. Quiet hours
+ * outrank the rule's sound: the quiet channel, whatever it is set to.
+ *
+ * A rule's notification
  * carries the two snooze buttons ([SnoozeChoice], handled by
  * AlertSnoozeReceiver) unless this firing is its last. Honest about permissions:
  * if the user hasn't granted POST_NOTIFICATIONS (Android 13+), we simply don't
@@ -39,27 +50,61 @@ class AlertNotifier(
         manager.createNotificationChannel(
             NotificationChannel(SAFETY_CHANNEL_ID, "Safety alerts", NotificationManager.IMPORTANCE_HIGH),
         )
+        // Creating a channel that exists updates only its name and
+        // description, so the wording can follow what the channel is for
+        // without touching anything the user set on it.
         manager.createNotificationChannel(
             NotificationChannel(QUIET_CHANNEL_ID, "Personal alerts (quiet)", NotificationManager.IMPORTANCE_LOW)
                 .apply {
-                    description = "Alerts delivered silently during your quiet hours"
+                    description = "Alerts delivered without a sound: during your quiet hours, or set to Silent"
                     enableVibration(false)
                     setSound(null, null)
                 },
         )
     }
 
+    /**
+     * The channel a rule's notification goes to, created first if it is a
+     * bundled sound's and does not exist yet. Creating one that exists
+     * changes nothing, so this is safe to call on every alert.
+     */
+    private fun channelFor(
+        sound: AlertSound,
+        silent: Boolean,
+    ): String {
+        if (silent || sound == AlertSound.SILENT) return QUIET_CHANNEL_ID
+        val uri = soundUri(context, sound) ?: return CHANNEL_ID
+        val id = "${CHANNEL_ID}_${sound.key}"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(id, "Personal alerts (${sound.key})", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply {
+                        description = "Alerts set to the ${sound.key} sound"
+                        setSound(uri, notificationAudio)
+                    },
+            )
+        }
+        return id
+    }
+
     /** Post the alert. [silent] routes to the no-sound channel (quiet hours). */
     override fun notify(rule: AlertRule, decision: FireDecision, silent: Boolean) {
         if (!hasPermission()) return
-        val channel = if (silent) QUIET_CHANNEL_ID else CHANNEL_ID
         val builder =
-            NotificationCompat.Builder(context, channel)
+            NotificationCompat.Builder(context, channelFor(rule.sound, silent))
                 .setSmallIcon(R.drawable.ic_stat_notify)
                 .setContentTitle("${rule.subject.label} alert")
                 .setContentText(decision.reason)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
+        // Android 7 has no channels, so there the sound goes on the
+        // notification itself: the bundled file, or the phone's own sound.
+        // Quiet hours and Silent set neither, which is silence. From 8 the
+        // channel decides and NotificationCompat drops both calls.
+        if (!silent && rule.sound != AlertSound.SILENT) {
+            val uri = soundUri(context, rule.sound)
+            if (uri != null) builder.setSound(uri) else builder.setDefaults(NotificationCompat.DEFAULT_SOUND)
+        }
         if (rule.offersSnooze) {
             SnoozeChoice.entries.forEach { choice ->
                 // No icon: Android has not drawn action icons since 7.0.
@@ -138,5 +183,27 @@ class AlertNotifier(
         /** One id per rule, so a re-fire updates rather than stacks, and a
          * snooze can take the notification away (AlertSnoozeReceiver). */
         fun notificationId(ruleId: String): Int = ruleId.hashCode()
+
+        /** How a bundled sound plays: as a notification, at notification
+         * volume, for both the channel and the preview. */
+        val notificationAudio: AudioAttributes =
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
+        /**
+         * A bundled sound's address in res/raw, or null for the phone's
+         * sound and silence. By name, not by R.raw id: a channel keeps this
+         * address for good, and resource ids may change from one build to
+         * the next where names do not.
+         */
+        fun soundUri(
+            context: Context,
+            sound: AlertSound,
+        ): Uri? {
+            val file = sound.file ?: return null
+            return Uri.parse("android.resource://${context.packageName}/raw/${file.substringBeforeLast('.')}")
+        }
     }
 }

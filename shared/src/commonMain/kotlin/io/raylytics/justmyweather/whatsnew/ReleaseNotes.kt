@@ -21,6 +21,8 @@ import io.raylytics.justmyweather.resources.whats_new_0_5_2_tomorrow_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_2_tomorrow_title
 import io.raylytics.justmyweather.resources.whats_new_0_5_3_snooze_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_3_snooze_title
+import io.raylytics.justmyweather.resources.whats_new_0_5_3_sound_body
+import io.raylytics.justmyweather.resources.whats_new_0_5_3_sound_title
 import org.jetbrains.compose.resources.StringResource
 
 /*
@@ -51,10 +53,14 @@ object ReleaseNotes {
     val all: List<ReleaseNote> =
         listOf(
             // Written ahead of the cut (notes for a version past VERSION
-            // never show early). Snooze is the same on both platforms.
+            // never show early). Snooze and sounds are the same on both
+            // platforms.
             ReleaseNote(
                 AppVersion(0, 5, 3),
-                listOf(Highlight(Res.string.whats_new_0_5_3_snooze_title, Res.string.whats_new_0_5_3_snooze_body)),
+                listOf(
+                    Highlight(Res.string.whats_new_0_5_3_snooze_title, Res.string.whats_new_0_5_3_snooze_body),
+                    Highlight(Res.string.whats_new_0_5_3_sound_title, Res.string.whats_new_0_5_3_sound_body),
+                ),
             ),
             // One highlight: the new module. The rest of 0.5.2 is fixes to
             // Vs. yesterday, which docs/RELEASES.md records.

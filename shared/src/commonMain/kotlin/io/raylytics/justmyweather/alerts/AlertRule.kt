@@ -48,6 +48,8 @@ data class AlertRule(
      * instant the rule is skipped as if switched off. Null when not snoozed;
      * a past instant means the snooze has run out. */
     val snoozedUntil: Instant? = null,
+    /** The sound its notification makes. Quiet hours still post silently. */
+    val sound: AlertSound = AlertSound.SYSTEM_DEFAULT,
 ) {
     /** True while a snooze holds the rule back at [now]. */
     fun isSnoozedAt(now: Instant): Boolean = snoozedUntil?.let { now < it } == true

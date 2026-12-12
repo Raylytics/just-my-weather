@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Kept through release resource shrinking. The alert chime is reached only by
+  name, in an android.resource:// address (AlertNotifier.soundUri) that a
+  notification channel stores, never through R.raw, so the shrinker cannot see
+  that anything uses it. One entry per bundled AlertSound.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/alert_chime" />

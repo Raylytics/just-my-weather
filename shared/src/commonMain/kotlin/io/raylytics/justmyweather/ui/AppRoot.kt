@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.raylytics.justmyweather.AppGraph
 import io.raylytics.justmyweather.Platform
+import io.raylytics.justmyweather.alerts.AlertSound
 import io.raylytics.justmyweather.alerts.BackgroundAlerts
 import io.raylytics.justmyweather.currentPlatform
 import io.raylytics.justmyweather.ui.alerts.AlertsViewModel
@@ -79,6 +80,9 @@ fun AppRoot(
     /** Opens the system's page for the personal-alert sound, or null where
      * the system has no such page (iOS; docs/PARITY.md). */
     onChooseAlertSound: (() -> Unit)? = null,
+    /** Plays a bundled alert sound once, for the sound picker's Play
+     * button (a platform twin: docs/PARITY.md). */
+    onPreviewAlertSound: ((AlertSound) -> Unit)? = null,
 ) {
     val alertsReliability by backgroundAlerts.collectAsStateWithLifecycle()
     val themeConfig by viewModels.theme.config.collectAsStateWithLifecycle()
@@ -131,6 +135,7 @@ fun AppRoot(
                     support = support,
                     backgroundAlerts = alertsReliability,
                     onChooseAlertSound = onChooseAlertSound,
+                    onPreviewAlertSound = onPreviewAlertSound,
                     whatsNew = whatsNew,
                     onWhatsNewSeen = {
                         whatsNew = emptyList()
