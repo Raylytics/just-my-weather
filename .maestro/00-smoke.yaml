@@ -15,6 +15,19 @@ appId: io.raylytics.justmyweather
 # Answer the CMP notice a fresh install shows where ads are configured.
 - runFlow: subflows/consent.yaml
 
+# The first-run guide (just-my-weather-n61) shows over the glance on a fresh
+# install, and every flow clears state. Assert it appears here, then dismiss
+# it; the other flows dismiss it via subflows/first-run-guide.yaml. It shows
+# regardless of load state, so this comes before the Ready-state wait below.
+- extendedWaitUntil:
+    visible:
+      id: "firstRunGuideSheet"
+    timeout: 30000
+- assertVisible:
+    id: "firstRunGuideSheet"
+- tapOn:
+    id: "firstRunGuideDismiss"
+
 # Wait for the real network fetch to land in the Ready state. The budget is
 # generous because the first load chains /points -> /stations -> /observations,
 # which can be slow on a cold emulator or CI network.

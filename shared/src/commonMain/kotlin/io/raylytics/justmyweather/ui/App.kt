@@ -31,6 +31,7 @@ import io.raylytics.justmyweather.ui.alerts.AlertsScreen
 import io.raylytics.justmyweather.ui.alerts.AlertsViewModel
 import io.raylytics.justmyweather.ui.customize.CustomizeScreen
 import io.raylytics.justmyweather.ui.customize.CustomizeViewModel
+import io.raylytics.justmyweather.ui.firstrun.FirstRunGuideSheet
 import io.raylytics.justmyweather.ui.home.HomeScreen
 import io.raylytics.justmyweather.ui.home.HomeUiState
 import io.raylytics.justmyweather.ui.home.HomeViewModel
@@ -115,6 +116,10 @@ fun App(
     whatsNew: List<ReleaseNote> = emptyList(),
     /** The notes were dismissed, however: record them as seen. */
     onWhatsNewSeen: () -> Unit = {},
+    /** Whether to show the once-only first-run guide over the glance (firstrun/). */
+    showFirstRunGuide: Boolean = false,
+    /** The guide was dismissed (any way out of it): record it as seen. */
+    onFirstRunGuideSeen: () -> Unit = {},
 ) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     // The idea form opens from Customize and from App Settings, and returns
@@ -187,6 +192,14 @@ fun App(
                     }
                 },
                 onDismiss = onWhatsNewSeen,
+            )
+            // The fresh-install guide, also over the glance only and shown
+            // regardless of load state, so it is dismissable over an error
+            // view too. Never together with the sheet above (fresh vs update).
+            FirstRunGuideSheet(
+                show = showFirstRunGuide,
+                onCustomize = { screen = Screen.CUSTOMIZE },
+                onDismiss = onFirstRunGuideSeen,
             )
         }
 

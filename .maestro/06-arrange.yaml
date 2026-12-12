@@ -27,6 +27,7 @@ appId: io.raylytics.justmyweather
       all: allow
 # Answer the CMP notice a fresh install shows where ads are configured.
 - runFlow: subflows/consent.yaml
+- runFlow: subflows/first-run-guide.yaml
 
 # Wait for the glance. Arrange mode is not offered until there is something to
 # arrange, so this also proves the grid rendered.
