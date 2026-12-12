@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,7 +99,10 @@ fun AppRoot(
     // The first-run guide: the fresh-install sibling of the sheet above, read
     // the same way and at the same point. The two are mutually exclusive — one
     // is for updates, one for fresh installs — so they never show together.
-    var showFirstRunGuide by remember { mutableStateOf(false) }
+    // Saveable so a rotation or dark-mode switch keeps the sheet up instead of
+    // dropping it until the store is read again (which still answers "show":
+    // the verdict is recorded, FirstRunGuideRepository).
+    var showFirstRunGuide by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { showFirstRunGuide = graph.firstRunGuideRepository.pending() }
     val scope = rememberCoroutineScope()
     JustMyWeatherTheme(themeConfig) {

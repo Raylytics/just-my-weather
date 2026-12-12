@@ -29,6 +29,26 @@ class FirstRunGuideRepositoryTest {
     }
 
     @Test
+    fun `once shown it keeps showing until dismissed, even after the first fetch's caches land`(
+        @TempDir dir: File,
+    ) = runTest {
+        val dataStore = store(File(dir, "settings.preferences_pb"))
+        val repo = FirstRunGuideRepository(dataStore)
+        assertTrue(repo.pending())
+        // The glance's first fetch writes its caches, which are earlier-app keys:
+        // the install now looks like an update to EarlierAppData.
+        dataStore.edit {
+            it[stringPreferencesKey("last_snapshot")] = "{}"
+            it[stringPreferencesKey("point_cache")] = "{}"
+        }
+        // A rotation, a dark-mode switch or a relaunch before dismissal re-asks:
+        // it must still show.
+        assertTrue(repo.pending())
+        repo.markSeen()
+        assertFalse(repo.pending())
+    }
+
+    @Test
     fun `an update over an old settings file never shows the guide, and records it seen`(
         @TempDir dir: File,
     ) = runTest {

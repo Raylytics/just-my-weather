@@ -12,38 +12,48 @@ import kotlinx.coroutines.flow.first
  * itself is [FirstRunGuide.decide]; this reads what it needs from the
  * settings file and writes the answer back.
  *
- * Modelled on [GadgetbridgeSettingsRepository]: one boolean key in the same
- * DataStore. The key is only ever added, never renamed or repurposed (the
- * settings-survival gate, CLAUDE.md), and defaults to "not seen" so an older
- * file that never had it reads cleanly.
+ * Modelled on [GadgetbridgeSettingsRepository]: boolean keys in the same
+ * DataStore. The keys are only ever added, never renamed or repurposed (the
+ * settings-survival gate, CLAUDE.md), and default to false so an older file
+ * that never had them reads cleanly.
  */
 class FirstRunGuideRepository(
     private val dataStore: DataStore<Preferences>,
 ) {
     /**
-     * Whether to show the guide this launch. Called once at launch, before
-     * any of this launch's own writes can make a fresh install look like an
-     * update ([EarlierAppData]). Records the answer right away on an update,
-     * so an existing user never sees it; a fresh install records on dismissal
-     * ([markSeen]) so it survives a relaunch that has not dismissed it.
+     * Whether to show the guide this launch. Called once per composition of
+     * the app root (a launch, or an Activity recreated by a rotation or a
+     * dark-mode switch). The first call on a fresh install reads the file
+     * before that launch's own writes ([EarlierAppData]) and records the
+     * verdict (pending), so later calls keep showing it until [markSeen] even
+     * after the first fetch's caches land. On an update it records the guide
+     * as seen right away, so an existing user never sees it.
      */
     suspend fun pending(): Boolean {
         val prefs = dataStore.data.first()
         val decision =
             FirstRunGuide.decide(
                 guideSeen = prefs[SEEN] ?: false,
+                guidePending = prefs[PENDING] ?: false,
                 hadEarlierData = EarlierAppData.present(prefs),
             )
-        if (decision.recordNow) markSeen()
+        if (decision.markSeen) markSeen()
+        if (decision.markPending) dataStore.edit { it[PENDING] = true }
         return decision.show
     }
 
     /** The guide was dismissed (any way out of it): don't show it again. */
     suspend fun markSeen() {
-        dataStore.edit { it[SEEN] = true }
+        dataStore.edit {
+            it[SEEN] = true
+            it.remove(PENDING)
+        }
     }
 
     private companion object {
         val SEEN = booleanPreferencesKey("first_run_guide_seen")
+
+        /** Judged a fresh install and shown, not dismissed yet. */
+        val PENDING = booleanPreferencesKey("first_run_guide_pending")
     }
 }
