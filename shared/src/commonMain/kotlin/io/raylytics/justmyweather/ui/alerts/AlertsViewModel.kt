@@ -137,7 +137,8 @@ class AlertsViewModel(
     // Only an *enable* can make a rule newly fire; disabling just drops it, so
     // skip the network check in that case. Switching a spent rule back on is
     // how it is re-armed, so the count starts over — otherwise it would be off
-    // again at the next tick without ever notifying.
+    // again at the next tick without ever notifying. Switching a rule on also
+    // ends any snooze: on means "watch this now".
     fun toggle(id: String) =
         edit(
             // Decided from the list the transform actually saw, not the
@@ -151,9 +152,21 @@ class AlertsViewModel(
                 when {
                     it.id != id -> it
                     it.enabled -> it.copy(enabled = false)
-                    else -> it.copy(enabled = true, firedCount = if (it.isSpent) 0 else it.firedCount)
+                    else ->
+                        it.copy(
+                            enabled = true,
+                            firedCount = if (it.isSpent) 0 else it.firedCount,
+                            snoozedUntil = null,
+                        )
                 }
             }
+        }
+
+    // Ends a snooze set from the notification. The rule may well be firing
+    // already, so this checks now, as switching a rule on does.
+    fun resume(id: String) =
+        edit(activates = { _, _ -> true }) { rules ->
+            rules.map { if (it.id == id) it.copy(snoozedUntil = null) else it }
         }
 
     // Deleting can't make a rule fire, so no check needed.

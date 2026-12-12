@@ -30,6 +30,11 @@ data class AlertOutcome(
  * [FireLimit] reached) is treated the same way — it should already be off,
  * since reaching the limit switches it off, but the guard holds either way.
  *
+ * A snoozed rule is skipped the same way until its snooze runs out. Dropping
+ * out of the firing set is what makes a snooze a reminder: if the condition
+ * still holds when the snooze ends, the rule enters fired again and notifies,
+ * the way "1 hour" should behave.
+ *
  * A rule that fires for the last time its limit allows comes back disabled in
  * [AlertOutcome.rules] and is left out of the firing set, exactly as if the
  * user had switched it off: re-enabling it later starts a fresh count.
@@ -44,7 +49,7 @@ object AlertTransitions {
         val nowFiring = mutableSetOf<String>()
         val updated =
             rules.map { rule ->
-                if (!rule.enabled || rule.isSpent) return@map rule
+                if (!rule.enabled || rule.isSpent || rule.isSnoozedAt(context.now)) return@map rule
                 val decision = AlertEvaluator.evaluate(rule, context)
                 if (!decision.fired) return@map rule
                 if (rule.id in previouslyFiring) {

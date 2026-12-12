@@ -68,7 +68,10 @@ import io.raylytics.justmyweather.resources.alerts_no_alerts_yet_only
 import io.raylytics.justmyweather.resources.alerts_notify
 import io.raylytics.justmyweather.resources.alerts_notify_me_safety_alerts
 import io.raylytics.justmyweather.resources.alerts_official_weather_warnings_come
+import io.raylytics.justmyweather.resources.alerts_resume
 import io.raylytics.justmyweather.resources.alerts_silent_00_00
+import io.raylytics.justmyweather.resources.alerts_snoozed_until
+import io.raylytics.justmyweather.resources.alerts_snoozed_until_tomorrow
 import io.raylytics.justmyweather.resources.alerts_start_end_can
 import io.raylytics.justmyweather.resources.alerts_starts
 import io.raylytics.justmyweather.resources.alerts_these_apply_every_alert
@@ -89,7 +92,10 @@ import io.raylytics.justmyweather.ui.theme.chipBorder
 import io.raylytics.justmyweather.ui.theme.textButtonColors
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 
 /**
  * Personal alerts: the user's own rules about everyday conditions. Quiet by
@@ -123,6 +129,8 @@ fun AlertsScreen(
      * where the system has no such page (iOS, Android before 8), and the row
      * is then not drawn. */
     onChooseSound: (() -> Unit)? = null,
+    /** Ends a rule's snooze (set from its notification). */
+    onResume: (String) -> Unit = {},
 ) {
     // The one piece of feedback this screen gives beyond its own state: a
     // brief "Alert created" at the foot of the screen. The new rule row does
@@ -177,6 +185,7 @@ fun AlertsScreen(
                     RuleRow(
                         rule = rule,
                         onToggle = { onToggle(rule.id) },
+                        onResume = { onResume(rule.id) },
                         onDelete = { onDelete(rule.id) },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -494,6 +503,7 @@ private fun HourGrid(
 private fun RuleRow(
     rule: AlertRule,
     onToggle: () -> Unit,
+    onResume: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Row(
@@ -520,6 +530,7 @@ private fun RuleRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("ruleLimit"),
             )
+            SnoozedLine(rule, onResume)
         }
         TextButton(
             onClick = onDelete,
@@ -530,6 +541,42 @@ private fun RuleRow(
             onCheckedChange = { onToggle() },
             modifier = Modifier.testTag("toggleRule"),
         )
+    }
+}
+
+/**
+ * "Snoozed until 7:00 AM", with a way out, while a snooze chosen on the
+ * rule's notification holds it back. Nothing for a rule that is off or whose
+ * snooze has run out. The clock is read as the row draws, so a snooze that
+ * runs out while the screen is open shows until the list next changes.
+ */
+@Composable
+private fun SnoozedLine(
+    rule: AlertRule,
+    onResume: () -> Unit,
+) {
+    val until = rule.snoozedUntil ?: return
+    val now = Clock.System.now()
+    if (!rule.enabled || !rule.isSnoozedAt(now)) return
+    // The phone's zone, as the snooze itself was set in it (AlertSnoozer).
+    val zone = TimeZone.currentSystemDefault()
+    val time = LocalConventions.current.clock(until, zone)
+    val tomorrow = until.toLocalDateTime(zone).date > now.toLocalDateTime(zone).date
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text =
+                stringResource(
+                    if (tomorrow) Res.string.alerts_snoozed_until_tomorrow else Res.string.alerts_snoozed_until,
+                    time,
+                ),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("ruleSnoozed"),
+        )
+        TextButton(
+            onClick = onResume,
+            modifier = Modifier.testTag("resumeRule"),
+        ) { Text(stringResource(Res.string.alerts_resume)) }
     }
 }
 

@@ -24,9 +24,11 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import kotlin.time.Instant
 
 /**
  * Locks in the scheduling-callback contract the background worker depends on:
@@ -120,6 +122,61 @@ class AlertsViewModelTest {
         assertEquals(0, saved.firedCount)
         assertEquals(FireLimit.times(2), saved.limit) // the limit itself is kept
         assertEquals(1, checks) // re-arming can newly fire → check now
+        collector.cancel()
+    }
+
+    @Test
+    fun `resume ends a snooze and checks at once`() = runTest(dispatcher) {
+        val repository = AlertRulesRepository(FakePreferencesDataStore())
+        val until = Instant.parse("2026-12-13T12:00:00Z")
+        repository.save(
+            listOf(
+                AlertRule("a", temp, Comparison.BELOW, 40.0, snoozedUntil = until),
+                AlertRule("b", temp, Comparison.BELOW, 30.0, snoozedUntil = until),
+            ),
+        )
+        var checks = 0
+        val vm =
+            AlertsViewModel(
+                repository,
+                AlertSettingsRepository(FakePreferencesDataStore()),
+                onRuleActivated = { checks++ },
+            )
+
+        vm.resume("a")
+        advanceUntilIdle()
+
+        val saved = repository.rules.first().associateBy { it.id }
+        assertNull(saved.getValue("a").snoozedUntil)
+        assertEquals(until, saved.getValue("b").snoozedUntil) // only the one resumed
+        assertEquals(1, checks) // it may be firing already → check now
+    }
+
+    @Test
+    fun `switching a rule back on ends its snooze`() = runTest(dispatcher) {
+        val repository = AlertRulesRepository(FakePreferencesDataStore())
+        repository.save(
+            listOf(
+                AlertRule(
+                    "a",
+                    temp,
+                    Comparison.BELOW,
+                    40.0,
+                    enabled = false,
+                    snoozedUntil = Instant.parse("2026-12-13T12:00:00Z"),
+                ),
+            ),
+        )
+        val vm = AlertsViewModel(repository, AlertSettingsRepository(FakePreferencesDataStore()))
+        val collector = launch { vm.rules.collect {} }
+        advanceUntilIdle()
+
+        vm.toggle("a")
+        advanceUntilIdle()
+
+        val saved = repository.rules.first().single()
+        assertTrue(saved.enabled)
+        assertNull(saved.snoozedUntil)
         collector.cancel()
     }
 

@@ -107,6 +107,9 @@
     <string name="alerts_notify_me_safety_alerts">Notify me of safety alerts</string>
     <string name="alerts_official_weather_warnings_come">Official weather warnings come from the US National Weather Service, which doesn't cover this place. Your own alerts above work everywhere.</string>
     <string name="alerts_silent_00_00">Silent %1$s:00–%2$s:00</string>
+    <string name="alerts_resume">Resume</string>
+    <string name="alerts_snoozed_until">Snoozed until %1$s</string>
+    <string name="alerts_snoozed_until_tomorrow">Snoozed until tomorrow, %1$s</string>
     <string name="alerts_start_end_can">Start and end can't be the same hour — that would silence nothing.</string>
     <string name="alerts_starts">Starts</string>
     <string name="alerts_these_apply_every_alert">These apply to every alert above, not just the newest one.</string>
@@ -220,6 +223,8 @@
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_dismiss">Got it</string>
     <string name="whats_new_open_customize">Open Customize Modules</string>
+    <string name="whats_new_0_5_3_snooze_title">Snooze an alert</string>
+    <string name="whats_new_0_5_3_snooze_body">Your alert notifications now have two buttons: Snooze 1 hour, and Until tomorrow morning. If the condition still holds when the snooze ends, you'll hear about it again. Alerts shows what's snoozed, with Resume to end it early.</string>
     <string name="whats_new_0_5_2_tomorrow_title">How tomorrow compares with today</string>
     <string name="whats_new_0_5_2_tomorrow_body">A new Vs. tomorrow module shows tomorrow's forecast high and low, and how far each is from today's. It starts switched off: turn it on in Customize Modules.</string>
     <string name="whats_new_0_5_1_updates_title">Choose how often it updates</string>

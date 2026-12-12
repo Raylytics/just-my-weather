@@ -414,6 +414,7 @@ fun App(
                 events = alertsViewModel.events,
                 backgroundAlerts = backgroundAlerts,
                 onChooseSound = onChooseAlertSound,
+                onResume = alertsViewModel::resume,
             )
         }
     }

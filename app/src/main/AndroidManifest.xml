@@ -53,6 +53,12 @@
             </intent-filter>
         </activity>
 
+        <!-- A personal alert's snooze buttons. Not exported: only this app's
+             own notification PendingIntents may snooze a rule. -->
+        <receiver
+            android:name=".alerts.AlertSnoozeReceiver"
+            android:exported="false" />
+
         <!-- Home screen widgets: one tile of the glance each. The receiver is
              Glance's; the configure activity is ours, opened by the launcher
              on placement and on long-press (see res/xml/weather_widget_info). -->

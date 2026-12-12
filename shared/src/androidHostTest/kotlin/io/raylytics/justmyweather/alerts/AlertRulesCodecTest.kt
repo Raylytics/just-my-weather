@@ -2,7 +2,10 @@ package io.raylytics.justmyweather.alerts
 
 import io.raylytics.justmyweather.view.WeatherField
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import kotlin.time.Instant
 
 class AlertRulesCodecTest {
     private val temp = AlertSubject.Field(WeatherField.TEMPERATURE)
@@ -18,8 +21,23 @@ class AlertRulesCodecTest {
                 AlertRule("d", AlertSubject.PrecipChance, Comparison.ABOVE, 50.0, window = AlertWindow.NEXT_12H),
                 AlertRule("e", temp, Comparison.BELOW, 32.0, limit = FireLimit.ONCE, firedCount = 1, enabled = false),
                 AlertRule("f", temp, Comparison.BELOW, 32.0, limit = FireLimit.times(5), firedCount = 2),
+                AlertRule("g", temp, Comparison.BELOW, 32.0, snoozedUntil = Instant.parse("2026-12-13T12:00:00Z")),
             )
         assertEquals(rules, AlertRulesCodec.decode(AlertRulesCodec.encode(rules)))
+    }
+
+    @Test
+    fun `a rule stored before snooze existed decodes as not snoozed`() {
+        val raw = """[{"id":"a","field":"temperature","comparison":"below","threshold":32.0,"window":"now"}]"""
+        assertNull(AlertRulesCodec.decode(raw).single().snoozedUntil)
+    }
+
+    @Test
+    fun `a rule never snoozed encodes exactly as it did before snooze existed`() {
+        // What PreferencesCompatibilityTest relies on: no new key appears in a
+        // blob until the user actually snoozes something.
+        val encoded = AlertRulesCodec.encode(listOf(AlertRule("a", temp, Comparison.BELOW, 32.0)))
+        assertFalse("snoozed" in encoded, encoded)
     }
 
     @Test

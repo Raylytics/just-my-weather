@@ -66,6 +66,25 @@ class AlertTransitionsTest {
     }
 
     @Test
+    fun `a snoozed rule neither notifies nor stays firing until its snooze runs out`() {
+        // context(): now is 18:00Z. Snoozed until 19:00Z, so still held back.
+        val snoozed = cold.copy(snoozedUntil = Instant.parse("2026-06-24T19:00:00Z"))
+        val outcome =
+            AlertTransitions.compute(listOf(snoozed), context(temp = 35.0), previouslyFiring = setOf("cold"))
+        assertTrue(outcome.toNotify.isEmpty())
+        assertTrue(outcome.nowFiring.isEmpty()) // dropped, so it reminds once the snooze ends
+        assertEquals(listOf(snoozed), outcome.rules) // no firing counted
+    }
+
+    @Test
+    fun `once a snooze has run out a rule still in its condition notifies again`() {
+        val expired = cold.copy(snoozedUntil = Instant.parse("2026-06-24T18:00:00Z")) // ends exactly now
+        val outcome = AlertTransitions.compute(listOf(expired), context(temp = 35.0), previouslyFiring = emptySet())
+        assertEquals(listOf("cold"), outcome.toNotify.map { it.rule.id })
+        assertEquals(setOf("cold"), outcome.nowFiring)
+    }
+
+    @Test
     fun `an unlimited rule returns unchanged apart from its count`() {
         val outcome = AlertTransitions.compute(listOf(cold), context(temp = 35.0), previouslyFiring = emptySet())
         assertEquals(listOf(cold.copy(firedCount = 1)), outcome.rules)
