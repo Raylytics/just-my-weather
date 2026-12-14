@@ -41,6 +41,7 @@ import io.raylytics.justmyweather.resources.profiles_edit_title
 import io.raylytics.justmyweather.resources.profiles_full
 import io.raylytics.justmyweather.resources.profiles_intro
 import io.raylytics.justmyweather.resources.profiles_name
+import io.raylytics.justmyweather.resources.profiles_name_is_target
 import io.raylytics.justmyweather.resources.profiles_name_taken
 import io.raylytics.justmyweather.resources.profiles_none
 import io.raylytics.justmyweather.resources.profiles_rename
@@ -118,10 +119,10 @@ fun ProfilesScreen(
                 state.profiles.forEach { profile ->
                     ProfileRow(
                         profile = profile,
-                        showing = profile.id == state.showingId,
+                        showing = profile.id in state.showingIds,
                         onUse = {
                             // Saved somewhere already: nothing to lose.
-                            if (state.showingId != null) onUse(profile.id) else switchingTo = profile.id
+                            if (state.showingIsSaved) onUse(profile.id) else switchingTo = profile.id
                         },
                         onEdit = { editingId = profile.id },
                     )
@@ -150,6 +151,7 @@ fun ProfilesScreen(
     if (saving) {
         SaveDialog(
             profiles = state.profiles,
+            switchingTo = state.profiles.firstOrNull { it.id == saveThenUse },
             onSave = { name ->
                 onSaveCurrentAs(name, saveThenUse)
                 saving = false
@@ -230,17 +232,21 @@ private fun ProfileRow(
 
 /** "Save current as": a name, and what saving it will do. A name in use
  * replaces that profile (said before the tap); a full list takes only such
- * a replacement. */
+ * a replacement. On the way to [switchingTo] ("Save it first"), that
+ * profile's own name is refused: replacing it with what is showing would
+ * lose the very setup being switched to, and then switch to nothing. */
 @Composable
 private fun SaveDialog(
     profiles: List<CustomizeProfile>,
+    switchingTo: CustomizeProfile?,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
     val holder = CustomizeProfiles.named(profiles, name)
     val full = holder == null && profiles.size >= CustomizeProfiles.MAX
-    val canSave = CustomizeProfiles.cleanName(name).isNotEmpty() && !full
+    val isTarget = holder != null && holder.id == switchingTo?.id
+    val canSave = CustomizeProfiles.cleanName(name).isNotEmpty() && !full && !isTarget
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.profiles_save_title)) },
@@ -256,6 +262,12 @@ private fun SaveDialog(
                     full ->
                         Text(
                             text = stringResource(Res.string.profiles_full, CustomizeProfiles.MAX),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    isTarget ->
+                        Text(
+                            text = stringResource(Res.string.profiles_name_is_target),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )

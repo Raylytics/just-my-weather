@@ -1,6 +1,8 @@
 package io.raylytics.justmyweather.profiles
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import io.raylytics.justmyweather.data.ProfilesRepository
 import io.raylytics.justmyweather.data.ProfilesState
 import io.raylytics.justmyweather.data.ThemeConfigRepository
@@ -8,8 +10,10 @@ import io.raylytics.justmyweather.data.ViewConfigRepository
 import io.raylytics.justmyweather.view.AccentChoice
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ThemeConfig
+import io.raylytics.justmyweather.view.ThemeConfigCodec
 import io.raylytics.justmyweather.view.ThemeMood
 import io.raylytics.justmyweather.view.ViewConfig
+import io.raylytics.justmyweather.view.ViewConfigCodec
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -21,7 +25,6 @@ import kotlinx.serialization.json.jsonPrimitive
 import okio.Path.Companion.toOkioPath
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -100,13 +103,41 @@ class ProfilesTest {
     }
 
     @Test
-    fun `showing is the profile that holds both the layout and the look`() {
-        val list = listOf(profile("a", "Calm"), profile("b", "Sunny dark", sunny, dark))
-        assertEquals("b", CustomizeProfiles.showing(list, sunny, dark)?.id)
-        assertNull(CustomizeProfiles.showing(list, sunny, ThemeConfig.DEFAULT)) // layout alone isn't enough
+    fun `showing is every profile that holds both the layout and the look`() {
+        val list = listOf(profile("a", "Calm"), profile("b", "Sunny dark", sunny, dark), profile("c", "Trip"))
+        assertEquals(listOf("b"), CustomizeProfiles.showing(list, sunny, dark).map { it.id })
+        assertTrue(CustomizeProfiles.showing(list, sunny, ThemeConfig.DEFAULT).isEmpty()) // layout alone isn't enough
+        // The same setup under two names: both are showing, so neither offers
+        // a Use that would change nothing.
+        assertEquals(listOf("a", "c"), CustomizeProfiles.showing(list, calm, ThemeConfig.DEFAULT).map { it.id })
     }
 
     // ── The codec ────────────────────────────────────────────────────────
+
+    /**
+     * The stored format, written out by hand: what 0.5.3, the first build
+     * with profiles, writes under "customize_profiles". The round trip below
+     * cannot catch a renamed field or a changed nesting, since it encodes and
+     * decodes with the same code; this can. Until a settings fixture holds
+     * profiles (PreferencesCompatibilityTest), this is what stands for it.
+     */
+    @Test
+    fun `reads the stored format as first shipped`() {
+        val stored =
+            """[{"id":"7f3c","name":"Winter","view":{"items":[{"key":"temperature","visible":true},""" +
+                """{"key":"sun","visible":true},{"key":"forecast","visible":false}]},""" +
+                """"theme":{"mood":"dark","accent":"sky"}}]"""
+        val winter = ProfilesCodec.decode(stored).single()
+        assertEquals("7f3c", winter.id)
+        assertEquals("Winter", winter.name)
+        assertTrue(winter.view.shows(ModuleKey.Sun))
+        assertFalse(winter.view.shows(ModuleKey.Forecast))
+        assertEquals(dark, winter.theme)
+        assertEquals("customize_profiles", ProfilesRepository.KEY.name)
+        // And it is still written that way: the same four fields, in order.
+        val entry = Json.parseToJsonElement(ProfilesCodec.encode(listOf(winter))).jsonArray.single().jsonObject
+        assertEquals(listOf("id", "name", "view", "theme"), entry.keys.toList())
+    }
 
     @Test
     fun `round-trips a profile list`() {
@@ -133,6 +164,22 @@ class ProfilesTest {
     }
 
     @Test
+    fun `a view the layout codec cannot read drops the entry, rather than passing the default off as it`() {
+        val good = ProfilesCodec.encode(listOf(profile("a", "Calm")))
+        val raw =
+            good.removeSuffix("]") +
+                """,{"id":"e","name":"Empty","view":{}},{"id":"f","name":"Wrong type","view":{"items":"x"}},""" +
+                """{"id":"g","name":"Unknown modules","view":{"items":[{"key":"radar","visible":true}]}}]"""
+        assertEquals(listOf(profile("a", "Calm")), ProfilesCodec.decode(raw))
+    }
+
+    @Test
+    fun `a repeated id keeps the first profile`() {
+        val raw = ProfilesCodec.encode(listOf(profile("a", "Calm"), profile("a", "Copy", sunny, dark)))
+        assertEquals(listOf(profile("a", "Calm")), ProfilesCodec.decode(raw))
+    }
+
+    @Test
     fun `unknown keys are ignored and a missing theme is the default look`() {
         val encoded = ProfilesCodec.encode(listOf(profile("a", "Calm", sunny, dark)))
         val raw =
@@ -146,9 +193,14 @@ class ProfilesTest {
     fun `layout and look are stored as the live codecs write them`() {
         // Nested objects, not strings: what the settings-survival test leans
         // on to set aside modules added to the catalog since.
-        val encoded = ProfilesCodec.encode(listOf(profile("a", "Calm")))
-        assertTrue(encoded.contains("\"view\":{"), encoded)
-        assertTrue(encoded.contains("\"theme\":{"), encoded)
+        val entry =
+            Json
+                .parseToJsonElement(ProfilesCodec.encode(listOf(profile("a", "Sunny dark", sunny, dark))))
+                .jsonArray
+                .single()
+                .jsonObject
+        assertEquals(Json.parseToJsonElement(ViewConfigCodec.encode(sunny)), entry["view"])
+        assertEquals(Json.parseToJsonElement(ThemeConfigCodec.encode(dark)), entry["theme"])
     }
 
     @Test
@@ -156,8 +208,11 @@ class ProfilesTest {
         // As for the live layout: a profile from an older build lacks the
         // newer module, and reading it must neither drop the profile nor show
         // the module unasked.
+        // Not the default layout: that is also what an unreadable view used to
+        // become, so only a profile of the user's own can tell the two apart.
+        val saved = profile("a", "Sunny dark", sunny, dark)
         val newest = ViewConfig.DEFAULT.items.last().module
-        val entry = Json.parseToJsonElement(ProfilesCodec.encode(listOf(profile("a", "Calm")))).jsonArray.single()
+        val entry = Json.parseToJsonElement(ProfilesCodec.encode(listOf(saved))).jsonArray.single()
         val view = entry.jsonObject.getValue("view").jsonObject
         val items = view.getValue("items").jsonArray
         val olderItems = JsonArray(items.filterNot { it.jsonObject["key"]?.jsonPrimitive?.content == newest.key })
@@ -166,7 +221,8 @@ class ProfilesTest {
         assertFalse(stored.contains("\"key\":\"${newest.key}\""), stored)
         val decoded = ProfilesCodec.decode(stored).single()
         assertFalse(decoded.view.shows(newest))
-        assertTrue(decoded.view.items.any { it.module == newest })
+        // Back hidden in its place, so the profile is exactly what was saved.
+        assertEquals(saved, decoded)
     }
 
     @Test
@@ -178,6 +234,7 @@ class ProfilesTest {
     // ── The repository ───────────────────────────────────────────────────
 
     private class Stores(
+        val store: DataStore<Preferences>,
         val profiles: ProfilesRepository,
         val view: ViewConfigRepository,
         val theme: ThemeConfigRepository,
@@ -189,6 +246,7 @@ class ProfilesTest {
                 produceFile = { File(dir, "settings.preferences_pb").toOkioPath() },
             )
         return Stores(
+            store,
             ProfilesRepository(store, newId = ::nextId),
             ViewConfigRepository(store),
             ThemeConfigRepository(store),
@@ -209,16 +267,16 @@ class ProfilesTest {
             s.view.save(sunny)
             s.theme.save(dark)
             assertEquals(SaveResult.SAVED, s.profiles.saveCurrentAs("Sunny dark"))
-            assertEquals("p1", s.profiles.state.first().showingId)
+            assertEquals(setOf("p1"), s.profiles.state.first().showingIds)
 
             s.view.save(calm)
             s.theme.save(ThemeConfig.DEFAULT)
-            assertNull(s.profiles.state.first().showingId) // unsaved now: switching would lose it
+            assertFalse(s.profiles.state.first().showingIsSaved) // unsaved now: switching would lose it
 
             assertTrue(s.profiles.use("p1"))
             assertEquals(sunny, s.view.config.first())
             assertEquals(dark, s.theme.config.first())
-            assertEquals("p1", s.profiles.state.first().showingId)
+            assertEquals(setOf("p1"), s.profiles.state.first().showingIds)
         }
 
     @Test
@@ -242,5 +300,48 @@ class ProfilesTest {
             s.profiles.delete("p1")
             assertEquals(ProfilesState(), s.profiles.state.first())
             assertEquals(sunny, s.view.config.first()) // what was showing stays
+            // The last one gone leaves no key behind, as on a fresh install.
+            assertFalse(s.store.data.first().contains(ProfilesRepository.KEY))
+        }
+
+    @Test
+    fun `saving under a name in use brings that profile up to date in the store`() =
+        runTest {
+            val s = stores()
+            s.profiles.saveCurrentAs("Home")
+            s.view.save(sunny)
+            s.theme.save(dark)
+            assertEquals(SaveResult.REPLACED, s.profiles.saveCurrentAs("home"))
+            assertEquals(listOf(profile("p1", "home", sunny, dark)), s.profiles.state.first().profiles)
+        }
+
+    @Test
+    fun `saving the same setup under a second name shows both as showing`() =
+        runTest {
+            val s = stores()
+            s.profiles.saveCurrentAs("Home")
+            s.profiles.saveCurrentAs("Trip")
+            assertEquals(setOf("p1", "p2"), s.profiles.state.first().showingIds)
+        }
+
+    @Test
+    fun `saving on an install that never customized writes the live setup too`() =
+        runTest {
+            // No live keys: the glance draws the defaults. Written with the
+            // profile, so the two are read alike by every later build.
+            val s = stores()
+            s.profiles.saveCurrentAs("Calm")
+            val prefs = s.store.data.first()
+            assertEquals(ViewConfigCodec.encode(calm), prefs[ViewConfigRepository.KEY])
+            assertEquals(ThemeConfigCodec.encode(ThemeConfig.DEFAULT), prefs[ThemeConfigRepository.KEY])
+            assertEquals(setOf("p1"), s.profiles.state.first().showingIds)
+        }
+
+    @Test
+    fun `a refused save writes nothing at all`() =
+        runTest {
+            val s = stores()
+            assertEquals(SaveResult.BLANK_NAME, s.profiles.saveCurrentAs("  "))
+            assertTrue(s.store.data.first().asMap().isEmpty())
         }
 }

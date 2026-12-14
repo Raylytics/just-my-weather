@@ -187,7 +187,7 @@
     <string name="settings_profiles_none">None saved</string>
     <string name="settings_profiles_count">%1$d saved</string>
     <string name="profiles_title">Profiles</string>
-    <string name="profiles_intro">A profile is a saved setup: the modules, their order and sizes, the Glance options and the look. Switch between them here. Customize Modules changes whichever one is showing.</string>
+    <string name="profiles_intro">A profile is a saved setup: the modules, their order and sizes, the Glance options and the look. Switch between them here. A change made in Customize Modules is not saved to a profile until you save it again under that profile's name.</string>
     <string name="profiles_none">No profiles yet.</string>
     <string name="profiles_showing_now">Showing now</string>
     <string name="profiles_use">Use</string>
@@ -200,6 +200,7 @@
     <string name="profiles_replace">Replace</string>
     <string name="profiles_replaces_named">Replaces the profile already named “%1$s”.</string>
     <string name="profiles_name_taken">Another profile already has that name.</string>
+    <string name="profiles_name_is_target">That's the profile you're switching to. Give this one another name.</string>
     <string name="profiles_rename">Rename</string>
     <string name="profiles_delete">Delete</string>
     <string name="profiles_delete_title">Delete %1$s?</string>

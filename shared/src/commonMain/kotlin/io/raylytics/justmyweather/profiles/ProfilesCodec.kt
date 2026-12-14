@@ -23,8 +23,11 @@ import kotlinx.serialization.json.decodeFromJsonElement
  * dropped, by the same codec.
  *
  * Never throws, and damage stays local: a whole value that won't parse is
- * no profiles; one entry without an id, a name or a view is dropped and the
- * rest kept; a missing theme is the default look.
+ * no profiles; one entry without an id, a name or a readable view is dropped
+ * and the rest kept; a missing theme is the default look. A view is
+ * unreadable where the live codec would fall back to the default layout
+ * ([ViewConfigCodec.decodeOrNull]): kept, that default would pass for the
+ * layout the user saved under the name, and the next save would make it so.
  */
 object ProfilesCodec {
     @Serializable
@@ -55,14 +58,14 @@ object ProfilesCodec {
         return entries
             .mapNotNull { entry ->
                 val stored = runCatching { json.decodeFromJsonElement<StoredProfile>(entry) }.getOrNull()
-                val view = stored?.view as? JsonObject
+                val view = (stored?.view as? JsonObject)?.let { ViewConfigCodec.decodeOrNull(it.toString()) }
                 if (stored == null || stored.id.isBlank() || stored.name.isBlank() || view == null) {
                     return@mapNotNull null
                 }
                 CustomizeProfile(
                     id = stored.id,
                     name = stored.name,
-                    view = ViewConfigCodec.decode(view.toString()),
+                    view = view,
                     theme = ThemeConfigCodec.decode(stored.theme?.toString()),
                 )
             }.distinctBy { it.id }

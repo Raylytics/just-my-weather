@@ -176,8 +176,10 @@ the fields 0.4.0 and 0.4.1 added, and `0.4.1-02-alert-rule` is the one
 holding a real alert rule), and from 0.5.1 (`0.5.1-upgrade-check`, added
 for 0.5.2's vs. tomorrow module: a glance with Vs. yesterday on it at one
 cell, an alert rule, quiet hours and the day-range record). Known gaps
-(just-my-weather-rtu): Android widget configs have no fixture; the upgrade
-check is manual.
+(just-my-weather-rtu): Android widget configs have no fixture; saved
+profiles (`customize_profiles`, first written by 0.5.3) have none until a
+fixture is captured from a build that wrote them (with `16-profiles`); the
+upgrade check is manual.
 
 ## Release confirmation gate (agents)
 

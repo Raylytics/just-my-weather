@@ -69,12 +69,14 @@ object CustomizeProfiles {
         return profiles.firstOrNull { it.name.equals(clean, ignoreCase = true) }
     }
 
-    /** The profile that holds the setup showing now, if any. */
+    /** The profiles that hold the setup showing now: none when it is saved
+     * nowhere, and more than one when the same setup was saved under two
+     * names (as it is right after "Save current as" a second name). */
     fun showing(
         profiles: List<CustomizeProfile>,
         view: ViewConfig,
         theme: ThemeConfig,
-    ): CustomizeProfile? = profiles.firstOrNull { it.holds(view, theme) }
+    ): List<CustomizeProfile> = profiles.filter { it.holds(view, theme) }
 
     /**
      * Save [view] and [theme] as [name]. A name already in use is replaced in

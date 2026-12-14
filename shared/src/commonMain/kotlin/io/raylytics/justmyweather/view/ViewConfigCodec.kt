@@ -118,8 +118,16 @@ object ViewConfigCodec {
 
     /** Decode stored JSON, or the [ViewConfig.DEFAULT] on absent/corrupt data —
      * a broken preference must never crash the home view. */
-    fun decode(raw: String?): ViewConfig {
-        if (raw.isNullOrBlank()) return ViewConfig.DEFAULT
+    fun decode(raw: String?): ViewConfig = decodeOrNull(raw) ?: ViewConfig.DEFAULT
+
+    /**
+     * As [decode], but null wherever decode falls back to the default:
+     * nothing stored, JSON of neither shape, or no module this build knows.
+     * For a copy of a layout kept apart from the live one (a saved profile),
+     * where the default would pass for something the user saved.
+     */
+    fun decodeOrNull(raw: String?): ViewConfig? {
+        if (raw.isNullOrBlank()) return null
         // Current shape: an object with density + mode + daily options + items.
         runCatching { json.decodeFromString<StoredConfig>(raw) }.getOrNull()?.let {
             return build(it)
@@ -128,13 +136,13 @@ object ViewConfigCodec {
         runCatching { json.decodeFromString<List<StoredSetting>>(raw) }.getOrNull()?.let {
             return build(StoredConfig(items = it))
         }
-        return ViewConfig.DEFAULT
+        return null
     }
 
     // Named property reads only — positional destructuring would silently
     // rebind keys if StoredConfig's field order ever changes, and the codec's
     // fall-back-to-default resilience would mask the corruption.
-    private fun build(stored: StoredConfig): ViewConfig {
+    private fun build(stored: StoredConfig): ViewConfig? {
         val settings =
             stored.items.mapNotNull { s ->
                 ModuleKey.byKey(s.key)?.let { module ->
@@ -148,8 +156,8 @@ object ViewConfigCodec {
         // foreign JSON object (`{}`, `{"version":2}`) that `ignoreUnknownKeys`
         // happily accepts, or all-unknown module keys. normalize(emptyList) would
         // yield an all-hidden glance (hero "—", no rows), which is worse than the
-        // documented contract; fall back to DEFAULT instead.
-        if (settings.isEmpty()) return ViewConfig.DEFAULT
+        // documented contract; decode falls back to DEFAULT instead.
+        if (settings.isEmpty()) return null
         val density = Density.byKey(stored.density) ?: Density.DEFAULT
         val bannerPosition = AlertBannerPosition.byKey(stored.alertBannerPosition) ?: AlertBannerPosition.DEFAULT
         val (showForecast, forecastMode) = stored.forecastChoice()

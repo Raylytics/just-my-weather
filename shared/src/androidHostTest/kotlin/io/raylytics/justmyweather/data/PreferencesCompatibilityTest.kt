@@ -68,6 +68,12 @@ import java.io.File
  *      files/datastore/settings.preferences_pb > resources/prefs/<ver>-01-customize.preferences_pb`
  *  4. Add the name to both @ValueSource lists below, and say in the commit
  *     which build and flow wrote it.
+ *
+ * No fixture holds saved profiles ("customize_profiles") yet: 0.5.3 is the
+ * first build to write them, so its map entry below checks nothing until a
+ * fixture captured from 0.5.3 or later with `.maestro/16-profiles.yaml`
+ * joins the lists. Until then ProfilesTest's "reads the stored format as
+ * first shipped" stands in for it.
  */
 class PreferencesCompatibilityTest {
     /**

@@ -15,12 +15,16 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
-/** The profile list, and which one holds what is showing now (null: none
- * does, so switching away would lose it). */
+/** The profile list, and which profiles hold what is showing now: every
+ * one that does, since two can hold the same setup. Empty means none does,
+ * so switching away would lose it. */
 data class ProfilesState(
     val profiles: List<CustomizeProfile> = emptyList(),
-    val showingId: String? = null,
-)
+    val showingIds: Set<String> = emptySet(),
+) {
+    /** Whether what is showing now is saved in some profile. */
+    val showingIsSaved: Boolean get() = showingIds.isNotEmpty()
+}
 
 /**
  * Saved Customize profiles (just-my-weather-juj.1), one value under
@@ -45,23 +49,34 @@ class ProfilesRepository(
                     ViewConfigCodec.decode(prefs[ViewConfigRepository.KEY]),
                     ThemeConfigCodec.decode(prefs[ThemeConfigRepository.KEY]),
                 )
-            ProfilesState(profiles, showing?.id)
+            ProfilesState(profiles, showing.mapTo(mutableSetOf()) { it.id })
         }
 
-    /** Save the setup showing now as [name] (CustomizeProfiles.saveAs). */
+    /**
+     * Save the setup showing now as [name] (CustomizeProfiles.saveAs).
+     *
+     * The live keys are written back in the same edit, as this build reads
+     * them, so the live setup and its saved copy are the same bytes and age
+     * alike. Without that they drift apart on a later update while nobody
+     * changes anything: an install that never customized has no live keys,
+     * and an absent key reads as each build's own default, where the copy
+     * gains a newer module at the end; a live layout from an older build
+     * gains its missing modules in another order than the copy does. The
+     * profile would then stop reading "Showing now", and switching would ask
+     * about a setup that is saved.
+     */
     suspend fun saveCurrentAs(name: String): SaveResult {
         var result = SaveResult.BLANK_NAME
         dataStore.edit { prefs ->
-            val (next, outcome) =
-                CustomizeProfiles.saveAs(
-                    ProfilesCodec.decode(prefs[KEY]),
-                    name,
-                    ViewConfigCodec.decode(prefs[ViewConfigRepository.KEY]),
-                    ThemeConfigCodec.decode(prefs[ThemeConfigRepository.KEY]),
-                    newId,
-                )
+            val view = ViewConfigCodec.decode(prefs[ViewConfigRepository.KEY])
+            val theme = ThemeConfigCodec.decode(prefs[ThemeConfigRepository.KEY])
+            val (next, outcome) = CustomizeProfiles.saveAs(ProfilesCodec.decode(prefs[KEY]), name, view, theme, newId)
             result = outcome
-            if (outcome == SaveResult.SAVED || outcome == SaveResult.REPLACED) prefs[KEY] = ProfilesCodec.encode(next)
+            if (outcome == SaveResult.SAVED || outcome == SaveResult.REPLACED) {
+                prefs[KEY] = ProfilesCodec.encode(next)
+                prefs[ViewConfigRepository.KEY] = ViewConfigCodec.encode(view)
+                prefs[ThemeConfigRepository.KEY] = ThemeConfigCodec.encode(theme)
+            }
         }
         return result
     }
