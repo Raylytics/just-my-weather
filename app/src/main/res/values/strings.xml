@@ -5,7 +5,7 @@
     <string name="app_name" translatable="false">Just My Weather</string>
 
     <!-- Support inbox for in-app feedback / bug reports (Raylytics standard). -->
-    <string name="support_email" translatable="false">dev@raylytics.io</string>
+    <string name="support_email" translatable="false">evan@raylytics.io</string>
 
     <!-- Home screen widget: the picker's name and description, and the
          Android 12+ layout preview's sample content. -->

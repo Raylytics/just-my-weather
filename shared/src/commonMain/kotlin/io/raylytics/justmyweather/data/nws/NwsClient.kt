@@ -219,7 +219,7 @@ class NwsClient(
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.weather.gov"
-        const val DEFAULT_USER_AGENT = "just-my-weather (dev@raylytics.io)"
+        const val DEFAULT_USER_AGENT = "just-my-weather (evan@raylytics.io)"
         private const val RETRY_CAP_SECONDS = 5.0
 
         val defaultJson = Json { ignoreUnknownKeys = true }

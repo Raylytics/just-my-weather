@@ -91,7 +91,7 @@ CMP gates Appodeal mediation. The resubmission is build 4, version 0.4.2.
 | 6.3 | Crash-free rate (Xcode Organizer > Crashes, or ASC > Analytics) | Xcode / ASC | no new crash group from `Appodeal`, `APD*`, `InMobiCMP` |
 | 6.4 | Consent rates in the InMobi portal: TCF accept/reject split, US opt-out count | InMobi CMP portal > Reports | any non-zero EEA traffic proves the TCF path ran in the field |
 | 6.5 | App Store Connect mail: privacy-manifest warnings on the build, export-compliance questions | mail | none |
-| 6.6 | Support mail (dev@raylytics.io): "ads after buying", "can't restore", consent form stuck | mail | none; each becomes a bd issue |
+| 6.6 | Support mail (evan@raylytics.io): "ads after buying", "can't restore", consent form stuck | mail | none; each becomes a bd issue |
 | 6.7 | Afterwards: close `just-my-weather-hnz`, `nyt.10`, the `nyt` epic; update bd memory `jmw-launch`; fix `docs/PARITY.md` "has not shipped" (a12) and `CLAUDE.md`'s "iOS app has not shipped yet" | Agent | |
 
 ## Appendix: archive inspection commands

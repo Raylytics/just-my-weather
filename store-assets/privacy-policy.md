@@ -199,7 +199,7 @@ nothing if Gadgetbridge is not installed.
 App settings has "Report a bug", and the foot of Customize offers to submit an
 idea. Either one opens a form in the app. Nothing leaves your phone until you
 tap "Email bug report" or "Email idea", and even then the app only hands a
-drafted email to your own email app, addressed to dev@raylytics.io, for you to
+drafted email to your own email app, addressed to evan@raylytics.io, for you to
 review and send yourself. The app never sends it on its own.
 
 - **A bug report** includes what you write, plus a diagnostics block shown on
@@ -271,5 +271,5 @@ with a new "Last updated" date.
 ## Contact
 
 Just My Weather is published by Raylytics, LLC. Questions about this policy or
-how the app handles data: [dev@raylytics.io](mailto:dev@raylytics.io). This is
+how the app handles data: [evan@raylytics.io](mailto:evan@raylytics.io). This is
 the same address the app's support entry uses.
