@@ -35,6 +35,10 @@ object AlertRulesCodec {
         // default, and a default is never written, so a rule that was never
         // snoozed stores exactly the bytes it did before snooze existed.
         @SerialName("snoozed") val snoozedUntil: Long? = null,
+        // The AlertSound key. Defaulted to the phone's sound, which is never
+        // written, so a rule on it stores the bytes it did before sounds
+        // existed, and an older rule reads as what it always did.
+        val sound: String = AlertSound.SYSTEM_DEFAULT.key,
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -52,6 +56,7 @@ object AlertRulesCodec {
                     it.limit.stored,
                     it.firedCount,
                     it.snoozedUntil?.toEpochMilliseconds(),
+                    it.sound.key,
                 )
             },
         )
@@ -63,7 +68,9 @@ object AlertRulesCodec {
         return stored.mapNotNull { s ->
             val subject = AlertSubject.byKey(s.subject) ?: return@mapNotNull null
             val comparison = Comparison.byKey(s.comparison) ?: return@mapNotNull null
-            // An unknown window key falls back to NOW rather than dropping the rule.
+            // An unknown window key falls back to NOW rather than dropping the
+            // rule, and an unknown sound (one a later build added) to the
+            // phone's sound: an alert that still sounds beats a lost rule.
             val window = AlertWindow.byKey(s.window) ?: AlertWindow.NOW
             AlertRule(
                 s.id,
@@ -75,6 +82,7 @@ object AlertRulesCodec {
                 FireLimit.fromStored(s.limit),
                 s.fired.coerceAtLeast(0),
                 s.snoozedUntil?.let(Instant::fromEpochMilliseconds),
+                AlertSound.byKey(s.sound) ?: AlertSound.SYSTEM_DEFAULT,
             )
         }
     }

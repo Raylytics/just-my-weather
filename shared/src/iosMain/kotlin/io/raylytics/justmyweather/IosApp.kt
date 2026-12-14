@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import io.raylytics.justmyweather.alerts.AlertCheck
 import io.raylytics.justmyweather.alerts.AlertScheduling
 import io.raylytics.justmyweather.alerts.BackgroundAlerts
+import io.raylytics.justmyweather.alerts.IosAlertSoundPreview
 import io.raylytics.justmyweather.alerts.SnoozeChoice
 import io.raylytics.justmyweather.billing.AppStoreProducts
 import io.raylytics.justmyweather.billing.BillingEvent
@@ -196,6 +197,8 @@ class IosApp(private val platform: IosPlatform) {
         scope.launch { completion(graph.alertCheck.run() == AlertCheck.Outcome.DONE) }
     }
 
+    private val soundPreview = IosAlertSoundPreview()
+
     /** The whole UI, for the host's window. */
     fun mainViewController(): UIViewController =
         ComposeUIViewController {
@@ -214,6 +217,7 @@ class IosApp(private val platform: IosPlatform) {
                 adBanner = { Banner(platform) },
                 support = platform.support,
                 backgroundAlerts = backgroundAlerts,
+                onPreviewAlertSound = soundPreview::play,
             )
         }
 

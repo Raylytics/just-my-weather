@@ -22,6 +22,8 @@ class AlertRulesCodecTest {
                 AlertRule("e", temp, Comparison.BELOW, 32.0, limit = FireLimit.ONCE, firedCount = 1, enabled = false),
                 AlertRule("f", temp, Comparison.BELOW, 32.0, limit = FireLimit.times(5), firedCount = 2),
                 AlertRule("g", temp, Comparison.BELOW, 32.0, snoozedUntil = Instant.parse("2026-12-13T12:00:00Z")),
+                AlertRule("h", temp, Comparison.BELOW, 32.0, sound = AlertSound.CHIME),
+                AlertRule("i", wind, Comparison.ABOVE, 20.0, sound = AlertSound.SILENT),
             )
         assertEquals(rules, AlertRulesCodec.decode(AlertRulesCodec.encode(rules)))
     }
@@ -38,6 +40,35 @@ class AlertRulesCodecTest {
         // blob until the user actually snoozes something.
         val encoded = AlertRulesCodec.encode(listOf(AlertRule("a", temp, Comparison.BELOW, 32.0)))
         assertFalse("snoozed" in encoded, encoded)
+    }
+
+    @Test
+    fun `a rule stored before sounds existed decodes to the phone's sound`() {
+        val raw = """[{"id":"a","field":"temperature","comparison":"below","threshold":32.0,"window":"now"}]"""
+        assertEquals(AlertSound.SYSTEM_DEFAULT, AlertRulesCodec.decode(raw).single().sound)
+    }
+
+    @Test
+    fun `a rule on the phone's sound encodes exactly as it did before sounds existed`() {
+        val encoded = AlertRulesCodec.encode(listOf(AlertRule("a", temp, Comparison.BELOW, 32.0)))
+        assertFalse("sound" in encoded, encoded)
+    }
+
+    @Test
+    fun `a sound this build does not know falls back to the phone's sound, keeping the rule`() {
+        // A later build's sound, read by this one (a downgrade, or a backup
+        // restored onto an older install): the alert still sounds.
+        val raw = """[{"id":"a","field":"temperature","comparison":"below","threshold":32.0,"sound":"harp"}]"""
+        val rule = AlertRulesCodec.decode(raw).single()
+        assertEquals(AlertSound.SYSTEM_DEFAULT, rule.sound)
+        assertEquals(32.0, rule.threshold)
+    }
+
+    @Test
+    fun `sound keys are stable`() {
+        // Stored in users' rules: renaming one would silently reset theirs.
+        assertEquals(listOf("default", "silent", "chime"), AlertSound.entries.map { it.key })
+        assertEquals(AlertSound.CHIME, AlertSound.byKey("chime"))
     }
 
     @Test

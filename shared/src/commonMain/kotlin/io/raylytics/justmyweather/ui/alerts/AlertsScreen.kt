@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +23,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -48,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.raylytics.justmyweather.alerts.AlertRule
 import io.raylytics.justmyweather.alerts.AlertSettings
+import io.raylytics.justmyweather.alerts.AlertSound
 import io.raylytics.justmyweather.alerts.AlertSubject
 import io.raylytics.justmyweather.alerts.AlertWindow
 import io.raylytics.justmyweather.alerts.BackgroundAlerts
@@ -72,6 +77,17 @@ import io.raylytics.justmyweather.resources.alerts_resume
 import io.raylytics.justmyweather.resources.alerts_silent_00_00
 import io.raylytics.justmyweather.resources.alerts_snoozed_until
 import io.raylytics.justmyweather.resources.alerts_snoozed_until_tomorrow
+import io.raylytics.justmyweather.resources.alerts_sound_chime
+import io.raylytics.justmyweather.resources.alerts_sound_chime_detail
+import io.raylytics.justmyweather.resources.alerts_sound_default
+import io.raylytics.justmyweather.resources.alerts_sound_default_detail
+import io.raylytics.justmyweather.resources.alerts_sound_default_set_below
+import io.raylytics.justmyweather.resources.alerts_sound_line
+import io.raylytics.justmyweather.resources.alerts_sound_play
+import io.raylytics.justmyweather.resources.alerts_sound_quiet_hours
+import io.raylytics.justmyweather.resources.alerts_sound_silent
+import io.raylytics.justmyweather.resources.alerts_sound_silent_detail
+import io.raylytics.justmyweather.resources.alerts_sound_title
 import io.raylytics.justmyweather.resources.alerts_start_end_can
 import io.raylytics.justmyweather.resources.alerts_starts
 import io.raylytics.justmyweather.resources.alerts_these_apply_every_alert
@@ -131,6 +147,11 @@ fun AlertsScreen(
     onChooseSound: (() -> Unit)? = null,
     /** Ends a rule's snooze (set from its notification). */
     onResume: (String) -> Unit = {},
+    /** Sets the sound a rule's notification makes. */
+    onSetSound: (String, AlertSound) -> Unit = { _, _ -> },
+    /** Plays a sound the app ships, once, for the sound picker's Play
+     * button. Null where the host cannot, and Play is then not offered. */
+    onPreviewSound: ((AlertSound) -> Unit)? = null,
 ) {
     // The one piece of feedback this screen gives beyond its own state: a
     // brief "Alert created" at the foot of the screen. The new rule row does
@@ -138,6 +159,9 @@ fun AlertsScreen(
     // in, so on any phone it lands off-screen and the tap looks like a no-op.
     val snackbar = remember { SnackbarHostState() }
     val alertCreated = stringResource(Res.string.alerts_alert_created)
+    // The rule whose sound is being chosen, by id: the list can change under
+    // the dialog (the worker writes it too), and an id still finds the rule.
+    var choosingSoundFor by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(events) {
         events.collect { event ->
             when (event) {
@@ -186,10 +210,26 @@ fun AlertsScreen(
                         rule = rule,
                         onToggle = { onToggle(rule.id) },
                         onResume = { onResume(rule.id) },
+                        onChooseSound = { choosingSoundFor = rule.id },
                         onDelete = { onDelete(rule.id) },
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                 }
+            }
+            rules.firstOrNull { it.id == choosingSoundFor }?.let { rule ->
+                SoundDialog(
+                    current = rule.sound,
+                    // Where the "Alert sound" row exists, the default sound
+                    // is whatever the user set there, and the picker says so.
+                    defaultIsSetBelow = onChooseSound != null,
+                    quietHoursOn = settings.quietHoursEnabled,
+                    onPreview = onPreviewSound,
+                    onDismiss = { choosingSoundFor = null },
+                    onSave = { sound ->
+                        onSetSound(rule.id, sound)
+                        choosingSoundFor = null
+                    },
+                )
             }
 
             AddRuleForm(onAdd = onAdd, chanceOfRainAvailable = officialAlertsHere != false)
@@ -504,6 +544,7 @@ private fun RuleRow(
     rule: AlertRule,
     onToggle: () -> Unit,
     onResume: () -> Unit,
+    onChooseSound: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Row(
@@ -530,6 +571,19 @@ private fun RuleRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag("ruleLimit"),
             )
+            // The sound, as a button: the one way to change it, for a new
+            // rule and for every rule made before sounds existed.
+            TextButton(
+                onClick = onChooseSound,
+                contentPadding = PaddingValues(0.dp),
+                colors = textButtonColors(),
+                modifier = Modifier.testTag("ruleSound"),
+            ) {
+                Text(
+                    text = stringResource(Res.string.alerts_sound_line, soundName(rule.sound)),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
             SnoozedLine(rule, onResume)
         }
         TextButton(
@@ -579,6 +633,113 @@ private fun SnoozedLine(
         ) { Text(stringResource(Res.string.alerts_resume)) }
     }
 }
+
+/**
+ * Chooses one rule's sound. Play sounds a bundled sound as the alert would;
+ * nothing changes until Save. Said here because it surprises: during quiet
+ * hours every alert arrives silently, whatever its sound.
+ */
+@Composable
+private fun SoundDialog(
+    current: AlertSound,
+    defaultIsSetBelow: Boolean,
+    quietHoursOn: Boolean,
+    onPreview: ((AlertSound) -> Unit)?,
+    onDismiss: () -> Unit,
+    onSave: (AlertSound) -> Unit,
+) {
+    // Saved by key: a plain string survives on both platforms.
+    var chosenKey by rememberSaveable { mutableStateOf(current.key) }
+    val chosen = AlertSound.byKey(chosenKey) ?: current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.alerts_sound_title)) },
+        text = {
+            // Its own window, so its testTags need exposing again (as in
+            // QuietWindowDialog).
+            Column(modifier = Modifier.selectableGroup().exposeTestTags()) {
+                AlertSound.entries.forEach { sound ->
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = sound == chosen,
+                                    role = Role.RadioButton,
+                                    onClick = { chosenKey = sound.key },
+                                ).padding(vertical = 4.dp)
+                                .testTag("sound_${sound.key}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = sound == chosen, onClick = null)
+                        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(soundName(sound), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                text = soundDetail(sound, defaultIsSetBelow),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (sound.isBundled && onPreview != null) {
+                            TextButton(
+                                onClick = { onPreview(sound) },
+                                colors = textButtonColors(),
+                                modifier = Modifier.testTag("play_${sound.key}"),
+                            ) { Text(stringResource(Res.string.alerts_sound_play)) }
+                        }
+                    }
+                }
+                if (quietHoursOn) {
+                    Text(
+                        text = stringResource(Res.string.alerts_sound_quiet_hours),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(chosen) },
+                colors = textButtonColors(),
+                modifier =
+                    Modifier
+                        .exposeTestTags()
+                        .testTag("saveSound"),
+            ) { Text(stringResource(Res.string.common_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.common_cancel)) } },
+    )
+}
+
+@Composable
+private fun soundName(sound: AlertSound): String =
+    stringResource(
+        when (sound) {
+            AlertSound.SYSTEM_DEFAULT -> Res.string.alerts_sound_default
+            AlertSound.SILENT -> Res.string.alerts_sound_silent
+            AlertSound.CHIME -> Res.string.alerts_sound_chime
+        },
+    )
+
+@Composable
+private fun soundDetail(
+    sound: AlertSound,
+    defaultIsSetBelow: Boolean,
+): String =
+    stringResource(
+        when (sound) {
+            AlertSound.SYSTEM_DEFAULT ->
+                if (defaultIsSetBelow) {
+                    Res.string.alerts_sound_default_set_below
+                } else {
+                    Res.string.alerts_sound_default_detail
+                }
+            AlertSound.SILENT -> Res.string.alerts_sound_silent_detail
+            AlertSound.CHIME -> Res.string.alerts_sound_chime_detail
+        },
+    )
 
 /** The three ways to answer "how many times?" in the builder. */
 private enum class LimitChoice(val label: String) {

@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import io.raylytics.justmyweather.alerts.AlertRule
+import io.raylytics.justmyweather.alerts.AlertSound
 import io.raylytics.justmyweather.alerts.AlertSubject
 import io.raylytics.justmyweather.alerts.Comparison
 import io.raylytics.justmyweather.alerts.FireLimit
@@ -123,6 +124,32 @@ class AlertsViewModelTest {
         assertEquals(FireLimit.times(2), saved.limit) // the limit itself is kept
         assertEquals(1, checks) // re-arming can newly fire → check now
         collector.cancel()
+    }
+
+    @Test
+    fun `setSound changes only that rule's sound, and checks nothing`() = runTest(dispatcher) {
+        val repository = AlertRulesRepository(FakePreferencesDataStore())
+        repository.save(
+            listOf(
+                AlertRule("a", temp, Comparison.BELOW, 40.0),
+                AlertRule("b", temp, Comparison.BELOW, 30.0),
+            ),
+        )
+        var checks = 0
+        val vm =
+            AlertsViewModel(
+                repository,
+                AlertSettingsRepository(FakePreferencesDataStore()),
+                onRuleActivated = { checks++ },
+            )
+
+        vm.setSound("a", AlertSound.CHIME)
+        advanceUntilIdle()
+
+        val saved = repository.rules.first().associateBy { it.id }
+        assertEquals(AlertSound.CHIME, saved.getValue("a").sound)
+        assertEquals(AlertSound.SYSTEM_DEFAULT, saved.getValue("b").sound)
+        assertEquals(0, checks) // a sound can't make a rule fire
     }
 
     @Test

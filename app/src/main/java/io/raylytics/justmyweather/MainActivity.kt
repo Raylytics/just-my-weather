@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.raylytics.justmyweather.ads.AdBanner
+import io.raylytics.justmyweather.alerts.AlertSoundPreview
 import io.raylytics.justmyweather.alerts.AlertWorker
 import io.raylytics.justmyweather.alerts.openAlertSoundSettings
 import io.raylytics.justmyweather.support.AppInfo
@@ -39,6 +40,9 @@ import kotlin.time.Duration.Companion.minutes
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as JustMyWeatherApp).container }
+
+    // Plays a bundled alert sound for the Play button in a rule's sound picker.
+    private val soundPreview by lazy { AlertSoundPreview(this) }
 
     private val homeViewModel: HomeViewModel by viewModels {
         viewModelFactory {
@@ -194,6 +198,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         null
                     },
+                onPreviewAlertSound = soundPreview::play,
                 version = "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
                 adBanner = { AdBanner(container.appodealAds) },
                 support = supportHost,

@@ -110,6 +110,17 @@
     <string name="alerts_resume">Resume</string>
     <string name="alerts_snoozed_until">Snoozed until %1$s</string>
     <string name="alerts_snoozed_until_tomorrow">Snoozed until tomorrow, %1$s</string>
+    <string name="alerts_sound_line">Sound: %1$s</string>
+    <string name="alerts_sound_title">Sound for this alert</string>
+    <string name="alerts_sound_default">Default</string>
+    <string name="alerts_sound_default_detail">Your phone's notification sound</string>
+    <string name="alerts_sound_default_set_below">The one chosen under Alert sound, below</string>
+    <string name="alerts_sound_silent">Silent</string>
+    <string name="alerts_sound_silent_detail">The notification arrives without a sound</string>
+    <string name="alerts_sound_chime">Chime</string>
+    <string name="alerts_sound_chime_detail">Two soft notes, made for this app</string>
+    <string name="alerts_sound_play">Play</string>
+    <string name="alerts_sound_quiet_hours">During quiet hours, every alert arrives without a sound.</string>
     <string name="alerts_start_end_can">Start and end can't be the same hour — that would silence nothing.</string>
     <string name="alerts_starts">Starts</string>
     <string name="alerts_these_apply_every_alert">These apply to every alert above, not just the newest one.</string>
@@ -251,6 +262,8 @@
     <string name="whats_new_open_customize">Open Customize Modules</string>
     <string name="whats_new_0_5_3_snooze_title">Snooze an alert</string>
     <string name="whats_new_0_5_3_snooze_body">Your alert notifications now have two buttons: Snooze 1 hour, and Until tomorrow morning. If the condition still holds when the snooze ends, you'll hear about it again. Alerts shows what's snoozed, with Resume to end it early.</string>
+    <string name="whats_new_0_5_3_sound_title">A sound for each alert</string>
+    <string name="whats_new_0_5_3_sound_body">Give an alert its own sound: your phone's, silent, or a chime made for this app. Tap the Sound line under an alert to choose, and Play to hear the chime first. Quiet hours stay silent.</string>
     <string name="whats_new_0_5_3_profiles_title">Profiles</string>
     <string name="whats_new_0_5_3_profiles_body">Keep more than one setup. Save the modules, Glance options and look under a name, then switch between them whenever you like. Profiles is in Settings, under Advanced.</string>
     <string name="whats_new_0_5_2_tomorrow_title">How tomorrow compares with today</string>

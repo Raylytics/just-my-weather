@@ -6,6 +6,10 @@ import UserNotifications
 /// NWS event over its headline. Quiet hours post `.passive` (no sound, no
 /// banner); safety alerts post `.timeSensitive` and ignore quiet hours.
 ///
+/// A rule's sound (the shared `AlertSound`) is set on each notification, as
+/// iOS has no channels: the phone's sound, none, or a bundled file by name
+/// (iosApp/project.yml bundles Android's res/raw copy). Quiet hours outrank it.
+///
 /// A rule's notification carries the two snooze buttons (the shared
 /// `SnoozeChoice`) unless this firing is its last; the app delegate hands a
 /// tap on one to `IosApp.snoozeAlert`.
@@ -44,7 +48,7 @@ final class Notifier: NSObject, AlertNotifications {
         if silent {
             if #available(iOS 15.0, *) { content.interruptionLevel = .passive }
         } else {
-            content.sound = .default
+            content.sound = Self.sound(for: rule.sound)
         }
         if rule.offersSnooze {
             content.categoryIdentifier = Self.ruleCategory
@@ -52,6 +56,14 @@ final class Notifier: NSObject, AlertNotifications {
         }
         // Stable id per rule, so a re-fire replaces rather than stacks.
         post(id: "rule-\(rule.id)", content)
+    }
+
+    /// What a rule's notification plays outside quiet hours. Nil is
+    /// silence: the banner still shows, which only quiet hours take away.
+    static func sound(for sound: AlertSound) -> UNNotificationSound? {
+        if sound == AlertSound.silent { return nil }
+        if let file = sound.file { return UNNotificationSound(named: UNNotificationSoundName(file)) }
+        return .default
     }
 
     func notifySafety(alert: ActiveAlert) {

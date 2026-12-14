@@ -23,6 +23,8 @@ import io.raylytics.justmyweather.resources.whats_new_0_5_3_profiles_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_3_profiles_title
 import io.raylytics.justmyweather.resources.whats_new_0_5_3_snooze_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_3_snooze_title
+import io.raylytics.justmyweather.resources.whats_new_0_5_3_sound_body
+import io.raylytics.justmyweather.resources.whats_new_0_5_3_sound_title
 import org.jetbrains.compose.resources.StringResource
 
 /*
@@ -53,12 +55,13 @@ object ReleaseNotes {
     val all: List<ReleaseNote> =
         listOf(
             // Written ahead of the cut (notes for a version past VERSION
-            // never show early). Snooze and profiles are the same on both
+            // never show early). Snooze, sounds and profiles are the same on both
             // platforms.
             ReleaseNote(
                 AppVersion(0, 5, 3),
                 listOf(
                     Highlight(Res.string.whats_new_0_5_3_snooze_title, Res.string.whats_new_0_5_3_snooze_body),
+                    Highlight(Res.string.whats_new_0_5_3_sound_title, Res.string.whats_new_0_5_3_sound_body),
                     Highlight(Res.string.whats_new_0_5_3_profiles_title, Res.string.whats_new_0_5_3_profiles_body),
                 ),
             ),

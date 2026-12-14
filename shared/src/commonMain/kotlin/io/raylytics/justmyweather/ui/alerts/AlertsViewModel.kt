@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.raylytics.justmyweather.alerts.AlertRule
 import io.raylytics.justmyweather.alerts.AlertScheduling
 import io.raylytics.justmyweather.alerts.AlertSettings
+import io.raylytics.justmyweather.alerts.AlertSound
 import io.raylytics.justmyweather.alerts.AlertSubject
 import io.raylytics.justmyweather.alerts.AlertWindow
 import io.raylytics.justmyweather.alerts.Comparison
@@ -168,6 +169,13 @@ class AlertsViewModel(
         edit(activates = { _, _ -> true }) { rules ->
             rules.map { if (it.id == id) it.copy(snoozedUntil = null) else it }
         }
+
+    // A different sound changes how a rule is heard, not whether it fires,
+    // so no check needed.
+    fun setSound(
+        id: String,
+        sound: AlertSound,
+    ) = edit { rules -> rules.map { if (it.id == id) it.copy(sound = sound) else it } }
 
     // Deleting can't make a rule fire, so no check needed.
     fun delete(id: String) = edit { rules -> rules.filterNot { it.id == id } }
