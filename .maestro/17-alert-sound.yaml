@@ -75,6 +75,12 @@ appId: io.raylytics.justmyweather
 - assertVisible: "Sound: Chime"
 
 # And it is the rule's: leaving Alerts and coming back finds it still set.
+# The whole Alerts screen scrolls, header included, and the rule row was
+# centred above: bring Done back first, as 02-alerts does.
+- scrollUntilVisible:
+    element:
+      text: "Done"
+    direction: UP
 - tapOn: "Done"
 - extendedWaitUntil:
     visible: "Refresh"
