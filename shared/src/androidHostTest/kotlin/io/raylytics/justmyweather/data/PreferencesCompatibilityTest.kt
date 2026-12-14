@@ -8,11 +8,17 @@ import io.raylytics.justmyweather.alerts.AlertRulesCodec
 import io.raylytics.justmyweather.alerts.AlertSettingsCodec
 import io.raylytics.justmyweather.data.places.SavedPlacesCodec
 import io.raylytics.justmyweather.data.places.SavedPlacesRepository
+import io.raylytics.justmyweather.profiles.ProfilesCodec
 import io.raylytics.justmyweather.region.RegionCodec
 import io.raylytics.justmyweather.view.ThemeConfigCodec
+import io.raylytics.justmyweather.view.ViewConfig
 import io.raylytics.justmyweather.view.ViewConfigCodec
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okio.Buffer
 import okio.Path.Companion.toOkioPath
 import org.junit.jupiter.api.Assertions.assertArrayEquals
@@ -62,8 +68,27 @@ import java.io.File
  *      files/datastore/settings.preferences_pb > resources/prefs/<ver>-01-customize.preferences_pb`
  *  4. Add the name to both @ValueSource lists below, and say in the commit
  *     which build and flow wrote it.
+ *
+ * No fixture holds saved profiles ("customize_profiles") yet: 0.5.3 is the
+ * first build to write them, so its map entry below checks nothing until a
+ * fixture captured from 0.5.3 or later with `.maestro/16-profiles.yaml`
+ * joins the lists. Until then ProfilesTest's "reads the stored format as
+ * first shipped" stands in for it.
  */
 class PreferencesCompatibilityTest {
+    /**
+     * A module added to the catalog since [stored] was written is added on
+     * read, hidden, at its default size (ViewConfigCodec): the one change an
+     * upgrade may make to a layout. Everything the old app wrote must still
+     * write back as it was, so the additions are set aside.
+     */
+    private fun ViewConfig.withoutModulesAddedSince(stored: String): ViewConfig {
+        val written = Regex("\"key\":\"([a-z_]+)\"").findAll(stored).map { it.groupValues[1] }.toSet()
+        val (kept, added) = items.partition { it.module.key in written }
+        assertTrue(added.none { it.visible }, "a module added since must arrive hidden: $added")
+        return copy(items = kept)
+    }
+
     private fun bytes(name: String): ByteArray =
         checkNotNull(javaClass.getResourceAsStream("/prefs/$name.preferences_pb")) { "missing fixture $name" }
             .use { it.readBytes() }
@@ -100,16 +125,21 @@ class PreferencesCompatibilityTest {
             val codecs: Map<String, (String) -> String> =
                 mapOf(
                     "view_config" to { stored ->
-                        // A module added to the catalog since the old app wrote
-                        // this is added on read, hidden, at its default size
-                        // (ViewConfigCodec): that is the one change an upgrade
-                        // may make. Everything the old app wrote must still
-                        // write back as it was, so the additions are set aside.
-                        val written = Regex("\"key\":\"([a-z_]+)\"").findAll(stored).map { it.groupValues[1] }.toSet()
-                        val decoded = ViewConfigCodec.decode(stored)
-                        val (kept, added) = decoded.items.partition { it.module.key in written }
-                        assertTrue(added.none { it.visible }, "a module added since must arrive hidden: $added")
-                        ViewConfigCodec.encode(decoded.copy(items = kept))
+                        ViewConfigCodec.encode(ViewConfigCodec.decode(stored).withoutModulesAddedSince(stored))
+                    },
+                    // Each profile holds a whole layout, written by the same
+                    // codec as view_config, so the same one change applies.
+                    "customize_profiles" to { stored ->
+                        val storedViews =
+                            Json.parseToJsonElement(stored).jsonArray.associate {
+                                it.jsonObject.getValue("id").jsonPrimitive.content to
+                                    it.jsonObject.getValue("view").toString()
+                            }
+                        ProfilesCodec.encode(
+                            ProfilesCodec.decode(stored).map {
+                                it.copy(view = it.view.withoutModulesAddedSince(storedViews.getValue(it.id)))
+                            },
+                        )
                     },
                     "theme_config" to { ThemeConfigCodec.encode(ThemeConfigCodec.decode(it)) },
                     "alert_rules" to { AlertRulesCodec.encode(AlertRulesCodec.decode(it)) },

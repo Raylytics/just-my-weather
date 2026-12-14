@@ -49,6 +49,12 @@ tags:
           checked: false
 - tapOn:
     id: "advanced-toggle"
+# Advanced is near the foot of Settings, and the rows above the switch
+# (Reading time, Profiles) can push it below the fold once it opens.
+- scrollUntilVisible:
+    element:
+      id: "gadgetbridge-toggle"
+    centerElement: true
 - assertVisible: "Send to Gadgetbridge"
 
 # Off by default. The Switch carries no text, so it's targeted by testTag,

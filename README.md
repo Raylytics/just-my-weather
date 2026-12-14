@@ -45,6 +45,8 @@ Pre-1.0, but the core product is in place:
   grid in place, launcher-style. Sun times are a module too — full width draws
   a table of as many days as you choose (up to two weeks, scrolling past the
   tile's height), narrower condenses to today's pair
+- ✅ Profiles — save more than one setup (modules, Glance options and look)
+  under a name and switch between them, in Settings → Advanced
 - ✅ Personal rule-based alerting — thresholds on current conditions *and* the
   forecast ("overnight low below 35°", "chance of rain above 50% within 12h"),
   quiet by default, fires once per onset, with a per-rule limit (once, up to
