@@ -21,6 +21,8 @@ import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.app_my_location
 import io.raylytics.justmyweather.resources.app_saved
 import io.raylytics.justmyweather.resources.app_showing
+import io.raylytics.justmyweather.resources.settings_profiles_count
+import io.raylytics.justmyweather.resources.settings_profiles_none
 import io.raylytics.justmyweather.support.AppInfo
 import io.raylytics.justmyweather.support.SupportKind
 import io.raylytics.justmyweather.support.SupportMail
@@ -37,6 +39,8 @@ import io.raylytics.justmyweather.ui.home.HomeViewModel
 import io.raylytics.justmyweather.ui.home.SUN_TICK
 import io.raylytics.justmyweather.ui.places.PlacesScreen
 import io.raylytics.justmyweather.ui.places.PlacesViewModel
+import io.raylytics.justmyweather.ui.profiles.ProfilesScreen
+import io.raylytics.justmyweather.ui.profiles.ProfilesViewModel
 import io.raylytics.justmyweather.ui.settings.AppSettingsScreen
 import io.raylytics.justmyweather.ui.settings.AppSettingsViewModel
 import io.raylytics.justmyweather.ui.settings.RegionScreen
@@ -75,7 +79,7 @@ interface SupportHost {
 
 /** The screens this app has. A plain enum + state switch is all the navigation
  * a handful of destinations need — no nav library to learn or wire. */
-private enum class Screen { HOME, CUSTOMIZE, APP_SETTINGS, REGION, ALERTS, PLACES, REPORT_BUG, SUBMIT_IDEA }
+private enum class Screen { HOME, CUSTOMIZE, APP_SETTINGS, REGION, ALERTS, PLACES, PROFILES, REPORT_BUG, SUBMIT_IDEA }
 
 @Composable
 fun App(
@@ -85,6 +89,7 @@ fun App(
     regionViewModel: RegionViewModel,
     alertsViewModel: AlertsViewModel,
     placesViewModel: PlacesViewModel,
+    profilesViewModel: ProfilesViewModel,
     themeConfig: ThemeConfig,
     onThemeChange: (ThemeConfig) -> Unit,
     onEnterAlerts: () -> Unit,
@@ -256,6 +261,15 @@ fun App(
             // glance's layout (ViewConfig), so they are read and written
             // through Customize's view model.
             val glanceConfig by customizeViewModel.config.collectAsStateWithLifecycle()
+            val profiles by profilesViewModel.state.collectAsStateWithLifecycle()
+            val profilesSummary =
+                profiles.profiles.size.let { count ->
+                    if (count == 0) {
+                        stringResource(Res.string.settings_profiles_none)
+                    } else {
+                        stringResource(Res.string.settings_profiles_count, count)
+                    }
+                }
             AppSettingsScreen(
                 tapForDetails = glanceConfig.tapForDetails,
                 onSetTapForDetails = customizeViewModel::setTapForDetails,
@@ -265,6 +279,8 @@ fun App(
                 onSetAlertBannerPosition = customizeViewModel::setAlertBannerPosition,
                 readingTime = glanceConfig.readingTime,
                 onSetReadingTime = customizeViewModel::setReadingTime,
+                profilesSummary = profilesSummary,
+                onProfiles = { screen = Screen.PROFILES },
                 gadgetbridgeEnabled = gadgetbridgeEnabled,
                 onSetGadgetbridgeEnabled = appSettingsViewModel::setGadgetbridgeEnabled,
                 gadgetbridgeStatus = gadgetbridgeStatus,
@@ -341,6 +357,20 @@ fun App(
                     support.send(supportMail(SupportKind.IDEA, app, message, attached))
                 },
                 onDone = { screen = ideaFrom },
+            )
+        }
+
+        // Profiles opens only from Settings → Advanced, and goes back there.
+        Screen.PROFILES -> {
+            BackHandler { screen = Screen.APP_SETTINGS }
+            val profiles by profilesViewModel.state.collectAsStateWithLifecycle()
+            ProfilesScreen(
+                state = profiles,
+                onSaveCurrentAs = profilesViewModel::saveCurrentAs,
+                onUse = profilesViewModel::use,
+                onRename = profilesViewModel::rename,
+                onDelete = profilesViewModel::delete,
+                onDone = { screen = Screen.APP_SETTINGS },
             )
         }
 

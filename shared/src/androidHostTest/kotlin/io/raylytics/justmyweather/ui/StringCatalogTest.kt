@@ -32,7 +32,7 @@ class StringCatalogTest {
     @Test
     fun `placeholders are numbered from one without gaps`() {
         for ((key, text) in strings) {
-            val numbers = Regex("""%(\d+)\${'$'}s""").findAll(text).map { it.groupValues[1].toInt() }.toSet()
+            val numbers = Regex("""%(\d+)\${'$'}[sd]""").findAll(text).map { it.groupValues[1].toInt() }.toSet()
             assertEquals((1..numbers.size).toSet(), numbers, key)
             assertTrue(!Regex("""%[sd]""").containsMatchIn(text), "$key: use %1\$s, not a bare %s")
         }

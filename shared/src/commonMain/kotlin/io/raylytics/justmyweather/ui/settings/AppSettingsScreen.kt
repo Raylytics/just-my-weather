@@ -40,6 +40,7 @@ import io.raylytics.justmyweather.resources.common_region
 import io.raylytics.justmyweather.resources.common_region_units
 import io.raylytics.justmyweather.resources.common_report_bug
 import io.raylytics.justmyweather.resources.customize_show_times_in
+import io.raylytics.justmyweather.resources.profiles_title
 import io.raylytics.justmyweather.resources.settings_about
 import io.raylytics.justmyweather.resources.settings_ads
 import io.raylytics.justmyweather.resources.settings_ads_removed
@@ -130,6 +131,9 @@ fun AppSettingsScreen(
     /** Which time the line under the reading shows (Advanced). */
     readingTime: ReadingTime,
     onSetReadingTime: (ReadingTime) -> Unit,
+    /** "2 saved": the Profiles row's second line (Advanced). */
+    profilesSummary: String,
+    onProfiles: () -> Unit,
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
     /** What the hand-off last did, shown under its switch while it is on. */
@@ -242,6 +246,8 @@ fun AppSettingsScreen(
                 AdvancedSection(
                     readingTime = readingTime,
                     onSetReadingTime = onSetReadingTime,
+                    profilesSummary = profilesSummary,
+                    onProfiles = onProfiles,
                     gadgetbridgeEnabled = gadgetbridgeEnabled,
                     onSetGadgetbridgeEnabled = onSetGadgetbridgeEnabled,
                     gadgetbridgeStatus = gadgetbridgeStatus,
@@ -547,6 +553,8 @@ private fun StoreNote(status: RemoveAdsStatus) {
 private fun AdvancedSection(
     readingTime: ReadingTime,
     onSetReadingTime: (ReadingTime) -> Unit,
+    profilesSummary: String,
+    onProfiles: () -> Unit,
     gadgetbridgeEnabled: Boolean,
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
     gadgetbridgeStatus: GadgetbridgeStatus,
@@ -573,6 +581,14 @@ private fun AdvancedSection(
         }
         if (expanded) {
             ReadingTimeChoice(selected = readingTime, onSelect = onSetReadingTime)
+            // Saved Customize setups: here rather than in Customize because
+            // few people keep more than one (just-my-weather-juj).
+            AboutLink(
+                title = stringResource(Res.string.profiles_title),
+                detail = profilesSummary,
+                onClick = onProfiles,
+                modifier = Modifier.padding(top = 8.dp).testTag("profiles-row"),
+            )
             // Gadgetbridge is an Android app; the hand-off has no iOS
             // counterpart (docs/PARITY.md, "Dropped").
             if (currentPlatform == Platform.ANDROID) {

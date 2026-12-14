@@ -183,6 +183,32 @@
     <string name="settings_where_law_asks_first">Where the law asks first, the banner waits for your choice in the consent form.</string>
     <string name="settings_purchase_pending_banner">Your purchase is pending. The banner goes once Google Play confirms the payment.</string>
     <string name="settings_purchase_pending_banner_ios">Your purchase is pending. The banner goes once the App Store confirms the payment.</string>
+    <!-- profiles: Settings → Advanced → Profiles (ui/profiles/) -->
+    <string name="settings_profiles_none">None saved</string>
+    <string name="settings_profiles_count">%1$d saved</string>
+    <string name="profiles_title">Profiles</string>
+    <string name="profiles_intro">A profile is a saved setup: the modules, their order and sizes, the Glance options and the look. Switch between them here. A change made in Customize Modules is not saved to a profile until you save it again under that profile's name.</string>
+    <string name="profiles_none">No profiles yet.</string>
+    <string name="profiles_showing_now">Showing now</string>
+    <string name="profiles_use">Use</string>
+    <string name="profiles_edit">Edit</string>
+    <string name="profiles_save_current">Save current as…</string>
+    <string name="profiles_full">That's the most profiles (%1$d). Delete one to save another.</string>
+    <string name="profiles_save_title">Save current as</string>
+    <string name="profiles_edit_title">Edit profile</string>
+    <string name="profiles_name">Name</string>
+    <string name="profiles_replace">Replace</string>
+    <string name="profiles_replaces_named">Replaces the profile already named “%1$s”.</string>
+    <string name="profiles_name_taken">Another profile already has that name.</string>
+    <string name="profiles_name_is_target">That's the profile you're switching to. Give this one another name.</string>
+    <string name="profiles_rename">Rename</string>
+    <string name="profiles_delete">Delete</string>
+    <string name="profiles_delete_title">Delete %1$s?</string>
+    <string name="profiles_delete_body">Only the saved profile goes. What's showing now stays as it is.</string>
+    <string name="profiles_switch_title">Switch to %1$s?</string>
+    <string name="profiles_switch_body">What's showing now isn't saved in any profile. Switching replaces it, and it can't be brought back.</string>
+    <string name="profiles_save_first">Save it first</string>
+    <string name="profiles_switch">Switch</string>
     <!-- region -->
     <string name="region_auto">Auto</string>
     <string name="region_auto_named">Auto (%1$s)</string>
@@ -225,6 +251,8 @@
     <string name="whats_new_open_customize">Open Customize Modules</string>
     <string name="whats_new_0_5_3_snooze_title">Snooze an alert</string>
     <string name="whats_new_0_5_3_snooze_body">Your alert notifications now have two buttons: Snooze 1 hour, and Until tomorrow morning. If the condition still holds when the snooze ends, you'll hear about it again. Alerts shows what's snoozed, with Resume to end it early.</string>
+    <string name="whats_new_0_5_3_profiles_title">Profiles</string>
+    <string name="whats_new_0_5_3_profiles_body">Keep more than one setup. Save the modules, Glance options and look under a name, then switch between them whenever you like. Profiles is in Settings, under Advanced.</string>
     <string name="whats_new_0_5_2_tomorrow_title">How tomorrow compares with today</string>
     <string name="whats_new_0_5_2_tomorrow_body">A new Vs. tomorrow module shows tomorrow's forecast high and low, and how far each is from today's. It starts switched off: turn it on in Customize Modules.</string>
     <string name="whats_new_0_5_1_updates_title">Choose how often it updates</string>

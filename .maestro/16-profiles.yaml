@@ -1,0 +1,113 @@
+# Profiles (Settings → Advanced → Profiles): save the setup showing now,
+# change it in Customize, and switch back to the saved one.
+#
+# Wind ships hidden, so its row on the glance is the change to watch: absent
+# at first, present once Customize turns it on, gone again once the saved
+# profile is used. The switch passes through the "isn't saved in any
+# profile" question, since the Wind setup is saved nowhere. That a profile
+# survives an update, and the rules for names and the cap, are covered by
+# ProfilesTest.
+appId: io.raylytics.justmyweather
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# Answer the CMP notice a fresh install shows where ads are configured.
+- runFlow: subflows/consent.yaml
+
+- extendedWaitUntil:
+    visible: "Customize Modules"
+    timeout: 60000
+- assertNotVisible: "Wind"
+
+# Settings → Advanced (folded behind its switch) → Profiles.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "advanced-toggle"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "advanced-toggle"
+- scrollUntilVisible:
+    element:
+      id: "profiles-row"
+    direction: DOWN
+    timeout: 10000
+    centerElement: true
+- assertVisible: "None saved"
+- tapOn:
+    id: "profiles-row"
+- assertVisible: "No profiles yet."
+
+# Save what is showing as "Calm". The name dialog is its own window; its
+# testTags are exposed again inside it (ProfilesScreen).
+- tapOn:
+    id: "saveCurrentProfile"
+- tapOn:
+    id: "profileName"
+- inputText: "Calm"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- tapOn:
+    id: "confirmSaveProfile"
+- assertVisible: "Calm"
+- assertVisible: "Showing now"
+
+# Back to the glance, and turn Wind on in Customize Modules (as 01-customize).
+- tapOn: "Done"
+- tapOn: "Done"
+- tapOn: "Customize Modules"
+- scrollUntilVisible:
+    element:
+      id: "toggle_wind"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "toggle_wind"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Wind"
+    timeout: 10000
+
+# The Wind setup is saved nowhere, so Profiles shows no profile as current,
+# and using Calm asks first.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "advanced-toggle"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- tapOn:
+    id: "advanced-toggle"
+- scrollUntilVisible:
+    element:
+      id: "profiles-row"
+    direction: DOWN
+    timeout: 10000
+    centerElement: true
+- assertVisible: "1 saved"
+- tapOn:
+    id: "profiles-row"
+- assertNotVisible: "Showing now"
+- tapOn:
+    id: "useProfile"
+- assertVisible: "Switch to Calm?"
+- tapOn: "Switch"
+- assertVisible: "Showing now"
+
+# Calm is showing again: Wind is off the glance.
+- tapOn: "Done"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Customize Modules"
+    timeout: 10000
+- assertNotVisible: "Wind"

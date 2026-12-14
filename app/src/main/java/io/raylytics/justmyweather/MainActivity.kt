@@ -29,6 +29,7 @@ import io.raylytics.justmyweather.ui.alerts.AlertsViewModel
 import io.raylytics.justmyweather.ui.customize.CustomizeViewModel
 import io.raylytics.justmyweather.ui.home.HomeViewModel
 import io.raylytics.justmyweather.ui.places.PlacesViewModel
+import io.raylytics.justmyweather.ui.profiles.ProfilesViewModel
 import io.raylytics.justmyweather.ui.settings.AppSettingsViewModel
 import io.raylytics.justmyweather.ui.settings.RegionViewModel
 import io.raylytics.justmyweather.ui.theme.ThemeViewModel
@@ -97,6 +98,12 @@ class MainActivity : ComponentActivity() {
                     loadCatalog = container.placeSource::load,
                 )
             }
+        }
+    }
+
+    private val profilesViewModel: ProfilesViewModel by viewModels {
+        viewModelFactory {
+            initializer { ProfilesViewModel(container.profilesRepository) }
         }
     }
 
@@ -219,6 +226,7 @@ class MainActivity : ComponentActivity() {
             alerts = alertsViewModel,
             places = placesViewModel,
             theme = themeViewModel,
+            profiles = profilesViewModel,
         )
     }
 
