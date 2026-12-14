@@ -19,7 +19,7 @@ The steps below marked with a bd id are open human hand-offs.
 - The same Raylytics account already publishes open-frame on the App Store.
   Its App Store Connect API key and Apple Distribution certificate can be
   reused for this app (just-my-weather-06n).
-- Public contact: `dev@raylytics.io`, as on Android.
+- Public contact: `evan@raylytics.io`, as on Android.
 
 ## Bootstrap (first time for this app)
 

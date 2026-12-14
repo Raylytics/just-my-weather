@@ -257,7 +257,7 @@ class MetNoClient(
     }
 
     companion object {
-        const val DEFAULT_USER_AGENT = "just-my-weather (dev@raylytics.io)"
+        const val DEFAULT_USER_AGENT = "just-my-weather (evan@raylytics.io)"
         private val UTC: TimeZone = TimeZone.of("UTC")
 
         private val NOON = LocalTime(12, 0)

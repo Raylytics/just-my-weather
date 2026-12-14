@@ -72,7 +72,7 @@ class MetNoClientTest {
         val (url, headers) = requested.single()
         assertTrue(url.startsWith("https://api.met.no/weatherapi/locationforecast/2.0/complete?"), url)
         assertTrue(url.contains("lat=38.2500&lon=-85.7600"), url)
-        assertEquals("just-my-weather (dev@raylytics.io)", headers["User-Agent"])
+        assertEquals("just-my-weather (evan@raylytics.io)", headers["User-Agent"])
     }
 
     @Test

@@ -162,7 +162,7 @@ search data.
 | Field | Value |
 |---|---|
 | Privacy Policy URL | **TBD**: planned `https://raylytics.io/justmyweather/privacy-ios`, rendered from `store-assets/privacy-policy-ios.md` in the `raylytics-site` repo (just-my-weather-kvr). The app already links this exact URL from Settings → About (`PRIVACY_POLICY_URL_IOS`), so it must be live before review. |
-| Support URL (required) | **TBD**. It must be a live page with a way to reach us. Candidate: a `https://raylytics.io/justmyweather/support` page giving `dev@raylytics.io`; whether such a page exists is unverified. |
+| Support URL (required) | **TBD**. It must be a live page with a way to reach us. Candidate: a `https://raylytics.io/justmyweather/support` page giving `evan@raylytics.io`; whether such a page exists is unverified. |
 | Marketing URL (optional) | **TBD**. Candidate: `https://raylytics.io/justmyweather` once a landing page exists; until then leave empty. |
 
 ### Copyright
@@ -257,7 +257,7 @@ Apple reviews the app without it.
 | Field | Value |
 |---|---|
 | Contact name | Evan Ray |
-| Contact email | `dev@raylytics.io` |
+| Contact email | `evan@raylytics.io` |
 | Contact phone | (provide at submission) |
 | Sign-in required | **No**. The app has no accounts. |
 | Demo video | None attached; the notes say a recording is available on request. See `docs/APP_STORE.md` "Demo video for review". |
@@ -287,7 +287,7 @@ Settings > Ads > Privacy choices reopens whichever form applies at any time. The
 
 6. IN-APP PURCHASE. "Remove ads" (remove_ads_just_my_weather), a $0.99 non-consumable. To find it: on the main screen tap Settings (in the row of buttons under the weather; also on the error screen if the weather cannot load), then Ads > "Remove ads · $0.99". It is offered until it is bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it in every state, also after the purchase; it calls AppStore.sync() and re-reads the entitlements. After the purchase the section reads "Ads removed", the banner is gone, and the app stops showing the consent form and asking to track. If the sandbox account already owns Remove ads, the app recognizes it at launch and shows no consent form, no ATT request and no banner (a user who removed ads is not tracked); use a sandbox account without the purchase to see them.
 
-Contact: dev@raylytics.io
+Contact: evan@raylytics.io
 ```
 
 The 0.4.0 submission's notes (read back from App Store Connect

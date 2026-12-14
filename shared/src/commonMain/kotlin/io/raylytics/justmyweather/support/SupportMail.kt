@@ -15,7 +15,7 @@ package io.raylytics.justmyweather.support
  */
 
 /** Where both mails go. One inbox; the subject line tells them apart. */
-const val SUPPORT_ADDRESS = "dev@raylytics.io"
+const val SUPPORT_ADDRESS = "evan@raylytics.io"
 
 enum class SupportKind { BUG, IDEA }
 

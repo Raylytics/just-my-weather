@@ -57,7 +57,7 @@ checklist are in `store-assets/ASO_NOTES.md`.
 
 | Field | Value |
 |---|---|
-| Email (public, required) | dev@raylytics.io |
+| Email (public, required) | evan@raylytics.io |
 | Website | https://raylytics.io (ad networks read app-ads.txt from this domain's root; a /justmyweather landing page can replace it later — same domain, so app-ads.txt still resolves) |
 | Phone | — |
 
@@ -163,7 +163,7 @@ Notes for the form:
   instead; the place's coordinates still travel the same path.
 - **Diagnostics** and **Email address** cover the in-app bug report and idea
   forms (App settings → Report a bug; the foot of Customize). Nothing is sent
-  automatically: the app drafts an email to dev@raylytics.io and the user sends
+  automatically: the app drafts an email to evan@raylytics.io and the user sends
   it from their own email app, after seeing the full diagnostics block. That
   is arguably not "collection by the app" at all, but the developer does
   receive device model, Android version, a few settings, and up to 50 lines

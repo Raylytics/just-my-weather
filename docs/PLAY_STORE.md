@@ -14,7 +14,7 @@ the lessons. Store copy and assets live in `store-assets/`
 - Organization accounts are **exempt from the closed-testing gate** that new
   personal accounts face (12 testers for 14 days). An internal-track build and
   a filled listing can go straight to production review.
-- Public contact for this app: `dev@raylytics.io` (already in `strings.xml`
+- Public contact for this app: `evan@raylytics.io` (already in `strings.xml`
   and in the NWS User-Agent). No per-app alias needed.
 
 ## Bootstrap (first time for this app)
