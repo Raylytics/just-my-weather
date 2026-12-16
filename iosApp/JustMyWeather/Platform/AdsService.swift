@@ -18,11 +18,25 @@ import UIKit
 ///      Switzerland; the US opt-out notice under state law) — `gather` waits
 ///      for it to settle: form dismissed, no form needed, an error, or a
 ///      timeout for a launch with no network;
-///   2. if the CMP's stored answer allows ads, Apple's ATT prompt
-///      (`shouldDisplayIDFA: false` keeps the CMP from showing it itself,
-///      so it is never stacked on the form);
-///   3. only then Appodeal initializes, banner type only, and every banner
-///      loads from its init callback, never before.
+///   2. Apple's ATT prompt, only for someone who said yes on that form
+///      (AdsRules.mayAskToTrack: AGREE under the TCF, a US notice closed
+///      with no opt-out) or who is where no form applies. Never after a
+///      refusal, an opt-out or a form closed unanswered: App Review rejects
+///      a tracking prompt that follows a "no" (5.1.1(iv), 0.5.0 (7)).
+///      `shouldDisplayIDFA: false` keeps the CMP from showing the prompt
+///      itself, so it is never stacked on the form;
+///   3. only once ATT HAS an answer does Appodeal initialize, banner type
+///      only, and every banner loads from its init callback, never before.
+///
+/// Step 3 is an invariant, not an ordering nicety: `Appodeal.initialize`
+/// runs Appodeal's own bundled consent manager (Stack Consent Manager), whose
+/// flow ends in an "ATT step" that asks Apple's question by itself whenever
+/// it is still open, and Appodeal documents no way to turn that off (seen
+/// in the debugger 2026-12-16: an opt-out on the US notice, no prompt from
+/// this class, and Appodeal's prompt four seconds after it initialized).
+/// So where the question may not be asked, the SDK does not start and
+/// there is no banner: someone who said no gets no ads and no prompt, until
+/// they change the choice in Settings > Ads > Privacy choices.
 ///
 /// Consent reaches the networks through storage: the CMP writes the IAB TCF
 /// and GPP strings to UserDefaults and Appodeal's SDK and its networks read
@@ -69,6 +83,20 @@ final class AdsService: NSObject, AdsBridge {
     /// request settled on the offline timeout (roborev 6989/6991, the Android
     /// twin's `answeredThisLaunch` in AdsRules.kt).
     private var answered = false
+    /// The CMP loaded on this launch, so its ping says which regime applies
+    /// here and now. Apple's tracking prompt waits for that: on a launch
+    /// where the CMP errored or never answered, a US state with an opt-out
+    /// notice cannot be told from a place with no form at all.
+    private var cmpLoaded = false
+    /// Which regulation's form is up, and what has been answered on this
+    /// showing of it: for recording the US notice's answer (recordUsChoice).
+    private var visibleRegulation: Regulations = .na
+    private var answeredOnThisForm = false
+    private var optedOutOnThisForm = false
+    /// Apple's prompt was requested and came back with the question still
+    /// open (iOS could not show it). Until the next activation retries, no
+    /// banner slot is held for an ask that is not coming.
+    private var askCameBackOpen = false
 
     /// `startAdsIfAllowed` is in the tracking prompt; a second trigger waits.
     private var adsStarting = false
@@ -136,13 +164,28 @@ final class AdsService: NSObject, AdsBridge {
         }
     }
 
+    /// Whether a banner may show: the consent platform allows ads, and
+    /// Apple's tracking question is answered or about to be asked
+    /// (AdsRules.adsMayRun). The shared code sizes the banner's slot and
+    /// words Settings > Ads from this, so it is false for someone the app
+    /// will not ask and so will not start the SDK for. (It reads stored
+    /// answers, so on a launch where the CMP has not answered yet it can
+    /// hold the slot before the SDK is up; see `answered`.)
+    func canRequestAds() -> Bool {
+        AdsRules.adsMayRun(
+            consentAllowsAds: consentAllowsAds(),
+            trackingAnswered: trackingAnswered,
+            mayAskToTrack: !askCameBackOpen && mayAskToTrack()
+        )
+    }
+
     /// What the CMP last said, persisted by it across launches in the IAB
     /// keys (so a stored choice holds offline, or while the CMP is failing
     /// to load this time). The decision is AdsRules.canRequestAds; this
     /// reads the stored keys and, when nothing is stored yet, the SDK's
     /// live answer. The ping is asked only when the stored key is absent:
     /// before the CMP has loaded it is nil, and the rule then says no ads.
-    func canRequestAds() -> Bool {
+    private func consentAllowsAds() -> Bool {
         guard configured else { return false }
         let defaults = UserDefaults.standard
         let stored = defaults.object(forKey: "IABTCF_gdprApplies") as? Int
@@ -152,6 +195,32 @@ final class AdsService: NSObject, AdsBridge {
             pingGdprApplies: stored == nil ? ChoiceCmp.shared.ping().gdprApplies : nil,
             tcString: defaults.string(forKey: "IABTCF_TCString"),
             purposeConsents: defaults.string(forKey: "IABTCF_PurposeConsents")
+        )
+    }
+
+    /// Apple's tracking question has an answer (allowed, denied, or
+    /// restricted by the device), so nothing can ask it again.
+    private var trackingAnswered: Bool { ATTrackingManager.trackingAuthorizationStatus != .notDetermined }
+
+    /// Whether the consent platform's answer leaves Apple's question open to
+    /// ask (AdsRules.mayAskToTrack; this reads what the CMP and the US
+    /// notice's callback stored).
+    private func mayAskToTrack() -> Bool {
+        guard configured else { return false }
+        let defaults = UserDefaults.standard
+        let ping = ChoiceCmp.shared.ping()
+        // GDPR applies if either the stored key or the live CMP says so: a
+        // stale 0 written in another country must not open the question.
+        let stored = (defaults.object(forKey: "IABTCF_gdprApplies") as? Int).map { $0 == 1 }
+        let gdprApplies = (stored == true || ping.gdprApplies == true) ? true : (stored ?? ping.gdprApplies)
+        return AdsRules.mayAskToTrack(
+            consentAllowsAds: consentAllowsAds(),
+            cmpLoaded: cmpLoaded,
+            gdprApplies: gdprApplies,
+            purposeConsents: defaults.string(forKey: "IABTCF_PurposeConsents"),
+            vendorConsents: defaults.string(forKey: "IABTCF_VendorConsents"),
+            usRegulationApplies: ping.usRegulationApplies,
+            usChoice: defaults.string(forKey: AdsRules.usTrackingChoiceKey).flatMap(AdsRules.UsTrackingChoice.init)
         )
     }
 
@@ -194,13 +263,14 @@ final class AdsService: NSObject, AdsBridge {
 
     // MARK: The consent request settling
 
-    /// Once per request: the CMP has answered (or cannot). Where ads may run
-    /// the tracking prompt follows, then the SDK starts; the callers waiting
-    /// on `gather` run after that, so they read the answer the ATT prompt
-    /// left (the location prompt was asked before all of it, ComposeView).
+    /// Once per request: the CMP has answered (or cannot). Where its answer
+    /// allows, the tracking prompt follows (startAdsIfAllowed), then the SDK
+    /// starts; the callers waiting on `gather` run after that, so they read
+    /// the answer the ATT prompt left (the location prompt was asked before
+    /// all of it, ComposeView).
     private func settle() {
         guard phase == .inFlight else { return }
-        log.info("consent settled: canRequestAds=\(self.canRequestAds())")
+        log.info("consent settled: consentAllowsAds=\(self.consentAllowsAds())")
         phase = .settled
         timeout?.cancel()
         timeout = nil
@@ -215,16 +285,29 @@ final class AdsService: NSObject, AdsBridge {
 
     /// Whenever the answer may have changed (the request settling, a
     /// privacy-options form closing, a form that came in after the offline
-    /// timeout): where ads may now run and the SDK is not up yet, the
-    /// tracking prompt and then Appodeal, before [then]. Otherwise straight
-    /// through. While the tracking prompt is up, a second trigger queues its
-    /// follow-up behind the first rather than asking again.
+    /// timeout), where the consent platform allows ads:
+    ///
+    /// - Apple's question already answered: Appodeal starts, if it is not up.
+    /// - still open and it may be asked (mayAskToTrack): it is asked, then
+    ///   Appodeal starts. So someone who opted out at launch and later
+    ///   accepts in Privacy choices is asked when that form closes.
+    /// - still open and it may NOT be asked: nothing starts (see the type's
+    ///   comment: Appodeal would ask it itself).
+    ///
+    /// [then] runs after whichever applies. While the prompt is up, a second
+    /// trigger queues its follow-up behind the first rather than asking again.
     private func startAdsIfAllowed(then: @escaping () -> Void) {
         if adsStarting {
             afterStart.append(then)
             return
         }
-        guard answered, canRequestAds(), !sdkStarted else { return then() }
+        guard answered, consentAllowsAds(), !sdkStarted else { return then() }
+        let ask = !trackingAnswered && mayAskToTrack()
+        log.info("ads: trackingAnswered=\(self.trackingAnswered) mayAskToTrack=\(ask) cmpLoaded=\(self.cmpLoaded) usChoice=\(UserDefaults.standard.string(forKey: AdsRules.usTrackingChoiceKey) ?? "none", privacy: .public)")
+        guard trackingAnswered || ask else {
+            log.info("ads: held. The tracking question is open and may not be asked after this consent answer")
+            return then()
+        }
         adsStarting = true
         afterStart.append(then)
         askToTrack { [weak self] in
@@ -237,16 +320,18 @@ final class AdsService: NSObject, AdsBridge {
         }
     }
 
-    /// Apple's prompt, asked only once the consent platform allows ads at all
-    /// — never on top of its form, and never where ads won't run.
+    /// Apple's prompt, where it is still open and the consent platform's
+    /// answer allows asking — never on top of that form, never after a no
+    /// on it, and never where ads won't run.
     ///
     /// iOS shows it only to an active app: asked from an inactive one (a
     /// system alert still up, the app switcher, a launch that went to the
     /// background), it answers at once without asking, and nothing would ask
     /// again until the next cold launch. So an inactive app waits for the
-    /// next activation and asks then; Appodeal waits with it.
+    /// next activation and asks then, if it still may (the choice can have
+    /// changed meanwhile); Appodeal waits with it.
     private func askToTrack(then: @escaping () -> Void) {
-        guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined else { return then() }
+        guard !trackingAnswered, mayAskToTrack() else { return then() }
         guard UIApplication.shared.applicationState == .active else {
             log.info("att: app not active; asking once it is")
             var token: NSObjectProtocol?
@@ -258,11 +343,45 @@ final class AdsService: NSObject, AdsBridge {
             }
             return
         }
-        ATTrackingManager.requestTrackingAuthorization { _ in DispatchQueue.main.async(execute: then) }
+        log.info("att: asking")
+        ATTrackingManager.requestTrackingAuthorization { [weak self] status in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.log.info("att: answered, status=\(status.rawValue)")
+                if !self.trackingAnswered { self.retryAskOnNextActivation() }
+                then()
+            }
+        }
     }
 
+    /// iOS returned from the request with the question still open: it could
+    /// not show the prompt (seen when something else held the screen). The
+    /// SDK stays down (startAppodeal's guard), the banner's slot is given
+    /// up, and the next time the app becomes active the whole decision runs
+    /// again, once per failed ask.
+    private func retryAskOnNextActivation() {
+        log.info("att: came back still open; trying again on the next activation")
+        askCameBackOpen = true
+        var token: NSObjectProtocol?
+        token = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            if let token { NotificationCenter.default.removeObserver(token) }
+            guard let self else { return }
+            self.askCameBackOpen = false
+            self.startAdsIfAllowed { [weak self] in self?.notifyListeners() }
+        }
+    }
+
+    /// Only with Apple's question answered: with it open, Appodeal's own
+    /// consent manager would ask it (the type's comment). The callers have
+    /// checked; this is the last line of that invariant.
     private func startAppodeal() {
         guard !sdkStarted else { return }
+        guard trackingAnswered else {
+            log.info("appodeal: not starting, the tracking question is still open")
+            return
+        }
         sdkStarted = true
         log.info("appodeal: initializing (banner)")
         #if DEBUG
@@ -300,6 +419,7 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
     /// the offline timeout since the page is loading over the network.
     func cmpDidLoad(info: PingResponse) {
         log.info("cmp loaded: gdprApplies=\(String(describing: info.gdprApplies)) usRegulation=\(info.usRegulationApplies) display=\(info.displayStatus.rawValue) status=\(info.cmpStatus.rawValue)")
+        cmpLoaded = true
         let expected = formExpected(info)
         if phase == .settled {
             // Loaded after the request settled on the offline timeout. With no
@@ -307,7 +427,9 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
             // formExpected cannot see, would show by then): if none shows,
             // this is the launch's answer and ads may start now. A form that
             // does show records the answer when it closes (formClosed).
-            guard !formVisible, !expected else { return }
+            // Either way the ping now says which form applies: the callers
+            // re-read it (the Privacy choices row).
+            guard !formVisible, !expected else { return notifyListeners() }
             let item = DispatchWorkItem { [weak self] in
                 guard let self, !self.formVisible else { return }
                 self.answered = true
@@ -360,13 +482,49 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
         log.info("cmp additional consent: updated=\(updated) ac=\(acData.acString.isEmpty ? "empty" : "set")")
     }
 
+    /// The US notice's answer, recorded for the tracking prompt's rule
+    /// (AdsRules.mayAskToTrack) on this launch and every later one.
     func didReceiveUSRegulationsConsent(usRegData: USRegulationsData) {
-        log.info("cmp us regulations consent: gpp=\(usRegData.gppString.isEmpty ? "empty" : "set")")
+        log.info("cmp us regulations consent: gpp=\(usRegData.gppString.isEmpty ? "empty" : "set") sale=\(usRegData.SaleOptOut) sharing=\(usRegData.SharingOptOut) targeted=\(usRegData.TargetedAdvertisingOptOut) personalData=\(usRegData.PersonalDataConsents) additional=\(usRegData.AdditionalDataProcessingConsents) sensitive=\(usRegData.SensitiveDataProcessing, privacy: .public) formVisible=\(self.formVisible)")
+        if let choice = AdsRules.usTrackingChoice(
+            saleOptOut: usRegData.SaleOptOut,
+            sharingOptOut: usRegData.SharingOptOut,
+            targetedAdvertisingOptOut: usRegData.TargetedAdvertisingOptOut,
+            personalDataConsents: usRegData.PersonalDataConsents
+        ) { recordUsChoice(choice) }
         choiceMade()
     }
 
+    /// The older CCPA notice's answer, for a portal configured that way.
     func didReceiveCCPAConsent(string: String) {
+        log.info("cmp ccpa consent: \(string, privacy: .public) formVisible=\(self.formVisible)")
+        if let choice = AdsRules.usTrackingChoice(usPrivacyString: string) { recordUsChoice(choice) }
         choiceMade()
+    }
+
+    /// Keeps what AdsRules.usChoiceToKeep says to keep: an opt-out always,
+    /// a yes only as a choice made on the notice now up, an unanswered
+    /// notice only where nothing was on file.
+    private func recordUsChoice(_ reported: AdsRules.UsTrackingChoice) {
+        let defaults = UserDefaults.standard
+        let onFile = defaults.string(forKey: AdsRules.usTrackingChoiceKey).flatMap(AdsRules.UsTrackingChoice.init)
+        let keep = AdsRules.usChoiceToKeep(
+            onFile: onFile, reported: reported, noticeUp: formVisible, optedOutOnThisNotice: optedOutOnThisForm
+        )
+        if formVisible, reported != .unanswered {
+            answeredOnThisForm = true
+            if reported == .optedOut { optedOutOnThisForm = true }
+        }
+        log.info("us notice: reported=\(reported.rawValue, privacy: .public) kept=\(keep?.rawValue ?? "none", privacy: .public)")
+        defaults.set(keep?.rawValue, forKey: AdsRules.usTrackingChoiceKey)
+    }
+
+    /// A form is leaving the screen. A US notice that leaves with no answer
+    /// given on it is recorded as that (not a yes), unless an earlier answer
+    /// is on file. Call before resetFormWatch.
+    private func noteFormLeaving() {
+        guard formVisible, visibleRegulation == .mspa || visibleRegulation == .ccpa, !answeredOnThisForm else { return }
+        recordUsChoice(.unanswered)
     }
 
     /// A choice landed while a form was up. The TCF form reports its own
@@ -419,6 +577,7 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
         let how = stillUp ? " (its screens still up a minute after the choice; settling anyway)"
             : choiceAt == nil ? " (left without a choice)" : ""
         log.info("cmp form closed\(how, privacy: .public)")
+        noteFormLeaving()
         resetFormWatch()
         formClosed()
     }
@@ -469,7 +628,10 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
             if !formVisible {
                 seenOnScreen = false
                 closeWhenGone = false
+                answeredOnThisForm = false
+                optedOutOnThisForm = false
             }
+            visibleRegulation = info.regulationShown
             formVisible = true
             timeout?.cancel()
             timeout = nil
@@ -486,6 +648,7 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
                 if closeWatch == nil { watchForClose() }
                 return
             }
+            noteFormLeaving()
             resetFormWatch()
             formClosed()
         }
@@ -523,6 +686,9 @@ extension AdsService: ChoiceCmpDelegate, CCPADelegate {
     /// persisted on an earlier launch).
     func cmpDidError(error: Error) {
         log.error("cmp error: \(error.localizedDescription, privacy: .public)")
+        // Whatever it said before, the CMP is not a witness for this launch
+        // any more: no tracking prompt on its word (AdsRules.mayAskToTrack).
+        cmpLoaded = false
         resetFormWatch()
         formClosed()
     }

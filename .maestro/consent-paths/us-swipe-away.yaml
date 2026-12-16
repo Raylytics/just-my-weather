@@ -1,0 +1,12 @@
+# The notice swiped away unanswered: not a yes, so no tracking prompt.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-notice.yaml
+- swipe:
+    start: 50%, 12%
+    end: 50%, 95%
+    duration: 400
+- extendedWaitUntil:
+    notVisible: 'ACCEPT ALL'
+    timeout: 8000
+- runFlow: after-no.yaml

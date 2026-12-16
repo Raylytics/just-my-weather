@@ -1,0 +1,18 @@
+# The path App Review took on 0.5.0 (7): opt out on the notice. No tracking
+# prompt may follow (5.1.1(iv), just-my-weather-i6h8).
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-notice.yaml
+- tapOn: 'CHANGE PREFERENCES'
+- tapOn: '.*Sharing of my personal data.*Switch Off'
+- tapOn: '.*the Sale of my Personal Data.*Switch Off'
+- tapOn: '.*Targeted Advertising.*Switch Off'
+- tapOn: 'SAVE & CLOSE'
+- extendedWaitUntil:
+    visible: 'Your privacy choices have been saved.*'
+    timeout: 10000
+    optional: true
+- tapOn:
+    text: 'OK'
+    optional: true
+- runFlow: after-no.yaml
