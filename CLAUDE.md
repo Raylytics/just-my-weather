@@ -302,6 +302,15 @@ and the gotchas; `store-assets/app-store-listing.md` for every App Store
 Connect field; `docs/RELEASES.md` ("iOS") for the per-version log. Uploads
 fall under "Release confirmation gate" above.
 
+**Before any version is submitted for review, run `docs/APP_REVIEW.md`
+"Before every submission"** (four rejections so far; the file has each
+one's real cause and every consent and tracking path with what must follow
+it). `scripts/ios/check-consent-paths.sh <udid>` is its scripted part. Two
+rules there are not to be loosened to pass a build: Apple's tracking
+prompt is asked only after a yes on the consent form, and the ad SDK
+starts only once that prompt has an answer (Appodeal asks it itself
+otherwise).
+
 ### One version, two apps
 
 - **`VERSION`** (repo root) is the one semver for both apps.

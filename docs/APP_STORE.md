@@ -234,6 +234,12 @@ The Maestro suite is not run by the orchestrator. Run it on the simulator
 against the commit being cut first (`scripts/e2e.sh ios <udid>`; CLAUDE.md
 "iOS app").
 
+**A build headed for review, not only TestFlight, also goes through
+`docs/APP_REVIEW.md` "Before every submission"**: the consent and tracking
+paths (`scripts/ios/check-consent-paths.sh <udid>` for the US ones, by hand
+for the EEA form), an iPad run, the reviewer notes read against the build,
+and the recordings. Four rejections came from paths nobody had walked.
+
 ### Versioning
 
 - `VERSION` (repo root) is the one semver for both apps.
