@@ -1,0 +1,11 @@
+# After a "no" on the notice: give Apple's tracking prompt time to come,
+# then insist it did not. The script also reads the system log, which sees
+# a request even when no prompt is drawn.
+appId: io.raylytics.justmyweather
+---
+- extendedWaitUntil:
+    visible: 'Ask App Not to Track'
+    timeout: 12000
+    optional: true
+- assertNotVisible: 'Ask App Not to Track'
+- assertVisible: 'Settings'

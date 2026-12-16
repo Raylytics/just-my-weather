@@ -1,0 +1,16 @@
+# CHANGE PREFERENCES, then SAVE & CLOSE with nothing touched. The notice's
+# fourth switch (unrelated purposes) is an opt-out that starts ON, so this
+# is not a yes: no tracking prompt.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-notice.yaml
+- tapOn: 'CHANGE PREFERENCES'
+- tapOn: 'SAVE & CLOSE'
+- extendedWaitUntil:
+    visible: 'Your privacy choices have been saved.*'
+    timeout: 10000
+    optional: true
+- tapOn:
+    text: 'OK'
+    optional: true
+- runFlow: after-no.yaml
