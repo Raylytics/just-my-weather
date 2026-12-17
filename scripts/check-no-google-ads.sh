@@ -25,6 +25,15 @@
 # or initialize it. The self-test runs before every scan, so a broken
 # pattern fails loudly instead of passing an empty scan. Source:
 # raylytics/docs/ad-migration/RUNBOOK.md, "Guardrail and CI".
+#
+# The iPhone app is the exception since 2026-12-17 (Evan's decision, after
+# the AdMob account was reinstated; docs/APP_REVIEW.md has why). It is back
+# on Google Mobile Ads behind Google's User Messaging Platform, so files
+# under iosApp/ and scripts/ios/ are held to the opposite rule: Google's
+# two SDKs are allowed there, and what may not come back is the stack they
+# replaced (Appodeal's packages and calls, its bundled consent manager, the
+# InMobi CMP) or any mediation adapter. One ad stack per platform. Android
+# and everything shared stay under the deny list above.
 set -euo pipefail
 
 # One extended regex per line. Keep them anchored to the artifact spelling.
@@ -68,12 +77,29 @@ UMP=(
   'StackConsentManager'
   'Appodeal\.(setNonPersonalized|requestConsentInfoUpdate|showConsentForm(IfNeeded)?|showPrivacyOptionsForm|revokeConsent|consentStatus)\b'
 )
+# The iPhone app's own rule (see the header): no Appodeal, no InMobi CMP,
+# no mediation adapters. Prose may name them; these are artifact spellings.
+IOS_DENY=(
+  'Appodeal-Swift-Package'
+  'import Appodeal'
+  'Appodeal\.(initialize|set[A-Z][A-Za-z]*|requestConsentInfoUpdate|showConsentForm(IfNeeded)?|showPrivacyOptionsForm|revokeConsent|consentStatus)\b'
+  'APD[A-Z][A-Za-z]*(Adapter|View)'
+  'StackConsentManager'
+  'import InMobiCMP'
+  'InMobiCMP\.xcframework'
+  'ChoiceCmp\.'
+  'AppLovinMediationGoogle(AdManager)?Adapter'
+  'BDMNotsyAdapter'
+  'react-native-google-mobile-ads'
+)
+IOS_PATH='(^|/)(iosApp|scripts/ios)/'
 EXCLUDE='^(docs/|\.beads/|\.roborev/|\.roborev\.toml$|CHANGELOG\.md$|node_modules/|Pods/|build/|iosApp/build/|scripts/check-no-google-ads\.sh$|localization/)'
 LOCKFILE='(^|/)(Podfile\.lock|Package\.resolved|[^/]*\.lockfile)$'
 
 deny_pattern="$(IFS='|'; echo "${DENY[*]}")"
 ump_pattern="$(IFS='|'; echo "${UMP[*]}")"
 full_pattern="$deny_pattern|$ump_pattern"
+ios_pattern="$(IFS='|'; echo "${IOS_DENY[*]}")"
 # The one allowed thing the gms.ads rule would otherwise catch.
 ALLOWED='com\.google\.android\.gms\.ads\.identifier'
 
@@ -103,12 +129,17 @@ scan() { # scan <pattern> <file>...  → prints hits, returns 1 if any, 2 on a g
   return 0
 }
 
-# scan_files <file>... → lockfiles get the deny tier only, everything else both.
+# scan_files <file>... → the iPhone app's files get its own rule; of the
+# rest, lockfiles get the deny tier only, everything else both.
 scan_files() {
-  local f locks=() others=() rc=0 r
+  local f locks=() others=() ios=() rc=0 r
   for f in "$@"; do
-    if [[ "$f" =~ $LOCKFILE ]]; then locks+=("$f"); else others+=("$f"); fi
+    if [[ "$f" =~ $IOS_PATH ]]; then ios+=("$f")
+    elif [[ "$f" =~ $LOCKFILE ]]; then locks+=("$f")
+    else others+=("$f"); fi
   done
+  r=0; scan "$ios_pattern" "${ios[@]+"${ios[@]}"}" || r=$?
+  [ "$r" -gt "$rc" ] && rc=$r
   r=0; scan "$full_pattern" "${others[@]+"${others[@]}"}" || r=$?
   [ "$r" -gt "$rc" ] && rc=$r
   r=0; scan "$deny_pattern" "${locks[@]+"${locks[@]}"}" || r=$?
@@ -137,7 +168,26 @@ self_test() {
   printf 'Appodeal.setNonPersonalized(true)\n' > "$tmp/NonPersonalized.kt"
   mkdir "$tmp/stack"
   printf '  - StackConsentManager (4.1.0)\n' > "$tmp/stack/Podfile.lock"
+  mkdir -p "$tmp/iosApp/App" "$tmp/scripts/ios" "$tmp/shared"
+  printf 'import GoogleMobileAds\nimport UserMessagingPlatform\n' > "$tmp/iosApp/App/Ads.swift"
+  printf '    url: https://github.com/googleads/swift-package-manager-google-mobile-ads\n    url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform\n' > "$tmp/iosApp/project.yml"
+  printf 'ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511\n' > "$tmp/iosApp/Debug.xcconfig"
+  printf 'grep -q "ca-app-pub-3940256099942544" "$f"\n' > "$tmp/scripts/ios/common.sh"
+  printf 'import Appodeal\n' > "$tmp/iosApp/App/Old.swift"
+  printf '    url: https://github.com/appodeal/Appodeal-Swift-Package\n' > "$tmp/iosApp/old.yml"
+  printf 'import InMobiCMP\n' > "$tmp/iosApp/App/OldCmp.swift"
+  printf '// Appodeal showed its own form; the InMobi CMP is gone too.\n' > "$tmp/iosApp/App/Prose.swift"
+  printf 'import GoogleMobileAds\n' > "$tmp/shared/Ads.swift"
   local ok=1
+  scan_files "$tmp/iosApp/App/Ads.swift" >/dev/null || { echo "self-test FAILED: Google's SDKs must pass in the iPhone app" >&2; ok=0; }
+  scan_files "$tmp/iosApp/project.yml" >/dev/null || { echo "self-test FAILED: Google's packages must pass in the iPhone project" >&2; ok=0; }
+  scan_files "$tmp/iosApp/Debug.xcconfig" >/dev/null || { echo "self-test FAILED: an AdMob id must pass in the iPhone config" >&2; ok=0; }
+  scan_files "$tmp/scripts/ios/common.sh" >/dev/null || { echo "self-test FAILED: the sample publisher must pass in the iOS scripts" >&2; ok=0; }
+  scan_files "$tmp/iosApp/App/Prose.swift" >/dev/null || { echo "self-test FAILED: prose naming the old stack must pass" >&2; ok=0; }
+  if scan_files "$tmp/iosApp/App/Old.swift" >/dev/null; then echo "self-test FAILED: an Appodeal import in the iPhone app must be caught" >&2; ok=0; fi
+  if scan_files "$tmp/iosApp/old.yml" >/dev/null; then echo "self-test FAILED: Appodeal's package in the iPhone project must be caught" >&2; ok=0; fi
+  if scan_files "$tmp/iosApp/App/OldCmp.swift" >/dev/null; then echo "self-test FAILED: an InMobi CMP import in the iPhone app must be caught" >&2; ok=0; fi
+  if scan_files "$tmp/shared/Ads.swift" >/dev/null; then echo "self-test FAILED: Google Mobile Ads outside the iPhone app must still be caught" >&2; ok=0; fi
   scan_files "$tmp/allowed.kts" >/dev/null || { echo "self-test FAILED: the ads-identifier module must pass" >&2; ok=0; }
   scan_files "$tmp/allowed-pkg.txt" >/dev/null || { echo "self-test FAILED: the ads.identifier package must pass" >&2; ok=0; }
   if scan_files "$tmp/denied.kts" >/dev/null; then echo "self-test FAILED: play-services-ads must be caught" >&2; ok=0; fi
@@ -179,6 +229,6 @@ rc=0
 scan_files "${files[@]}" || rc=$?
 case "$rc" in
   0) echo "check-no-google-ads: clean (${#files[@]} files)" ;;
-  1) echo "check-no-google-ads: AdMob-dependent or UMP references found (above). Remove them; see RUNBOOK.md 'Deny list'." >&2; exit 1 ;;
+  1) echo "check-no-google-ads: references to an ad stack that does not belong where they are (above). Outside iosApp/ and scripts/ios/ nothing may need AdMob or name UMP (RUNBOOK.md 'Deny list'); inside them nothing of Appodeal or the InMobi CMP may return." >&2; exit 1 ;;
   *) exit "$rc" ;;
 esac

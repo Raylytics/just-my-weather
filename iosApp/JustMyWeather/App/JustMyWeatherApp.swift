@@ -64,10 +64,11 @@ struct ComposeView: UIViewControllerRepresentable {
         let controller = AppDelegate.app.mainViewController()
         // Once the first screen is up: the location prompt first, then the
         // consent form, then Apple's tracking prompt (AdsService). The
-        // reverse of Android, on purpose: the InMobi CMP's page asks WebKit
-        // for geolocation itself, so a location question still open put the
-        // system prompt over its consent form (seen 2026-11-15 over an EEA
-        // VPN). Answered first, nothing lands on the form. Off a first
+        // reverse of Android, on purpose: one system prompt at a time, and
+        // none over the consent form. (It began with the InMobi CMP, whose
+        // page asked WebKit for geolocation itself and so raised this prompt
+        // over its own form, seen 2026-11-15; the order outlived that CMP
+        // because App Review has now seen it four times.) Off a first
         // launch the question is already answered and consent starts at once.
         DispatchQueue.main.async {
             AppDelegate.platform.locationService.start {

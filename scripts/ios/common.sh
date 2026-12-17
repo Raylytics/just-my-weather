@@ -135,10 +135,6 @@ sedi() {
 xcodegen_generate() {
   command -v xcodegen >/dev/null 2>&1 \
     || die "xcodegen not found — the Xcode project is generated from iosApp/project.yml. Install it: brew install xcodegen"
-  # The InMobi CMP framework must exist before Xcode plans a build: a
-  # linked xcframework is read at planning time, before any script phase
-  # runs, so the target's own pre-build step can only check, not fetch.
-  bash "$SCRIPT_DIR/fetch-inmobi-cmp.sh" || die "fetch-inmobi-cmp.sh failed"
   echo "==> xcodegen generate (iosApp/project.yml → JustMyWeather.xcodeproj)" >&2
   (cd "$IOS_DIR" && xcodegen generate --quiet) || die "xcodegen generate failed"
 }
@@ -177,30 +173,35 @@ require_team_configured() {
   echo "    signing team: $team" >&2
 }
 
-# Gate: the ad and consent ids are set, and set to something real. A blank
-# or placeholder id makes AdsService.swift skip the ad path entirely, which
-# is right for a clone that has no Ads.xcconfig and wrong for a build that
-# goes to the store: a TestFlight build is promoted as-is, so there is no
-# escape hatch (the AdMob gate this replaces had none either).
-ADS_XCCONFIG="$CONFIG_DIR/Ads.xcconfig"
-export ADS_XCCONFIG
-read_ads_xcconfig() { # read_ads_xcconfig <KEY> → the value, or empty
-  [ -f "$ADS_XCCONFIG" ] || return 0
-  sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*([^[:space:];]*).*/\1/p" "$ADS_XCCONFIG" | head -1
-}
+# Gate: a store build carries the real AdMob ids. Release.xcconfig falls
+# back to Google's SAMPLE ids and only the gitignored AdMob.xcconfig replaces
+# them, so a machine without that file (or with the example's placeholders,
+# or with the sample ids pasted in) would archive a build that serves test
+# ads and takes its consent forms from Google's sample app. A TestFlight
+# build is promoted as-is, so there is no escape hatch.
+ADMOB_XCCONFIG="$CONFIG_DIR/AdMob.xcconfig"
+export ADMOB_XCCONFIG
 require_ads_configured() {
-  local key pcode
-  [ -f "$ADS_XCCONFIG" ] || die "no $ADS_XCCONFIG. Copy iosApp/Config/Ads.xcconfig.example to Ads.xcconfig and fill in the Appodeal app key and the InMobi CMP p-code."
-  key="$(read_ads_xcconfig JMW_APPODEAL_APP_KEY)"
-  pcode="$(read_ads_xcconfig JMW_INMOBI_PCODE)"
-  case "$key" in ''|REPLACE_WITH_*) die "JMW_APPODEAL_APP_KEY in $ADS_XCCONFIG is blank or a placeholder; a store build must carry the real Appodeal app key." ;; esac
-  case "$pcode" in ''|REPLACE_WITH_*) die "JMW_INMOBI_PCODE in $ADS_XCCONFIG is blank or a placeholder; a store build must carry the real InMobi CMP p-code." ;; esac
-  [[ "$pcode" == p-* ]] || die "JMW_INMOBI_PCODE in $ADS_XCCONFIG does not look like an InMobi p-code (expected p-...)."
-  for cfg in Debug Release; do
-    grep -qE '^[[:space:]]*#include\?[[:space:]]+"Ads\.xcconfig"' "$CONFIG_DIR/$cfg.xcconfig" \
-      || die "$CONFIG_DIR/$cfg.xcconfig does not #include? \"Ads.xcconfig\"; the ids would never reach the build."
+  local key value
+  [ -f "$ADMOB_XCCONFIG" ] || die "no $ADMOB_XCCONFIG, so this build would serve Google's SAMPLE ads. Copy iosApp/Config/AdMob.xcconfig.example to AdMob.xcconfig and fill in the real ids."
+  if grep -q "ca-app-pub-3940256099942544" "$ADMOB_XCCONFIG"; then
+    die "$ADMOB_XCCONFIG contains Google's sample publisher (ca-app-pub-3940256099942544). Put the real AdMob ids in it."
+  fi
+  for key in ADMOB_APP_ID ADMOB_BANNER_UNIT_ID; do
+    value="$(sed -nE "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*(.*)\$/\\1/p" "$ADMOB_XCCONFIG" | head -1)"
+    case "$value" in
+      "") die "$key is missing from $ADMOB_XCCONFIG; Release would fall back to the SAMPLE id" ;;
+      *XXXX*|*NNNN*) die "$key in $ADMOB_XCCONFIG is still the example placeholder" ;;
+      ca-app-pub-*) ;;
+      *) die "$key in $ADMOB_XCCONFIG does not look like an AdMob id (expected ca-app-pub-...)" ;;
+    esac
   done
-  echo "    ads: Appodeal app key and InMobi p-code set" >&2
+  grep -qE '^[[:space:]]*#include\?[[:space:]]+"AdMob\.xcconfig"' "$CONFIG_DIR/Release.xcconfig" \
+    || die "$CONFIG_DIR/Release.xcconfig does not #include? \"AdMob.xcconfig\"; the ids would never reach the build."
+  # The include must come after the sample fallbacks, or they win.
+  [ "$(grep -nE '^[[:space:]]*(ADMOB_|#include\? "AdMob)' "$CONFIG_DIR/Release.xcconfig" | tail -1 | grep -c 'AdMob.xcconfig')" = 1 ] \
+    || die "$CONFIG_DIR/Release.xcconfig sets an ADMOB_ id after including AdMob.xcconfig; the sample would override the real id."
+  echo "    ads: AdMob app id and banner unit set" >&2
 }
 
 # ASC API key flags for xcodebuild, when team.properties has them. Lets

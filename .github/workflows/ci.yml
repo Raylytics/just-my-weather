@@ -62,10 +62,11 @@ jobs:
         with:
           packages: platform-tools
       - run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
-      # google-ads-exit guardrail: no Google ad dependency, import, id or
-      # adapter may come back (scripts/check-no-google-ads.sh, also a
-      # pre-commit hook). Fails the job on the first hit.
-      - name: No Google ad dependencies
+      # Ad stack guardrail (scripts/check-no-google-ads.sh, also a pre-commit
+      # hook): outside the iPhone app no Google ad dependency, import, id
+      # or adapter may come back; inside it, no Appodeal or InMobi CMP.
+      # Fails the job on the first hit.
+      - name: One ad stack per platform
         run: scripts/check-no-google-ads.sh
       # assembleDebugAndroidTest COMPILES the instrumented tests without a
       # device: without it nothing type-checks that source set, so renaming a

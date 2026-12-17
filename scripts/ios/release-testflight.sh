@@ -7,8 +7,8 @@
 # Pipeline:
 #   0. release-drift.sh        — what shared/ code iOS hasn't shipped (advisory)
 #   1. refuse a dirty tree     — the build must be a committed state
-#   2. ad and consent ids      — archive.sh refuses a blank or placeholder
-#                                Appodeal app key or InMobi p-code
+#   2. AdMob ids               — archive.sh refuses Google's SAMPLE ids, a
+#                                placeholder, or a missing AdMob.xcconfig
 #   3. scripts/verify.sh       — the JVM gate; plus :shared:allTests (the
 #                                shared module's iOS tests, which need a Mac)
 #   4. sync-version.sh --check — VERSION, versionName, MARKETING_VERSION agree
@@ -84,11 +84,10 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   die "working tree has uncommitted changes; commit (or stash) first so the cut is a known commit."
 fi
 
-# 2. Ad and consent ids: archive.sh runs require_ads_configured (common.sh),
-#    which refuses a blank or placeholder Appodeal app key or InMobi CMP
-#    p-code in iosApp/Config/Ads.xcconfig, with the shape the AdMob gate had:
-#    no escape hatch, because a TestFlight build is promoted to the App Store
-#    as-is.
+# 2. AdMob ids: archive.sh runs require_ads_configured (common.sh), which
+#    refuses a build that would carry Google's SAMPLE ids, the example's
+#    placeholders, or no iosApp/Config/AdMob.xcconfig at all. No escape
+#    hatch, because a TestFlight build is promoted to the App Store as-is.
 
 # 3. The gates. verify.sh is the JVM gate (Android + the shared module's
 #    host tests); :shared:allTests adds the shared module's iOS tests, which

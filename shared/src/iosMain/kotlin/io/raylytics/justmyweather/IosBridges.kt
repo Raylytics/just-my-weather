@@ -43,9 +43,9 @@ interface StoreBridge {
 enum class StorePurchase { PURCHASED, PENDING, CANCELLED, FAILED }
 
 /** The ads consent gate, the banner and App Tracking Transparency
- * (Platform/AdsService.swift): the InMobi CMP decides, Apple's prompt
- * follows where ads may run, then Appodeal mediation serves the banner
- * (google-ads-exit Stage B). */
+ * (Platform/AdsService.swift): Google's consent platform (UMP) decides,
+ * Apple's prompt follows only where its answer allows, then Google Mobile
+ * Ads serves the banner. */
 interface AdsBridge {
     /** Once per launch: the consent platform's request (and its form where
      * the law asks), then Apple's tracking prompt where allowed; [done] once

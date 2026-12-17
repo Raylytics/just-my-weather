@@ -283,7 +283,8 @@ private fun NoAdsNote(privacyOptionsRequired: Boolean) {
             // Consent wording only where a form applies; a first launch
             // offline, anywhere, just hasn't reached the consent platform yet
             // (roborev 5436). No store or ad company named: the consent
-            // platform is InMobi's since the Google ads exit, on both stores.
+            // platform differs per store (InMobi's on Android, Google's on
+            // the iPhone).
             text =
                 if (privacyOptionsRequired) {
                     stringResource(Res.string.settings_where_law_asks_first)
