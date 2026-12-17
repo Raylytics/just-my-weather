@@ -1,0 +1,16 @@
+# iPad twin of ../us-save-defaults.yaml. Positions: see to-notice.yaml.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-notice.yaml
+# CHANGE PREFERENCES
+- tapOn:
+    point: '410,1085'
+- runFlow: pause.yaml
+# SAVE & CLOSE, with no switch touched
+- tapOn:
+    point: '410,1135'
+- runFlow: pause.yaml
+# OK on "Your privacy choices have been saved"
+- tapOn:
+    point: '410,693'
+- runFlow: after-no.yaml

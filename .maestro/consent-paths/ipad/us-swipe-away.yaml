@@ -1,0 +1,12 @@
+# iPad twin of ../us-swipe-away.yaml. Positions: see to-notice.yaml.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-notice.yaml
+- swipe:
+    start: 410,150
+    end: 410,1120
+    duration: 400
+- extendedWaitUntil:
+    notVisible: 'When you visit this website.*'
+    timeout: 8000
+- runFlow: after-no.yaml
