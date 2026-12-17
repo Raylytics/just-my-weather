@@ -1,8 +1,8 @@
-# After a "no": Settings > Ads > Privacy choices > ACCEPT ALL. Now there is
+# After a "no": App Settings > Ads > Privacy choices > ACCEPT ALL. Now there is
 # a yes on file, so Apple's prompt follows the form closing.
 appId: io.raylytics.justmyweather
 ---
-- tapOn: 'Settings'
+- tapOn: 'App Settings'
 - scrollUntilVisible:
     element: 'Privacy choices'
     direction: DOWN

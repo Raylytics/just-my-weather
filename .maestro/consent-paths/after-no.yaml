@@ -8,4 +8,4 @@ appId: io.raylytics.justmyweather
     timeout: 12000
     optional: true
 - assertNotVisible: 'Ask App Not to Track'
-- assertVisible: 'Settings'
+- assertVisible: 'App Settings'

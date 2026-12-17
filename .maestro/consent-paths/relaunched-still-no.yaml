@@ -4,7 +4,7 @@
 appId: io.raylytics.justmyweather
 ---
 - extendedWaitUntil:
-    visible: 'Settings'
+    visible: 'App Settings'
     timeout: 20000
 - runFlow: after-no.yaml
 - assertNotVisible: 'ACCEPT ALL'

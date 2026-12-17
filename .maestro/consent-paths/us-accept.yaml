@@ -15,5 +15,5 @@ appId: io.raylytics.justmyweather
     timeout: 15000
 - tapOn: 'Ask App Not to Track'
 - extendedWaitUntil:
-    visible: 'Settings'
+    visible: 'App Settings'
     timeout: 10000
