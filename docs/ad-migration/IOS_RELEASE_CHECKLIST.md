@@ -1,5 +1,12 @@
 # iOS release checklist: 0.4.2 build 4 after the Google ads exit
 
+> **Historical (2026-12-17).** This describes the Appodeal + InMobi CMP
+> iPhone release of November 2026. The iPhone app went back to Google
+> AdMob behind Google's consent platform on 2026-12-17 (0.5.0 build 11);
+> `docs/APP_REVIEW.md` has why. For a release today use `docs/APP_STORE.md`
+> and `docs/APP_REVIEW.md` "Before every submission". Android still runs
+> the stack below.
+
 The steps from "H9 done" to "build submitted for review", in order, with
 who does each. **Agent** means an agent may do it unprompted; **Evan**
 means a human decision, credential or portal click. Nothing here uploads,
