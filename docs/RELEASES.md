@@ -44,6 +44,43 @@ A version that reaches both stores gets an entry in each.
 
 # iOS (App Store)
 
+## 0.5.0 — build 10, App Store Connect 2026-12-16
+
+Delivery d9cd0ed1-7f1e-4d93-9e8e-036adda5640b, cut from 5b97a7c on
+`release/0.5.0-att-fix` with Evan's go-ahead (asked "cut and upload build
+10 (0.5.0) ... and push that branch", answered "yes"). The build for the
+resubmission after App Review rejected 0.5.0 (7) on 2026-12-16 under
+5.1.1(iv): Apple's tracking prompt (ATT) appeared after an opt-out on the
+consent notice. It is build 7's code plus the fix and nothing else, by
+Evan's decision that day (the reviewer meets nothing new); main is 25
+commits ahead and gets the same fix through PR #56. The number is 10
+because 8 and 9 were cut from main as 0.5.1 for TestFlight.
+
+### Fixed
+- ATT is asked only after a yes on the consent form (AGREE under the TCF;
+  a US notice closed with no opt-out) or where no form applies (874aa1e).
+  Build 7 asked wherever ads were allowed, which outside the EEA is
+  always, opt-out or not.
+- The ad SDK starts only once ATT has an answer. Appodeal's bundled Stack
+  Consent Manager requests ATT itself when it starts with the question
+  open, so with the first fix alone the prompt still came four seconds
+  later. Someone who opts out, or closes the notice unanswered (Evan's
+  decision: that is a no), gets no prompt, no ad SDK and no banner until
+  they accept under App Settings > Ads > Privacy choices.
+
+### Internal
+- Gates in the cut: verify.sh (603), `:shared:allTests`, App Store
+  Connect validation. Before it, on JMW iPhone (iOS 27), on this branch:
+  AdsRulesTests 29/29; `scripts/ios/check-consent-paths.sh` passed all
+  seven US paths (opt-out, relaunch, accept later under Privacy choices,
+  save untouched, swipe away, relaunch, accept), judged on the system
+  log's record of every ATT request.
+- Not checked: the EEA (TCF) form, regions with no form, an iPad, a
+  physical device, a US state's notice other than Kentucky's.
+- Owner actions before resubmitting: just-my-weather-ujs1 (EEA walk, iPad
+  run, two screen recordings, reviewer notes item 5 from this branch,
+  Resolution Center reply).
+
 ## 0.5.0 — build 7, App Store Connect 2026-11-29
 
 Delivery 58eadc76-83cf-4634-bb61-b66fac3d88ab, cut from 1f415bd on
