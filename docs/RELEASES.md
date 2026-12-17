@@ -44,6 +44,49 @@ A version that reaches both stores gets an entry in each.
 
 # iOS (App Store)
 
+## 0.5.0 — build 11, App Store Connect 2026-12-17 (supersedes 10)
+
+Delivery 1b1b9304-a16c-47b4-991e-067fa695bd61, cut from 5a5e410 on
+`release/0.5.0-admob` with Evan's go-ahead (asked "may I push
+release/0.5.0-admob to origin, and cut and upload build 11 (0.5.0) from it
+to App Store Connect?", answered "yes"). Build 10 was never submitted:
+walking the European paths on it found Appodeal showing its own consent
+form after the InMobi one in the TCF regions, also after "Ask App Not to
+Track" (just-my-weather-gj5m). Evan's decision that day, with the AdMob
+account reinstated: the iPhone app goes back to Google. This is build
+10's code with the ad stack replaced and nothing else.
+
+### Changed
+- Ads: Google Mobile Ads 13.13.0 behind Google's consent platform (UMP
+  3.1.0) replace Appodeal and the InMobi CMP on the iPhone (a0854e1).
+  Android is unchanged.
+- Someone who refuses consent now sees the banner, served without the
+  advertising identifier. Builds 7 to 10 showed them no ads.
+- Apple's tracking prompt still follows only a yes on the consent form,
+  or comes alone where no form applies; nothing is asked and no ad SDK
+  starts before Google has answered on that launch.
+
+### Internal
+- Gates in the cut: verify.sh (603), `:shared:allTests`, App Store
+  Connect validation.
+- Before it, on the same code, with the real AdMob app id:
+  AdsRulesTests + StoreKit 27/27; `scripts/ios/check-consent-paths.sh`
+  passed all nine steps on JMW iPhone (iOS 27) and the seven it drives
+  on JMW iPad (iOS 27), its steps 7 and 9 walked by hand there; one
+  fresh install of the Release configuration on the simulator (one
+  tracking request, the ad SDK after the answer, the banner unit fills).
+- The AdMob account as it was at the cut: a European regulations message
+  (first screen Consent / Manage options), an IDFA explainer message
+  (Continue, then Apple's prompt), no US states message. A change there
+  changes what a reviewer sees without a new build: rerun the check and
+  re-read reviewer notes item 5.
+- Not checked: a physical device, a live ad, a real EEA network (Google's
+  debug geography stood in), first launch with the explainer unpublished.
+- Owner actions before resubmitting: just-my-weather-ujs1 (the explainer
+  and US states decisions, phone check from TestFlight, App Privacy
+  labels from the new table, reviewer notes, the iOS privacy policy on
+  raylytics.io, Resolution Center reply).
+
 ## 0.5.0 — build 10, App Store Connect 2026-12-16
 
 Delivery d9cd0ed1-7f1e-4d93-9e8e-036adda5640b, cut from 5b97a7c on
