@@ -1,0 +1,14 @@
+# The start of every consent path on a fresh install: the location prompt,
+# which the app asks before anything about ads. Part of
+# scripts/ios/check-consent-paths.sh; the suite (scripts/e2e.sh) does not
+# run this folder.
+appId: io.raylytics.justmyweather
+---
+- extendedWaitUntil:
+    visible: 'Allow While Using App'
+    timeout: 15000
+    optional: true
+- tapOn:
+    text: 'Allow While Using App'
+    optional: true
+- runFlow: cancel-sign-in.yaml

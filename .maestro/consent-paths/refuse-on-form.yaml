@@ -1,0 +1,24 @@
+# Refuse on Google's consent form, which is on screen: "Do not consent"
+# where this showing of the form has that button (it does when the form is
+# opened from Privacy choices in a new launch; the first-launch form, and
+# the same form reopened in that launch, have only Consent and Manage
+# options), otherwise Manage options > Confirm choices. Manage options
+# always opens with every switch off, so confirming it is a refusal, also
+# after an earlier Consent.
+appId: io.raylytics.justmyweather
+---
+- runFlow: cancel-sign-in.yaml
+- runFlow:
+    when:
+      visible: 'Do not consent'
+    commands:
+      - tapOn: 'Do not consent'
+- runFlow:
+    when:
+      visible: 'Manage options'
+    commands:
+      - tapOn: 'Manage options'
+      - extendedWaitUntil:
+          visible: 'Confirm choices'
+          timeout: 10000
+      - tapOn: 'Confirm choices'

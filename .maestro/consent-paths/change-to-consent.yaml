@@ -1,0 +1,7 @@
+# After a refusal: Privacy choices > Consent. Now there is a yes on file,
+# so Apple's prompt follows the form closing.
+appId: io.raylytics.justmyweather
+---
+- runFlow: privacy-choices.yaml
+- tapOn: 'Consent'
+- runFlow: answer-tracking.yaml

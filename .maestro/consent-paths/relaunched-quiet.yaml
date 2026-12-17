@@ -1,0 +1,12 @@
+# A cold relaunch after the consent step was answered (the script relaunches
+# with simctl: Maestro's launchApp grants every permission, tracking
+# included, which would answer Apple's question for the app). No prompt.
+appId: io.raylytics.justmyweather
+---
+- extendedWaitUntil:
+    visible: 'Settings'
+    timeout: 20000
+- runFlow: after-no.yaml
+# No check here that the consent form is gone: Google's SDK keeps the form
+# loaded off screen and Maestro reads its buttons as visible. The script
+# checks on the log that no form was due.

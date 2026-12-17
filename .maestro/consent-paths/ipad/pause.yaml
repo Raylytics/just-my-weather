@@ -1,9 +1,9 @@
-# Four seconds for the next screen to arrive. Maestro has no sleep, and the
-# screens these flows wait for are ones it cannot read on an iPad, so this
-# waits for a text that never shows.
+# Waits ${SECONDS_MS} milliseconds: Maestro has no sleep, and on the iPad it
+# cannot see Google's forms to wait for them (the app runs in a window
+# there, and its contents are not in Maestro's hierarchy).
 appId: io.raylytics.justmyweather
 ---
 - extendedWaitUntil:
-    visible: 'jmw pause: never on screen'
-    timeout: 4000
+    visible: 'jmw-never-on-screen'
+    timeout: ${SECONDS_MS}
     optional: true

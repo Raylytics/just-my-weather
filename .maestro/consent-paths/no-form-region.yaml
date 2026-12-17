@@ -1,0 +1,9 @@
+# Where no consent form applies (the US and most of the world): nothing is
+# asked before Apple's tracking prompt, so it is the one question.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-consent.yaml
+- runFlow: answer-tracking.yaml
+- extendedWaitUntil:
+    visible: 'Settings'
+    timeout: 10000

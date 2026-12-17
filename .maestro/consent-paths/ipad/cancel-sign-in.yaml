@@ -1,0 +1,14 @@
+# A Debug build launched outside the scheme has no StoreKit configuration:
+# it talks to the sandbox, which asks for an account, sometimes twice.
+appId: io.raylytics.justmyweather
+---
+- runFlow:
+    when:
+      visible: 'Sign in to Apple Account'
+    commands:
+      - tapOn: 'Cancel'
+- runFlow:
+    when:
+      visible: 'Sign in to Apple Account'
+    commands:
+      - tapOn: 'Cancel'

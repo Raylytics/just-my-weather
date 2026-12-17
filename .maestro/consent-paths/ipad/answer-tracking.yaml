@@ -1,0 +1,23 @@
+# Apple's tracking prompt is expected now: answer it with ${ANSWER}. The
+# prompt is a system alert, which Maestro can read here. Google's "Continue"
+# screen before it (an IDFA explainer message published in AdMob) cannot be
+# read, so if the prompt has not come by itself the flow taps where that
+# button is on "JMW iPad (iOS 27)", 820 x 1180 points.
+appId: io.raylytics.justmyweather
+---
+- runFlow: cancel-sign-in.yaml
+- extendedWaitUntil:
+    visible: 'Ask App Not to Track'
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      notVisible: 'Ask App Not to Track'
+    commands:
+      - tapOn:
+          point: '410,683' # Continue
+- extendedWaitUntil:
+    visible: 'Ask App Not to Track'
+    timeout: 15000
+- tapOn: ${ANSWER}
+- runFlow: cancel-sign-in.yaml

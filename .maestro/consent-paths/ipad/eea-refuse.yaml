@@ -1,0 +1,21 @@
+# The consent form, refused: Manage options > Confirm choices, by position
+# on "JMW iPad (iOS 27)" (820 x 1180 points). If Google changes the form's
+# layout the taps miss, and the script fails on "the form stored a refusal"
+# rather than passing silently.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-consent.yaml
+- runFlow:
+    file: pause.yaml
+    env:
+      SECONDS_MS: 10000
+- runFlow: cancel-sign-in.yaml
+- tapOn:
+    point: '410,874' # Manage options
+- runFlow:
+    file: pause.yaml
+    env:
+      SECONDS_MS: 4000
+- tapOn:
+    point: '410,963' # Confirm choices
+- runFlow: after-no.yaml
