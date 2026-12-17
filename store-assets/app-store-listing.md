@@ -264,32 +264,37 @@ Apple reviews the app without it.
 
 ### Notes for Reviewer (paste into the textarea)
 
+The field takes 4000 characters. Count before pasting; the 2026-12-16
+rewrite of item 5 ran to 4358 and was cut back on 2026-12-17:
+
+    awk '/^### Notes for Reviewer/{f=1;next} f&&/^```/{c++; if(c==2) exit; next} f&&c==1' store-assets/app-store-listing.md | wc -m
+
 ```
-Just My Weather is a weather app that shows only the data points the user picks, in a grid they arrange, with alerts on conditions they define. Reviewer notes:
+Just My Weather shows only the weather data the user picks, in a grid they arrange, with alerts on conditions they define. Reviewer notes:
 
 1. NO ACCOUNT. Every feature works without signing in. The app has no server of its own.
 
-2. WEATHER DATA. Forecasts come from the US National Weather Service (api.weather.gov) for US places and from MET Norway (api.met.no) elsewhere. Both are free public government services. The app sends them only the coordinates of the place being viewed.
+2. WEATHER DATA. Forecasts come from the US National Weather Service (api.weather.gov) for US places and from MET Norway (api.met.no) elsewhere, both public services. The app sends them only the coordinates of the place being viewed.
 
-3. LOCATION. Location is optional, while using the app, approximate accuracy. If declined, the app shows its default place and the user can search for a place by name (an offline list bundled in the app).
+3. LOCATION. Location is optional, while using the app, approximate accuracy. If declined, the app shows its default place and the user can search for a place by name.
 
-4. ALERTS. Alerts are rules such as "temperature below 35° overnight", checked with iOS background app refresh, so they can arrive late; the Alerts screen says so. Official NWS warnings (opt-in) post as time-sensitive notifications and exist only for US places during active warnings. A reviewer cannot trigger one on demand; a recording of an alert arriving on a physical iPhone is available on request.
+4. ALERTS. Alerts are rules such as "temperature below 35° overnight", checked with iOS background app refresh, so they can arrive late; the Alerts screen says so. Official NWS warnings (opt-in) post as time-sensitive notifications and exist only for US places during active warnings. A reviewer cannot trigger one on demand.
 
-5. ADS, CONSENT AND TRACKING. One banner at the bottom of the main screen, mediated by Appodeal. The order on first launch is fixed: (a) the location request (item 3); (b) the InMobi consent platform decides from the network location which privacy rules apply and, where a form applies, shows it and waits for it to be closed; (c) Apple's App Tracking Transparency (ATT) request, ONLY for a user who agreed on that form, or where no form applies; (d) the ad SDK starts only after the ATT request has been answered. A user who opts out, declines, or closes the form without answering is NOT asked to track, and no ad SDK runs for them: they see no ads.
+5. ADS, CONSENT AND TRACKING. One banner at the bottom of the main screen, mediated by Appodeal. The order on first launch is fixed: (a) the location request (item 3); (b) the InMobi consent platform decides from the network location which privacy rules apply and shows the form that applies, if any; (c) Apple's App Tracking Transparency (ATT) request, ONLY for a user who agreed on that form, or where no form applies; (d) the ad SDK starts only after the ATT request has been answered. A user who opts out, declines, or closes the form without answering is NOT asked to track, and no ad SDK runs for them: they see no ads.
 
-CHANGED SINCE THE LAST REVIEW. Build 7 was rejected under 5.1.1(iv) because the ATT request appeared after an opt-out on the "Do not sell my data" notice. This build never shows the ATT request after an opt-out, a refusal or a form closed unanswered, on that launch or any later one.
+CHANGED SINCE THE LAST REVIEW. Build 7 was rejected under 5.1.1(iv) because the ATT request appeared after an opt-out on the "Do not sell my data" notice. This build never shows it after an opt-out, a refusal or a form closed unanswered, on that launch or any later one.
 
 THE REGIONAL VARIATIONS AND HOW TO SEE EACH.
 - First: Settings > Privacy & Security > Tracking > "Allow Apps to Request to Track" must be on (with it off, iOS never shows the request). Then delete the app, reinstall it and open it.
 - US states with a privacy law, California included: a "Do not sell my data" notice appears after the location request. ACCEPT ALL, then OK: the ATT request follows. CHANGE PREFERENCES > SAVE & CLOSE with any opt-out left on, or the notice swiped away: no ATT request and no ads.
 - European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. AGREE (or MORE OPTIONS > AGREE TO ALL): the ATT request follows when the form closes. DISAGREE, or a choice that leaves personalised advertising off: no ATT request and no ads.
 - Elsewhere: no consent form applies; the ATT request appears a few seconds after the location request.
-- To change a choice at any time: App Settings (in the row of buttons under the weather) > Ads > Privacy choices reopens whichever form applies. Agreeing there, after an earlier opt-out, brings the ATT request when the form closes.
-The consent form loads from InMobi's servers: a VPN or DNS filter that blocks ad and tracking domains stops it, and the app then neither shows ads nor asks to track (it never asks without a consent answer). The ad is never given the user's places, rules or weather.
+- To change a choice at any time: App Settings > Ads > Privacy choices (item 6 says where App Settings is) reopens whichever form applies. Agreeing there, after an earlier opt-out, brings the ATT request when the form closes.
+The consent form loads from InMobi's servers: a VPN or DNS filter that blocks ad and tracking domains stops it, and the app then neither shows ads nor asks to track.
 
-6. IN-APP PURCHASE. "Remove ads" (remove_ads_just_my_weather), a $0.99 non-consumable. To find it: on the main screen tap App Settings (in the row of buttons under the weather; also on the error screen if the weather cannot load), then Ads > "Remove ads · $0.99". It is offered until it is bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it in every state, also after the purchase; it calls AppStore.sync() and re-reads the entitlements. After the purchase the section reads "Ads removed", the banner is gone, and the app stops showing the consent form and asking to track. If the sandbox account already owns Remove ads, the app recognizes it at launch and shows no consent form, no ATT request and no banner (a user who removed ads is not tracked); use a sandbox account without the purchase to see them.
+6. IN-APP PURCHASE. "Remove ads" (remove_ads_just_my_weather), a $0.99 non-consumable. To find it: on the main screen tap App Settings (in the row of buttons under the weather; also on the error screen if the weather cannot load), then Ads > "Remove ads · $0.99". It is offered until it is bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it in every state, also after the purchase. After the purchase the section reads "Ads removed", the banner is gone, and the app stops showing the consent form and asking to track. A sandbox account that already owns Remove ads gets no consent form, no ATT request and no banner; use one without the purchase to see them.
 
-Contact: dev@raylytics.io
+Contact: evan@raylytics.io
 ```
 
 The 0.4.0 submission's notes (read back from App Store Connect
