@@ -22,7 +22,15 @@
 #
 # Each path is a fresh install: the app is uninstalled and its privacy
 # answers reset, so nothing carries from one to the next. Run it before
-# every App Store submission (docs/APP_REVIEW.md).
+# every App Store submission (docs/APP_REVIEW.md), on the iPhone simulator
+# and on the iPad one: App Review has used an iPad every time.
+#
+# On an iPad the app runs in a window (it is iPhone-only) and Maestro cannot
+# read the notice's buttons or the app's own screens there, so the flows in
+# .maestro/consent-paths/ipad tap by position on "JMW iPad (iOS 27)". Two
+# things follow: the script checks on the log what the iPhone flows check on
+# the screen (the notice closed, the three switches were set), and path 3,
+# which goes through the app's Settings, is skipped: walk it by hand.
 
 set -uo pipefail
 
@@ -33,6 +41,13 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 APP_ID="io.raylytics.justmyweather"
 APP="$ROOT/build/ios/DerivedData/Build/Products/Debug-iphonesimulator/JustMyWeather.app"
 FLOWS="$ROOT/.maestro/consent-paths"
+IPAD=0
+if xcrun simctl list devices | grep "$UDID" | grep -q "iPad"; then
+  xcrun simctl list devices | grep "$UDID" | grep -q "JMW iPad (iOS 27)" \
+    || { echo "error: the iPad flows tap by position and fit only \"JMW iPad (iOS 27)\"" >&2; exit 2; }
+  IPAD=1
+  FLOWS="$FLOWS/ipad"
+fi
 
 xcrun simctl list devices | grep "$UDID" | grep -q "(Booted)" \
   || { echo "error: simulator $UDID is not booted" >&2; exit 2; }
@@ -73,6 +88,9 @@ app_log() {
     "processID == $PID AND (subsystem == \"$APP_ID\" OR eventMessage CONTAINS \"requestTrackingAuthorizationWithCompletionHandler API call invoked\")" \
     2>/dev/null
 }
+
+# What the iPhone flows see on the screen and the iPad ones cannot.
+expect_on_ipad() { [ "$IPAD" = 0 ] || expect "$@"; }
 
 expect() { # <description> <grep pattern> <expected count>
   local n
@@ -119,20 +137,28 @@ fi
 echo "== 1. opt out on the notice (App Review's path on 0.5.0 (7))"
 fresh_install; flow us-opt-out; judge_no
 expect "recorded as an opt-out" "us notice: reported=optedOut kept=optedOut" 1
+expect_on_ipad "all three switches were set" "sale=1 sharing=1 targeted=1" 1
+expect_on_ipad "the notice closed" "cmp form closed" 1
 echo "== 2. the same install relaunched cold"
 xcrun simctl terminate "$UDID" "$APP_ID"; sleep 2; launch
 flow relaunched-still-no; judge_no
-echo "== 3. then Privacy choices > ACCEPT ALL"
-flow change-to-accept; judge_yes
-expect "the yes replaced the opt-out" "us notice: reported=accepted kept=accepted" 1
+if [ "$IPAD" = 1 ]; then
+  echo "== 3. then Privacy choices > ACCEPT ALL: SKIPPED on the iPad, walk it by hand"
+else
+  echo "== 3. then Privacy choices > ACCEPT ALL"
+  flow change-to-accept; judge_yes
+  expect "the yes replaced the opt-out" "us notice: reported=accepted kept=accepted" 1
+fi
 
 echo "== 4. CHANGE PREFERENCES > SAVE & CLOSE with nothing touched"
 fresh_install; flow us-save-defaults; judge_no
 expect "recorded as an opt-out" "us notice: reported=optedOut kept=optedOut" 1
+expect_on_ipad "the notice closed" "cmp form closed" 1
 
 echo "== 5. the notice swiped away"
 fresh_install; flow us-swipe-away; judge_no
 expect "recorded as unanswered" "us notice: reported=unanswered kept=unanswered" 1
+expect_on_ipad "the notice closed" "User dismissed US regulation screen" 1
 echo "== 6. the same install relaunched cold"
 xcrun simctl terminate "$UDID" "$APP_ID"; sleep 2; launch
 flow relaunched-still-no; judge_no
@@ -140,10 +166,13 @@ flow relaunched-still-no; judge_no
 echo "== 7. ACCEPT ALL"
 fresh_install; flow us-accept; judge_yes
 expect "recorded as accepted" "us notice: reported=accepted kept=accepted" 1
+expect_on_ipad "the notice closed" "cmp form closed" 1
 
 clear_alerts
 xcrun simctl terminate "$UDID" "$APP_ID" >/dev/null 2>&1 || true
-if [ "$FAILED" = 0 ]; then
+if [ "$FAILED" = 0 ] && [ "$IPAD" = 1 ]; then
+  echo "PASS on the iPad, path 3 not run: ATT follows only a yes, and the ad SDK never starts with the question open"
+elif [ "$FAILED" = 0 ]; then
   echo "PASS: ATT follows only a yes, and the ad SDK never starts with the question open"
 else
   echo "FAILED: do not submit this build (docs/APP_REVIEW.md)"

@@ -1,0 +1,15 @@
+# iPad twin of ../us-accept.yaml. Positions: see to-notice.yaml.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-notice.yaml
+# ACCEPT ALL
+- tapOn:
+    point: '410,1135'
+- runFlow: pause.yaml
+# OK on "Your privacy choices have been saved"
+- tapOn:
+    point: '410,693'
+- extendedWaitUntil:
+    visible: 'Ask App Not to Track'
+    timeout: 15000
+- tapOn: 'Ask App Not to Track'

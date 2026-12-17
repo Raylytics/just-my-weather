@@ -1,0 +1,6 @@
+# iPad twin of ../relaunched-still-no.yaml: after a cold relaunch neither
+# Apple's prompt nor the notice comes back.
+appId: io.raylytics.justmyweather
+---
+- runFlow: after-no.yaml
+- assertNotVisible: 'When you visit this website.*'
