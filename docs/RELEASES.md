@@ -44,6 +44,30 @@ A version that reaches both stores gets an entry in each.
 
 # iOS (App Store)
 
+## 0.5.0 — build 10, App Store Connect 2026-12-16
+
+Delivery d9cd0ed1-7f1e-4d93-9e8e-036adda5640b, cut from 5b97a7c on
+`release/0.5.0-att-fix` (not from main) with Evan's go-ahead (asked "cut
+and upload build 10 (0.5.0) ... and push that branch", answered "yes").
+The build for the resubmission after App Review rejected 0.5.0 (7) on
+2026-12-16 under 5.1.1(iv): Apple's tracking prompt (ATT) appeared after
+an opt-out on the consent notice. By Evan's decision that day it is build
+7's code (20dd513) plus the fix and nothing else, so the reviewer meets
+nothing new; it carries none of main's work since 0.5.0. Main gets the
+same fix through PR #56.
+
+That branch's `docs/RELEASES.md` has the full entry, and its
+`store-assets/app-store-listing.md` the reviewer notes for this
+submission ("App Settings", the 0.5.0 label; main's say "Settings").
+Gates: verify.sh (603), `:shared:allTests`, App Store Connect validation;
+AdsRulesTests 29/29 and `scripts/ios/check-consent-paths.sh` 7/7 on JMW
+iPhone (iOS 27). Not checked: the EEA form, an iPad, a physical device.
+Owner actions: just-my-weather-ujs1.
+
+Main's build counter moves to 10 with this entry, so the next cut from
+main is 11. `docs/PARITY.md` "Last iOS build" stays at build 9's commit:
+that is still the newest shared code any iOS build carries.
+
 ## 0.5.1 — build 9, TestFlight 2026-12-07
 
 Delivery 1aa98d4c-e417-428e-a53e-bbad0b0f07c5, cut from main at c71e5c6
