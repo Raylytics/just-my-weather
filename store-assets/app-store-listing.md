@@ -279,7 +279,7 @@ Just My Weather is a weather app that shows only the data points the user picks,
 
 CHANGED SINCE THE LAST REVIEW. Build 7 was rejected under 5.1.1(iv) because the ATT request appeared after an opt-out on the "Do not sell my data" notice. This build never shows the ATT request after an opt-out, a refusal or a form closed unanswered, on that launch or any later one.
 
-THE REGIONAL VARIATIONS AND HOW TO SEE EACH. Screen recordings on a physical iPhone, fresh install, recorded in the US: accepting, <<RECORDING-URL-ACCEPT>>; opting out, <<RECORDING-URL-OPT-OUT>>
+THE REGIONAL VARIATIONS AND HOW TO SEE EACH.
 - First: Settings > Privacy & Security > Tracking > "Allow Apps to Request to Track" must be on (with it off, iOS never shows the request). Then delete the app, reinstall it and open it.
 - US states with a privacy law, California included: a "Do not sell my data" notice appears after the location request. ACCEPT ALL, then OK: the ATT request follows. CHANGE PREFERENCES > SAVE & CLOSE with any opt-out left on, or the notice swiped away: no ATT request and no ads.
 - European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. AGREE (or MORE OPTIONS > AGREE TO ALL): the ATT request follows when the form closes. DISAGREE, or a choice that leaves personalised advertising off: no ATT request and no ads.
@@ -298,27 +298,25 @@ sentence in note 4: nothing was attached, so nothing may claim to be.
 Keep it that way unless a video is actually attached (a placeholder, or a
 promise of one, is a 2.1(a) "Information Needed" rejection).
 
-**The two `<<RECORDING-URL-…>>` tokens in item 5 are not to be pasted.**
-Replace them with the links to the recordings made from the build being
-submitted (one accepting, one opting out; `docs/APP_REVIEW.md` on main, "Before
-every submission", step 5). The 0.5.0 (7) recording
-(https://www.youtube.com/shorts/Aq053NhdyF8) shows the accept path of a
-build whose opt-out path was rejected; do not reuse it. Item 5 was
-rewritten 2026-12-16 after the 5.1.1(iv) rejection of 0.5.0 (7): the old
-text told the reviewer that the ATT request follows "make choices and
-save", which was the defect.
+**Item 5 carries no recording (Evan's decision, 2026-12-17, for the
+0.5.0 (10) resubmission).** It was rewritten 2026-12-16 after the
+5.1.1(iv) rejection of 0.5.0 (7): the old text told the reviewer that the
+ATT request follows "make choices and save", which was the defect. The
+steps in it are what the reviewer has to go on, so read them against the
+build before every submission (`docs/APP_REVIEW.md` "Before every
+submission").
 
-**Since the 0.5.0 (6) rejection (2026-11-28) a recording is required.**
-App Review asked for a screen recording from a physical device showing a
-fresh install, the ATT request and the flow after it, "in the Notes
-field". The 0.5.0 (7) recording (2026-11-29, iPhone 8 on iOS 16.7,
-TestFlight build 7) was made in the US with no VPN: NordVPN on the phone
-blocked InMobi's servers, so the CMP never loaded and the app, correctly,
-never asked to track (just-my-weather-d3u). The European paths were
-checked on the simulator over a German VPN instead (AGREE; decline, then
-Privacy choices > AGREE), each followed by the ATT request. Re-record
-when the flow changes; a VPN for an EEA recording must not filter ad or
-tracking domains.
+The risk taken: after the 0.5.0 (6) rejection (2026-11-28) App Review
+asked for a screen recording from a physical device showing a fresh
+install, the ATT request and the flow after it, "in the Notes field", and
+may ask again. If it does, record from the build under review, once
+accepting and once opting out. Do not reuse the 0.5.0 (7) recording
+(https://www.youtube.com/shorts/Aq053NhdyF8): it shows the accept path of
+a build whose opt-out path was rejected. A VPN for an EEA recording must
+not filter ad or tracking domains: NordVPN on the phone blocked InMobi's
+servers on 2026-11-29, so the form never loaded and the app, correctly,
+never asked to track (just-my-weather-d3u). The European paths are
+checked on the simulator over a German VPN on the Mac instead.
 
 ---
 
