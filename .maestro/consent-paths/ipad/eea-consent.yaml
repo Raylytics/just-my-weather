@@ -1,0 +1,13 @@
+# The consent form, accepted, by position on "JMW iPad (iOS 27)": the one
+# answer on it Apple's tracking prompt follows.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-consent.yaml
+- runFlow:
+    file: pause.yaml
+    env:
+      SECONDS_MS: 10000
+- runFlow: cancel-sign-in.yaml
+- tapOn:
+    point: '410,814' # Consent
+- runFlow: answer-tracking.yaml

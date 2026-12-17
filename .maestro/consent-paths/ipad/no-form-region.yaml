@@ -1,0 +1,6 @@
+# Where no consent form applies: nothing is asked before Apple's tracking
+# prompt. The iPad twin of ../no-form-region.yaml.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-consent.yaml
+- runFlow: answer-tracking.yaml

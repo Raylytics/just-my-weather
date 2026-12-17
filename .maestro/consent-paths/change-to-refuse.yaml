@@ -1,0 +1,7 @@
+# After a consent: Privacy choices, refused. Apple's question was answered
+# long ago; nothing may ask it again.
+appId: io.raylytics.justmyweather
+---
+- runFlow: privacy-choices.yaml
+- runFlow: refuse-on-form.yaml
+- runFlow: after-no.yaml

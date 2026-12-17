@@ -1,0 +1,14 @@
+# The consent form, accepted: the one answer on it Apple's tracking prompt
+# follows.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-consent.yaml
+- extendedWaitUntil:
+    visible: 'Manage options'
+    timeout: 25000
+- runFlow: cancel-sign-in.yaml
+- tapOn: 'Consent'
+- runFlow: answer-tracking.yaml
+- extendedWaitUntil:
+    visible: 'App Settings'
+    timeout: 10000

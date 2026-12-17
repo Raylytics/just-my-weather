@@ -1,0 +1,10 @@
+# The consent form, refused (refuse-on-form.yaml says how). No tracking
+# prompt may follow (5.1.1(iv), just-my-weather-i6h8).
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-consent.yaml
+- extendedWaitUntil:
+    visible: 'Manage options'
+    timeout: 25000
+- runFlow: refuse-on-form.yaml
+- runFlow: after-no.yaml

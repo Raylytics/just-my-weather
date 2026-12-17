@@ -1,8 +1,9 @@
-# iPad twin of ../after-no.yaml: Apple's tracking prompt must not appear.
-# The glance cannot be read here, so that the notice closed is checked by
-# scripts/ios/check-consent-paths.sh on the app's log.
+# After a "no", or on a launch where nothing is owed: give Apple's tracking
+# prompt time to come, then insist it did not. Google's own screen cannot be
+# seen here; the script's log check covers what follows from it.
 appId: io.raylytics.justmyweather
 ---
+- runFlow: cancel-sign-in.yaml
 - extendedWaitUntil:
     visible: 'Ask App Not to Track'
     timeout: 12000
