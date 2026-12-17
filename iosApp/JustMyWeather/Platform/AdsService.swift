@@ -30,11 +30,17 @@ import UserMessagingPlatform
 ///   3. Google Mobile Ads starts, and every banner loads after that, never
 ///      before.
 ///
-/// Nothing but step 2 asks Apple's question. Google Mobile Ads never does,
-/// and UMP does only through an "IDFA explainer" message, which must stay
-/// unpublished in AdMob > Privacy & messaging (docs/APP_REVIEW.md;
+/// Two things can ask Apple's question, and only one does on any launch.
+/// Google Mobile Ads never asks. UMP asks by itself when an "IDFA
+/// explainer" message is published in AdMob > Privacy & messaging, which
+/// it was on 2026-12-17: its "Continue" screen and then the prompt where
+/// no consent form applies, the prompt alone after Consent on the form,
+/// neither after a refusal. The question is then answered before step 2
+/// runs, and step 2 skips it. With no explainer published, step 2 asks.
+/// Either way it is asked once (docs/APP_REVIEW.md, rule 3;
 /// scripts/ios/check-consent-paths.sh counts every request in the system
-/// log, whoever made it). So someone who said no is not asked and still
+/// log, whoever made it, and must be rerun when the AdMob messages
+/// change). Someone who said no is not asked and still
 /// gets a banner: Google serves it without the advertising id, on the
 /// consent UMP stored (the IAB TCF and GPP keys in UserDefaults, which the
 /// ad SDK reads by itself).

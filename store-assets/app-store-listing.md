@@ -55,7 +55,7 @@ Every content item **None** / **No**, except:
 
 | Question | Answer |
 |---|---|
-| Advertising | **Yes**. The app shows one banner, mediated by Appodeal, to anyone who has not bought Remove Ads. Leaving it unset halted open-frame's 1.5.1 review (2026-10-10); Apple's scan finds the SDKs. |
+| Advertising | **Yes**. The app shows one banner, served by Google AdMob, to anyone who has not bought Remove Ads. Leaving it unset halted open-frame's 1.5.1 review (2026-10-10); Apple's scan finds the SDKs. |
 | Unrestricted web access | No |
 | Gambling and contests | No |
 | User-generated content | No |
@@ -135,14 +135,14 @@ NO ACCOUNT, YOUR DATA STAYS PUT
 
 • No sign-up and no analytics of our own. Your view, places, and alert rules stay on your iPhone.
 • Location is approximate and optional. The weather services receive only the coordinates of the place you are looking at.
-• Ads come through Appodeal, which measures its own ads. Ads are personalized only if you allow tracking and, where the law asks, consent.
+• Ads come through Google AdMob, which measures its own ads. Ads are personalized only if you allow tracking and, where the law asks, consent.
 
 If you have been looking for a customizable weather app that shows only what you ask for, this is it.
 
 Weather from the US National Weather Service in the United States and from MET Norway elsewhere. Official weather warnings are available in the US only.
 ```
 
-(2827 chars, measured with `wc -m`.)
+(2826 chars, measured with `wc -m`.)
 
 ### Keywords (100 chars max, comma-separated, no spaces)
 
