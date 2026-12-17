@@ -275,15 +275,17 @@ Just My Weather is a weather app that shows only the data points the user picks,
 
 4. ALERTS. Alerts are rules such as "temperature below 35° overnight", checked with iOS background app refresh, so they can arrive late; the Alerts screen says so. Official NWS warnings (opt-in) post as time-sensitive notifications and exist only for US places during active warnings. A reviewer cannot trigger one on demand; a recording of an alert arriving on a physical iPhone is available on request.
 
-5. ADS, CONSENT AND TRACKING. One banner at the bottom of the main screen, mediated by Appodeal. The order on first launch is fixed: (a) the location request (item 3); (b) the InMobi consent platform decides from the network location which privacy rules apply and, where a form applies, shows it and waits for it to be closed; (c) only then, and only if the choice allows ads, Apple's App Tracking Transparency (ATT) request; (d) only then does the ad SDK start. No ad SDK runs and nothing is tracked before both answers.
+5. ADS, CONSENT AND TRACKING. One banner at the bottom of the main screen, mediated by Appodeal. The order on first launch is fixed: (a) the location request (item 3); (b) the InMobi consent platform decides from the network location which privacy rules apply and, where a form applies, shows it and waits for it to be closed; (c) Apple's App Tracking Transparency (ATT) request, ONLY for a user who agreed on that form, or where no form applies; (d) the ad SDK starts only after the ATT request has been answered. A user who opts out, declines, or closes the form without answering is NOT asked to track, and no ad SDK runs for them: they see no ads.
 
-HOW TO SEE THE ATT REQUEST. Screen recording on a physical iPhone (build 7, fresh install, recorded in the US, so the consent step is the US notice): https://www.youtube.com/shorts/Aq053NhdyF8
+CHANGED SINCE THE LAST REVIEW. Build 7 was rejected under 5.1.1(iv) because the ATT request appeared after an opt-out on the "Do not sell my data" notice. This build never shows the ATT request after an opt-out, a refusal or a form closed unanswered, on that launch or any later one.
+
+THE REGIONAL VARIATIONS AND HOW TO SEE EACH. Screen recordings on a physical iPhone, fresh install, recorded in the US: accepting, <<RECORDING-URL-ACCEPT>>; opting out, <<RECORDING-URL-OPT-OUT>>
 - First: Settings > Privacy & Security > Tracking > "Allow Apps to Request to Track" must be on (with it off, iOS never shows the request). Then delete the app, reinstall it and open it.
-- European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. Tap AGREE (or MORE OPTIONS > AGREE TO ALL). The ATT request appears as soon as the form closes.
-- If the consent form was declined or closed: the app does not ask to track someone who declined consent. To change the choice: App Settings (in the row of buttons under the weather) > Ads > Privacy choices > AGREE. The ATT request appears when the form closes.
-- US states with a privacy law: a "Do not sell my data" notice appears. Tap ACCEPT ALL, then OK (or make choices and save). The ATT request follows.
-- Elsewhere: no consent form; the ATT request appears a few seconds after the location request.
-App Settings > Ads > Privacy choices reopens whichever form applies at any time. The consent form loads from InMobi's servers: a VPN or DNS filter that blocks ad and tracking domains stops it, and the app then neither shows ads nor asks to track (it never asks without a consent answer). The ad is never given the user's places, rules or weather.
+- US states with a privacy law, California included: a "Do not sell my data" notice appears after the location request. ACCEPT ALL, then OK: the ATT request follows. CHANGE PREFERENCES > SAVE & CLOSE with any opt-out left on, or the notice swiped away: no ATT request and no ads.
+- European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. AGREE (or MORE OPTIONS > AGREE TO ALL): the ATT request follows when the form closes. DISAGREE, or a choice that leaves personalised advertising off: no ATT request and no ads.
+- Elsewhere: no consent form applies; the ATT request appears a few seconds after the location request.
+- To change a choice at any time: App Settings (in the row of buttons under the weather) > Ads > Privacy choices reopens whichever form applies. Agreeing there, after an earlier opt-out, brings the ATT request when the form closes.
+The consent form loads from InMobi's servers: a VPN or DNS filter that blocks ad and tracking domains stops it, and the app then neither shows ads nor asks to track (it never asks without a consent answer). The ad is never given the user's places, rules or weather.
 
 6. IN-APP PURCHASE. "Remove ads" (remove_ads_just_my_weather), a $0.99 non-consumable. To find it: on the main screen tap App Settings (in the row of buttons under the weather; also on the error screen if the weather cannot load), then Ads > "Remove ads · $0.99". It is offered until it is bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it in every state, also after the purchase; it calls AppStore.sync() and re-reads the entitlements. After the purchase the section reads "Ads removed", the banner is gone, and the app stops showing the consent form and asking to track. If the sandbox account already owns Remove ads, the app recognizes it at launch and shows no consent form, no ATT request and no banner (a user who removed ads is not tracked); use a sandbox account without the purchase to see them.
 
@@ -295,6 +297,16 @@ The 0.4.0 submission's notes (read back from App Store Connect
 sentence in note 4: nothing was attached, so nothing may claim to be.
 Keep it that way unless a video is actually attached (a placeholder, or a
 promise of one, is a 2.1(a) "Information Needed" rejection).
+
+**The two `<<RECORDING-URL-…>>` tokens in item 5 are not to be pasted.**
+Replace them with the links to the recordings made from the build being
+submitted (one accepting, one opting out; `docs/APP_REVIEW.md` on main, "Before
+every submission", step 5). The 0.5.0 (7) recording
+(https://www.youtube.com/shorts/Aq053NhdyF8) shows the accept path of a
+build whose opt-out path was rejected; do not reuse it. Item 5 was
+rewritten 2026-12-16 after the 5.1.1(iv) rejection of 0.5.0 (7): the old
+text told the reviewer that the ATT request follows "make choices and
+save", which was the defect.
 
 **Since the 0.5.0 (6) rejection (2026-11-28) a recording is required.**
 App Review asked for a screen recording from a physical device showing a
