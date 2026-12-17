@@ -21,8 +21,11 @@ call; this file is what makes that call an informed one.
 | 2026-12-16 | 0.5.0 (7) | 5.1.1(iv) | ATT shown **after** the user had asked not to be tracked on the consent notice | Two causes, below | just-my-weather-i6h8 |
 
 Three of the four reviews ran on an **iPad Air 11-inch (M3)**. The app is
-iPhone-only, so it runs there in iPhone compatibility mode, and it has
-never been run on an iPad by us (just-my-weather-fe54).
+iPhone-only, so it runs there in a window at iPhone size. Its first run on
+an iPad by us was 2026-12-17, on the "JMW iPad (iOS 27)" simulator (the
+same model), with build 10's code: the notice, its switches and buttons,
+Apple's prompt and the banner all fit and respond, and every US path
+behaves as on the iPhone.
 
 ### 2026-12-16 in detail: two things asked the question
 
@@ -78,6 +81,14 @@ Every path a reviewer can take, and what must follow. "Script" is
 and judges it on the system log (every ATT request the app's process makes
 is recorded there, whoever made it). "Unit" is `AdsRulesTests`.
 
+The script runs on both of this project's simulators. On the iPad Maestro
+cannot read the notice's buttons or the app's own screens (the app is in a
+window there), so the flows in `.maestro/consent-paths/ipad` tap by
+position, the script checks on the log that the notice closed, and its
+step 3 (changing the answer from Settings) is skipped: walk it by hand. If the
+consent platform changes the notice's layout, those positions move; the
+run then fails on "the notice closed", not silently.
+
 ### US state with a privacy law (the "Do not sell my data" notice)
 
 | # | Path | ATT prompt | Ad SDK / banner | Checked |
@@ -127,7 +138,7 @@ platform outright, just-my-weather-d3u). Watch the log while doing it
 | A5 | App sent to the background while a form is up | Asked on return, if still owed | After the answer | By hand |
 | A7 | iOS returns from the ATT request with the question still open | Asked again on the next activation | Not before an answer; no empty banner strip meanwhile | Not reproduced; by reading the code |
 | A8 | The consent platform errors after it loaded | **No** on that launch | Only if ATT was answered on an earlier launch | By reading the code |
-| A6 | The prompt order on first launch: location, consent form, ATT. Never two at once | | | Script (screens), by hand on an iPad |
+| A6 | The prompt order on first launch: location, consent form, ATT. Never two at once | | | Script, on the iPhone and the iPad |
 
 ## Before every submission
 
@@ -136,12 +147,14 @@ Do these on the build that will be submitted, and say so in its
 
 **Consent and tracking (5.1.1(iv), 5.1.2)**
 
-1. `scripts/ios/check-consent-paths.sh <udid>` passes on a US network.
+1. `scripts/ios/check-consent-paths.sh <udid>` passes on a US network,
+   once on "JMW iPhone (iOS 27)" and once on "JMW iPad (iOS 27)".
 2. Paths E1 to E7 walked by hand over an EEA network; N1 once on a network
    outside both, if one is to hand.
-3. The same first-launch sequence once on an **iPad** (simulator or
-   device): the notice or form is usable, its buttons respond, ATT follows
-   only a yes.
+3. On the **iPad**, what its script run skips, by hand: after an opt-out,
+   Settings > Ads > Privacy choices > ACCEPT ALL brings Apple's prompt
+   once and the banner after it. Over an EEA network, the form is usable
+   there too.
 4. The reviewer notes (item 5 in `store-assets/app-store-listing.md`) match
    what the build does, path by path. A note that promises a prompt the
    build does not show is its own rejection (2.1).
@@ -194,6 +207,8 @@ Do these on the build that will be submitted, and say so in its
   sequencing is checked by the script on the US paths and otherwise by
   hand. An independent read of it on 2026-12-16 found no sequence that
   starts the SDK with the question open.
+- On the iPad the taps go by position and only the US notice has been
+  seen there. The EEA form on an iPad, and a real iPad, are unchecked.
 - The script has run on one network, so one state's notice (Kentucky, the
   national section). Another state's notice may show other switches; the
   log line `cmp us regulations consent:` prints every field it reports.

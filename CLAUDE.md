@@ -305,7 +305,8 @@ fall under "Release confirmation gate" above.
 **Before any version is submitted for review, run `docs/APP_REVIEW.md`
 "Before every submission"** (four rejections so far; the file has each
 one's real cause and every consent and tracking path with what must follow
-it). `scripts/ios/check-consent-paths.sh <udid>` is its scripted part. Two
+it). `scripts/ios/check-consent-paths.sh <udid>` is its scripted part; run
+it on the iPhone simulator and on the iPad one. Two
 rules there are not to be loosened to pass a build: Apple's tracking
 prompt is asked only after a yes on the consent form, and the ad SDK
 starts only once that prompt has an answer (Appodeal asks it itself
@@ -634,8 +635,14 @@ found it. A booted simulator costs CPU and memory for as long as it runs.
 
 - **This project's simulator is "JMW iPhone (iOS 27)"**: an iPhone 16 on the
   iOS 27 runtime. Find its UDID with
-  `xcrun simctl list devices | grep 'JMW iPhone (iOS 27)'`. Use it and no
-  other; never boot, shut down, erase or install onto another simulator.
+  `xcrun simctl list devices | grep 'JMW iPhone (iOS 27)'`. A second one,
+  **"JMW iPad (iOS 27)"** (an iPad Air 11-inch (M3), the model App Review
+  uses; created 2026-12-17 with Evan's OK), belongs to this project too
+  and follows every rule below. It is for checks that need an iPad, the
+  consent paths above all (`docs/APP_REVIEW.md`); the Maestro suite does
+  not run there (Maestro cannot read the app's screens in the iPad's
+  window). Never have both booted at once. Use these two and no other;
+  never boot, shut down, erase or install onto another simulator.
 - **Boot per task, shut down what you boot.** `xcrun simctl boot <udid>`,
   then `xcrun simctl shutdown <udid>` when you are done. `xcodebuild` with
   `-destination "id=<udid>"` boots the simulator by itself (a build, not
