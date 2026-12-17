@@ -282,12 +282,15 @@ scripts/ios/release-testflight.sh   # release rehearsal; see docs/APP_STORE.md
   committing.
 - iOS is gated locally only (plan decision 7). CI runs the Android jobs and
   skips the shared module's iOS targets.
-- Ad and consent ids live in `iosApp/Config/Ads.xcconfig` (gitignored; copy
-  `Ads.xcconfig.example`): the Appodeal app key and the InMobi CMP p-code.
-  Blank means the app builds ad-free; `archive.sh` refuses to cut that way.
-  The InMobi CMP framework is fetched by `scripts/ios/fetch-inmobi-cmp.sh`
-  (the release scripts call it; run it once before a plain xcodegen/Xcode
-  build on a fresh clone). Signing and releases: `docs/APP_STORE.md`.
+- The AdMob ids live in `iosApp/Config/AdMob.xcconfig` (gitignored; copy
+  `AdMob.xcconfig.example`): the app id and the banner unit. Without the
+  file the build carries Google's sample ids (test ads, the sample app's
+  consent messages); `archive.sh` refuses to cut that way. Debug takes the
+  real app id from the file, because the consent forms belong to it, and
+  always Google's sample banner unit. `scripts/ios/check-consent-paths.sh
+  <udid>` walks every consent and tracking path on a simulator; run it
+  after any change to `AdsService.swift`, `AdsRules.swift` or the Google
+  package pins. Signing and releases: `docs/APP_STORE.md`.
 
 ## App Store Releases
 
@@ -679,17 +682,24 @@ platform difference:
   `AdsConsent` the gate that starts the ad SDK once consent allows.
   **google-ads-exit:** Google Mobile Ads and UMP were removed in Stage A
   (`raylytics/docs/ad-migration/RUNBOOK.md`); Stage B puts Appodeal
-  mediation (on Appodeal's own network accounts) behind the InMobi CMP:
-  iOS in `AdsService.swift`, Android in `InMobiConsentGateway` (the CMP),
-  `AppodealAds` (the SDK, started by `AdsConsent` only once the CMP allows
-  ads) and `AdBanner` (Appodeal's one banner view, shown from the init
-  callback); `AdsRules` holds the pure decisions on both platforms.
-  A build without ids (`app/ads.properties`, `iosApp/Config/Ads.xcconfig`)
-  runs ad-free (`NoConsentGateway`), and the release scripts refuse it.
-  `scripts/check-no-google-ads.sh` (pre-commit and CI) refuses anything
-  that needs the AdMob account coming back, and any direct use of Google's
-  User Messaging Platform or Appodeal's own consent manager (Appodeal pulls
-  both in transitively; nothing may declare, import or call them).
+  mediation (on Appodeal's own network accounts) behind the InMobi CMP
+  **on Android**: `InMobiConsentGateway` (the CMP), `AppodealAds` (the
+  SDK, started by `AdsConsent` only once the CMP allows ads) and
+  `AdBanner` (Appodeal's one banner view, shown from the init callback).
+  A build without ids (`app/ads.properties`) runs ad-free
+  (`NoConsentGateway`), and the release scripts refuse it.
+  **The iPhone app went back to Google on 2026-12-17** (Evan's decision,
+  with the AdMob account reinstated): Google Mobile Ads behind Google's
+  User Messaging Platform, in `AdsService.swift`, after four App Review
+  rejections, the last two caused by Appodeal's bundled consent manager
+  asking Apple's tracking question and showing a second consent form by
+  itself. `AdsRules` holds the pure decisions on each platform.
+  `scripts/check-no-google-ads.sh` (pre-commit and CI) keeps the two
+  apart: outside `iosApp/` and `scripts/ios/` it refuses anything that
+  needs the AdMob account, and any direct use of Google's User Messaging
+  Platform or Appodeal's own consent manager (Appodeal pulls both in
+  transitively); inside them it refuses Appodeal and the InMobi CMP
+  coming back.
   `RemoveAdsManager` keeps the on-device entitlement in step with Play behind
   the `BillingGateway` seam.
   See `docs/architecture.md`.
@@ -797,7 +807,7 @@ on iOS": check `scripts/release-drift.sh`.
 | `IOS_ASC_KEY_ID`, `IOS_ASC_ISSUER_ID`, `IOS_ASC_KEY_PATH` (`ascKeyId` / `ascIssuerId` / `ascKeyPath`) | `scripts/ios/*`: TestFlight upload, profile creation (ASC API) | gitignored `iosApp/team.properties`, literal values; `.p8` in `~/.appstoreconnect/private_keys/` outside the repo (migrate) | `jmw-asc` (to create; if it is open-frame's key, share `open-frame-asc`) |
 | `PLAY_SERVICE_ACCOUNT` (`serviceAccountJsonPath`) | `scripts/android/upload-play.sh`, `promote-play.sh`, `preflight-play.sh`, `play-countries.sh` | path in gitignored repo-root `play.properties`; JSON key at repo-root `play-service-account.json`, gitignored (migrate) | `jmw-play` (to create; if it is open-frame's service account, share `open-frame-play`) |
 
-Not secrets, stay where they are: `IOS_TEAM_ID` (`teamID`), Play `track` / `packageName`, `local.properties` (SDK path). Ad network and CMP ids (the Appodeal app key, the InMobi CMP p-code) live in a gitignored xcconfig on iOS (`iosApp/Config/Ads.xcconfig`, example committed) and `app/ads.properties` on Android (`appodealAppKey`, `inmobiPcode`; example committed). NWS and MET Norway need no key.
+Not secrets, stay where they are: `IOS_TEAM_ID` (`teamID`), Play `track` / `packageName`, `local.properties` (SDK path). Ad network and CMP ids ship in the binary: on iOS the AdMob app id and banner unit live in a gitignored xcconfig (`iosApp/Config/AdMob.xcconfig`, example committed), on Android the Appodeal app key and the InMobi CMP p-code in `app/ads.properties` (`appodealAppKey`, `inmobiPcode`; example committed). NWS and MET Norway need no key.
 
 <!-- BEGIN WYK CONVENTIONS v:1 -->
 ## wyk — planning & handoff over bd

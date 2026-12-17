@@ -66,22 +66,33 @@ again. (The hand-off text in just-my-weather-r6d lists In-App Purchase only.)
   the row falls back to Apple's rate-limited review prompt, which never
   shows in TestFlight.
 
-### 3. Ad network ids — google-ads-exit
+### 3. AdMob ids
 
-AdMob is gone (Stage A, 2026-11): no `GADApplicationIdentifier`, no banner
-unit, no `AdMob.xcconfig`. Stage B (iOS) brings Appodeal mediation behind
-the InMobi CMP, with the same shape: `iosApp/Config/Ads.xcconfig`
-(gitignored, example committed) carries `JMW_APPODEAL_APP_KEY` and
-`JMW_INMOBI_PCODE`, Info.plist reads them as `JMWAppodealAppKey` and
-`JMWInMobiPcode`, Debug builds serve Appodeal's test ads, and `archive.sh`
-(so every cut) refuses a build whose ids are blank or still the example's
-placeholders. Neither id is a secret (both ship in the binary); they are in
-`raylytics-763` and `raylytics-0cz`. `NSUserTrackingUsageDescription`
-stays: the ATT prompt follows the consent form where ads may run.
-Info.plist also carries Appodeal's SKAdNetwork and AdAttributionKit ids and
-`NSAllowsArbitraryLoads` (Appodeal's requirement; see project.yml). Nothing
-is cut until Stage C passes on both platforms
-(`raylytics/docs/ad-migration/RUNBOOK.md`).
+The iPhone app serves its banner through Google Mobile Ads (AdMob) and
+takes its consent forms from Google's User Messaging Platform (UMP). It
+did in 0.4.0, ran Appodeal behind the InMobi CMP from 0.4.2 to 0.5.0 (10),
+and went back on 2026-12-17, the AdMob account reinstated (the story is
+in "Gotchas" below). Android stays on Appodeal.
+
+`iosApp/Config/AdMob.xcconfig` (gitignored, example committed) carries
+`ADMOB_APP_ID` and `ADMOB_BANNER_UNIT_ID`; Info.plist reads them as
+`GADApplicationIdentifier` and `JMWBannerUnitID`. Neither is a secret
+(both ship in the binary). Without the file both fall back to Google's
+sample ids, and `archive.sh` (so every cut) refuses a build that carries
+the samples or the example's placeholders. A Debug build takes the real
+app id, because the consent messages belong to the app id and the consent
+paths have to be checked on the messages users get, and always Google's
+sample banner unit, so it never requests a live ad.
+
+The consent messages are set up in **AdMob > Privacy & messaging**, not in
+this repo, and the build's behaviour follows them. As of 2026-12-17 the
+iOS app there has a European regulations message (the consent form) and an
+IDFA explainer message, and no US states message.
+`scripts/ios/check-consent-paths.sh` prints what a network gets and walks
+every path; rerun it after any change in that console.
+
+Info.plist also carries Google's 50 SKAdNetwork ids and
+`NSUserTrackingUsageDescription`.
 
 ### 4. team.properties and the API key
 
@@ -148,8 +159,8 @@ page must be live before review.
 The labels are entered in App Store Connect → App Privacy. Do not answer from
 memory or from this file. Take the answers from the **archive's privacy
 report** (Xcode Organizer → the archive → Generate Privacy Report). That
-report merges the privacy manifests of the ad SDKs (Appodeal, its network
-adapters' SDKs, Stack Consent Manager, the InMobi CMP) into the app's own.
+report merges the privacy manifests of the ad SDKs (Google Mobile Ads and
+Google's User Messaging Platform) into the app's own.
 Without Xcode's UI, the same merge is a script over every
 `PrivacyInfo.xcprivacy` in the `.xcarchive`; the 2026-11-04 rehearsal's
 result is `build/release-prep/privacy-report.md` (not tracked; regenerate
@@ -176,6 +187,12 @@ from the archive that is uploaded).
   tracking domain (myTarget's). Entered from build 7's archive and
   published 2026-11-29; `store-assets/app-store-listing.md` "App Privacy"
   has the table.
+- **Back to the AdMob answers with the AdMob build (2026-12-17).** Google's
+  two manifests declare seven data types, with only Device ID used for
+  tracking and no tracking domain: the 2026-10-13 table again. The labels
+  published 2026-11-29 are the Appodeal archive's and overstate this
+  build; re-enter them from the archive that is submitted
+  (`store-assets/app-store-listing.md` "App Privacy" has both tables).
 
 ## Releasing (day-to-day)
 
@@ -197,9 +214,9 @@ The orchestrator runs, and stops at the first failure:
 0. `scripts/release-drift.sh`: an advisory report of the `shared/` commits
    iOS has not shipped. It never blocks.
 1. Refuses a tree with uncommitted changes to tracked files.
-2. Refuses a blank or placeholder Appodeal app key or InMobi p-code in
-   `iosApp/Config/Ads.xcconfig` (`require_ads_configured`), and fetches the
-   pinned InMobi CMP xcframework if it is missing.
+2. Refuses a build that would carry Google's sample AdMob ids, the
+   example's placeholders, or no `iosApp/Config/AdMob.xcconfig`
+   (`require_ads_configured`).
 3. `scripts/verify.sh` (the JVM gate), then `./gradlew :shared:allTests`
    (the shared module's iOS tests, which need a Mac).
 4. `scripts/sync-version.sh --check`: `VERSION`, Android `versionName` and
@@ -278,22 +295,18 @@ No App Store Connect record is needed to test Remove Ads:
 
 ## Gotchas (from open-frame, and where they apply here)
 
-- **Appodeal's frameworks fail App Store Connect's plist checks.** Appodeal
-  4.4.0 and its nine adapters ship `CFBundleShortVersionString` with four
-  parts, `CFBundleSupportedPlatforms` with both iPhoneOS and
-  iPhoneSimulator, and `MinimumOSVersion` 12.0 under a 15.1 binary
-  (ITMS-90060, 91177, 90208; build 4's upload was rejected 2026-11-04;
-  Appodeal-Swift-Package-IAB issue #4 and the InMobi and UnityAds adapter
-  repos have the reports). `archive.sh` runs
+- **Embedded frameworks can fail App Store Connect's plist checks.**
+  Appodeal 4.4.0 and its nine adapters did (four-part
+  `CFBundleShortVersionString`, two `CFBundleSupportedPlatforms`, a
+  `MinimumOSVersion` under the binary's; ITMS-90060, 91177, 90208; build
+  4's upload was rejected 2026-11-04). `archive.sh` still runs
   `scripts/ios/fix-framework-plists.sh` on the archived app, which repairs
-  the values and re-signs the frameworks and the app; the export re-signs
-  again for distribution. `scripts/ios/validate-ipa.sh` (altool
-  `--validate-app`, no upload) runs after every export, in the rehearsal
-  and before the real upload, so a rejection never spends a build number.
-  When bumping the Appodeal pins, check whether the plists are clean and
-  retire the repair script if so.
+  such values and re-signs; with Google's two frameworks it finds nothing
+  to do. `scripts/ios/validate-ipa.sh` (altool `--validate-app`, no
+  upload) runs after every export, in the rehearsal and before the real
+  upload, so a rejection never spends a build number.
 - **Age Rating: "Advertising" must be Yes.** Apple's automated scan finds
-  the ad SDKs (Appodeal and its networks). open-frame's 1.5.1 review was halted on
+  the ad SDK (Google Mobile Ads). open-frame's 1.5.1 review was halted on
   2026-10-10 because the descriptor was unset. The fix is metadata only.
   Never answer that there are no ads.
 - **Export uses manual signing.** `signingStyle: automatic` sends export
@@ -329,9 +342,8 @@ No App Store Connect record is needed to test Remove Ads:
   required-reason API.
 - **`NSPrivacyTracking` is false at the app level**, as in open-frame. The
   app's own code does no tracking. The ad SDKs declare their own tracking
-  in their own manifests (Appodeal, Stack Consent Manager, AppLovin,
-  myTarget's MyTracker and others in the Appodeal archive), and the
-  archive's privacy report merges them. **Re-check this at review.** If Apple reads the app-level `false` as
+  in their own manifests (Google Mobile Ads marks Device ID as used for
+  tracking), and the archive's privacy report merges them. **Re-check this at review.** If Apple reads the app-level `false` as
   contradicting the "Data Used to Track You" label, the fix is a manifest
   change and a new build. open-frame ships the same arrangement (its
   roborev #5443); whether a review has examined it there is unverified.
@@ -372,7 +384,28 @@ No App Store Connect record is needed to test Remove Ads:
   declined consent would be wrong), so the reviewer notes give the taps
   that lead to it, and a recording from a physical iPhone goes with the
   submission.
-- **The TCF form's first-layer AGREE did nothing in this app (fixed for
+- **Why the iPhone app left Appodeal and the InMobi CMP (2026-12-17).**
+  Four rejections in a row, the last two from things that stack did by
+  itself: `Appodeal.initialize` runs Appodeal's bundled consent manager,
+  which asked Apple's tracking question on its own after an opt-out
+  (0.5.0 (7), 5.1.1(iv)) and, in the TCF regions, showed a second consent
+  form after the InMobi one, even after "Ask App Not to Track"
+  (just-my-weather-gj5m, found on build 10 before it was submitted).
+  Appodeal documents no switch for either. With Google's two SDKs the
+  only things that ask are this app's own rule and, where the AdMob
+  account has an IDFA explainer message published, UMP after its
+  explainer; `scripts/ios/check-consent-paths.sh` counts every request
+  in the system log on every path. `docs/APP_REVIEW.md` has the history.
+- **Google's consent form has no "Do not consent" on its first showing.**
+  As configured in AdMob on 2026-12-17 the first-launch form offers
+  Consent and Manage options; refusing is Manage options > Confirm
+  choices (every switch starts off, also after an earlier Consent). The
+  form opened from Privacy choices in a later launch adds a Do not
+  consent button. The reviewer notes spell the refusal out that way.
+- **Maestro reads Google's form as visible when it is not.** UMP keeps the
+  form loaded off screen, so `assertNotVisible: 'Manage options'` fails on
+  a plain glance. The consent-path script checks on the log instead.
+- **(History, the InMobi CMP.) The TCF form's first-layer AGREE did nothing in this app (fixed for
   build 7, just-my-weather-2c8).** The InMobi CMP (2.4.2) loads that
   screen's nib without an owner, so AGREE's action has no target and UIKit
   sends it along the responder chain from the window's first responder.
@@ -382,6 +415,8 @@ No App Store Connect record is needed to test Remove Ads:
   European reviewer could only decline, and then there is no ATT request.
   `AdsService.releaseFocusUnderForm` resigns that first responder every
   half second while a form is up (a CMP field of its own is left alone).
+  Gone with the InMobi CMP: Google's form is a web dialog presented by its
+  own view controller, and its buttons were all live on 2026-12-17.
 - **ATT asked from an inactive app is lost.** iOS answers at once without
   showing it; `askToTrack` now waits for the next activation instead.
 - **iPhone only.** `TARGETED_DEVICE_FAMILY = 1` (plan decision 5). iPads
@@ -417,16 +452,16 @@ for a video again, Apple's wording means it will ask every time after that.
 
 - `NSLocationWhenInUseUsageDescription`: approximate location for the
   weather where you are. When-in-use only, reduced accuracy.
-- `NSUserTrackingUsageDescription`: the ATT prompt's text. Asked only after
-  the InMobi CMP allows ads, never on top of its form, and never where ads
-  will not run.
+- `NSUserTrackingUsageDescription`: the ATT prompt's text. Asked only
+  after a yes on Google's consent form or where no form applies, never on
+  top of the form and never after a refusal (`AdsRules.mayAskToTrack`).
 - `UIBackgroundModes: fetch` and `BGTaskSchedulerPermittedIdentifiers:
   io.raylytics.justmyweather.alerts`: the background alert check.
-- `SKAdNetworkItems` (230) and `AdAttributionKitItems` (7): Appodeal's
-  lists from its integration page, 2026-11-04.
-- `JMWAppodealAppKey` and `JMWInMobiPcode` come from
-  `Config/Ads.xcconfig` (step 3); `NSAppTransportSecurity` allows arbitrary
-  loads, Appodeal's requirement.
+- `SKAdNetworkItems` (50): Google's list
+  (developers.google.com/admob/ios/3p-skadnetworks), as shipped in 0.4.0.
+  Compare it with that page when bumping the Google Mobile Ads pin.
+- `GADApplicationIdentifier` and `JMWBannerUnitID` come from
+  `Config/AdMob.xcconfig` (step 3).
 - `JMWAppStoreID`: the app's numeric App Store id, for the Rate row
   (step 2): `6822450301`.
 - Entitlements (`JustMyWeather.entitlements`): Time Sensitive Notifications

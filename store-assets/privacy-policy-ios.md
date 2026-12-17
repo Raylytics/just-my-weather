@@ -1,6 +1,6 @@
 # Privacy Policy — Just My Weather (iOS)
 
-_Last updated: 2026-11-04_
+_Last updated: 2026-12-17_
 
 Just My Weather is a free iPhone weather app published by Raylytics, LLC. It
 shows the weather for a place you choose, lets you build your own view of
@@ -18,26 +18,25 @@ analytics, telemetry, or automatic crash reporting (the ad library's own
 measurement is described under "Ads and purchases").
 
 The app is free and shows one banner ad at the bottom of the screen, served
-through **Appodeal**, an ad mediation service that fills the space from
-several ad networks. Those networks receive standard advertising signals
-from your device to serve that ad (see "Ads and purchases"). A one-time
-$0.99 purchase removes the ad. In the United Kingdom, the European Economic
-Area and Switzerland the app asks first, using a consent form from
-**InMobi's consent platform**, and shows no ad until you have chosen; in US
-states with a privacy law it shows an opt-out notice instead. You can
-change your choice any time in App settings → Privacy choices. The app may
-also show Apple's "Allow to track" prompt; the ad networks receive your
-device's advertising identifier only if you allow it.
+by **Google AdMob**. Google receives standard advertising signals from your
+device to serve that ad (see "Ads and purchases"). A one-time $0.99
+purchase removes the ad. In the United Kingdom, the European Economic Area
+and Switzerland the app asks first, using a consent form from **Google's
+consent platform**, and shows no ad until you have chosen; you can change
+your choice any time in App settings → Privacy choices. The app may also
+show Apple's "Allow to track" prompt, but never after you have declined on
+the consent form; Google receives your device's advertising identifier
+only if you allow it.
 
 Everything you set up — which modules show, how they are arranged, your theme,
 your saved places, your alert rules — stays on your iPhone (and in your own
 iCloud or computer backup, if you use one). The only data the app itself
 sends off your device is the latitude and longitude of the place you are
 viewing, or that your alerts watch, sent to public weather services so the
-app can fetch the forecast; separately, the ad library sends the ad
-networks what they need to show the banner (where one is shown); each time
-the app opens it asks InMobi's consent platform whether your consent is
-needed (see "Ads and purchases"), unless you have bought ad removal; and
+app can fetch the forecast; separately, the ad library sends Google what
+it needs to show the banner (where one is shown); each time the app opens
+it asks Google's consent platform whether your consent is needed (see
+"Ads and purchases"), unless you have bought ad removal; and
 Apple's App Store handles
 the ad-removal purchase and its restore check. A bug report or idea you send
 from the app goes from your own email app, and you see every line of it
@@ -94,47 +93,47 @@ no advertising identifier.
 ## Ads and purchases
 
 Unless you have bought ad removal, the app shows **one banner ad** at the
-bottom of the screen. Each time the app opens it asks **InMobi's consent
-platform** (the InMobi CMP, an IAB-registered consent management platform)
-whether your consent is needed where you are; InMobi answers from the
+bottom of the screen, served by **Google AdMob** (the Google Mobile Ads
+SDK). Each time the app opens it asks **Google's consent platform** (the
+User Messaging Platform, an IAB-registered consent management platform)
+whether your consent is needed where you are; Google answers from the
 request (your IP address, as for any connection), and stores your answer on
 your device in the industry-standard IAB format. Where consent is needed —
 the United Kingdom, the European Economic Area and Switzerland — the app
-shows InMobi's consent form and starts the ad SDK only after you have
-chosen; if you decline, no ad is requested. In US states with a privacy
-law the form is an opt-out notice instead, and you may opt out of the sale
-or sharing of your data and of targeted advertising. You can change your
-choice any time in App settings → Privacy choices. The ad is served through
-**Appodeal**, an ad mediation service: Appodeal asks several ad networks
-(AppLovin, Unity Ads, Vungle, Mintegral, InMobi, DT Exchange, BidMachine
-and myTarget) for an ad and shows the best offer.
+shows Google's consent form and starts the ad SDK only after you have
+chosen. If you consent, ads may be personalized. If you do not, Google
+serves a limited ad that uses no advertising identifier and no profile of
+you. You can change your choice any time in App settings → Privacy choices.
+Elsewhere no consent form applies, and Apple's tracking prompt below is
+the choice you are given.
 
-**Tracking and personalized ads.** Once the consent platform allows ads,
-the app may show Apple's "Allow to track" prompt. It is never shown on top
-of the consent form, and never where ads won't run. If you allow it, the ad
-networks can use your device's advertising identifier to personalize ads;
-if you don't, they never receive that identifier. You can change this at
-any time in iOS Settings → Privacy & Security → Tracking. Ads may be
-personalized only where you have allowed tracking and, where consent is
-required, consented; otherwise the networks serve non-personalized ads. To
-serve, measure and — where allowed — personalize that ad, the Appodeal SDK
-and the ad network SDKs built into the app may collect:
+**Tracking and personalized ads.** The app may show Apple's "Allow to
+track" prompt: after you consent on the consent form, or, where no form
+applies, when the app first opens (Google's consent platform may show a
+short screen of its own just before it). It is never shown on top of the
+consent form, and never after you have declined there. If you allow it,
+Google and its ad partners can use your device's advertising identifier to
+personalize ads; if you don't, they never receive that identifier. You can
+change this at any time in iOS Settings → Privacy & Security → Tracking.
+Ads may be personalized only where you have allowed tracking and, where
+consent is required, consented; otherwise the ads are non-personalized. To
+serve, measure and — where allowed — personalize that ad, the Google
+Mobile Ads SDK built into the app may collect:
 
 - your device's **advertising identifier**, only if you allow tracking;
 - your **IP address**, from which an approximate location can be inferred;
 - **device information** — model, operating system version, language,
   screen size, network type, and the app's bundle id and version;
 - **ad interactions** — whether an ad loaded, was shown, or was tapped;
-- **diagnostic information** about the SDKs and how ads perform.
+- **diagnostic information** about the SDK and how ads perform.
 
-That data goes to Appodeal and the ad network that serves the ad, not to
-the developer. Their processing is governed by the
-[Appodeal Privacy Policy](https://www.appodeal.com/privacy-policy) and
-each network's own policy, listed in the consent form's partner list; the
-consent platform's own processing is governed by the
-[InMobi Privacy Policy](https://www.inmobi.com/privacy-policy). The ad is
-never given your saved places, your alert rules, or the weather you are
-looking at.
+That data goes to Google and the advertising partners it works with, not
+to the developer. Its processing is governed by the
+[Google Privacy Policy](https://policies.google.com/privacy) and
+[How Google uses information from sites or apps that use its services](https://policies.google.com/technologies/partner-sites);
+where the consent form applies, its partner list names the other companies
+involved. The ad is never given your saved places, your alert rules, or the
+weather you are looking at.
 
 **Remove ads ($0.99, one-time).** The purchase is handled by **Apple** through
 the App Store; the developer never sees your payment details. The app keeps
@@ -143,10 +142,8 @@ restore the purchase on a new device signed in to the same Apple Account.
 Once ads are removed, the app stops requesting ads and stops asking the
 consent platform.
 
-The app's own requests — the weather services and the App Store — use
-HTTPS. The ad SDKs fetch their creatives and talk to their networks
-themselves; most of that traffic is HTTPS, but the app does not enforce it
-for them (Appodeal requires the exception).
+Every connection the app makes — the weather services, the App Store, and
+the ad and consent SDKs' own — uses HTTPS; the app allows nothing else.
 
 ## What stays on your iPhone
 
@@ -156,8 +153,8 @@ The app stores the following on your device, in its private app storage:
 - your saved places and the last location the app used;
 - your alert rules, whether each has fired, and your quiet-hours setting;
 - whether you have bought ad removal, and your choice in the consent form
-  (stored by InMobi's consent SDK on your device, in the IAB format the ad
-  networks read);
+  (stored by Google's consent SDK on your device, in the IAB format the ad
+  SDK reads);
 - your region and unit settings, and the country the app last worked out;
 - a short-lived cache of the most recent weather so the app opens instantly;
 - a small cache of up to 32 recently looked-up approximate areas (coordinates
@@ -234,7 +231,7 @@ later in iOS Settings → Just My Weather.
 - No precise location. The positions the app keeps are the ones listed above;
   they leave your iPhone only as forecast coordinates sent to the weather
   services described here, or inside your own backup if you use one; never to
-  the developer. (The ad networks and the consent platform may infer an
+  the developer. (Google's ad and consent services may infer an
   approximate location from your IP address, as any website can.)
 
 ## Children

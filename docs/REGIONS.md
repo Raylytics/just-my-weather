@@ -207,10 +207,13 @@ iOS. The shared UI sees only `canShowAds` and `privacyOptionsRequired`.
 **google-ads-exit (2026-11):** Google's UMP and the Google Mobile Ads SDK
 were removed in Stage A. Stage B puts the **InMobi CMP** (IAB CMP 10,
 `raylytics-763`) and **Appodeal mediation** (`raylytics-0cz`) behind the
-seams: iOS in `AdsService.swift`, Android in `ads/InMobiConsentGateway`
-and `ads/AppodealAds` (a build without ids falls back to
-`NoConsentGateway`, which answers "no"). Nothing ships until both halves pass Stage C
-(`raylytics/docs/ad-migration/RUNBOOK.md`). The rules the integration keeps:
+seams on Android, in `ads/InMobiConsentGateway` and `ads/AppodealAds` (a
+build without ids falls back to `NoConsentGateway`, which answers "no").
+The iPhone app ran the same stack from 0.4.2 to 0.5.0 (10) and went back
+to **Google Mobile Ads behind Google's UMP** on 2026-12-17
+(`AdsService.swift`; docs/APP_STORE.md "Gotchas" has why). "The CMP" below
+is InMobi's on Android and Google's on the iPhone. The rules the
+integration keeps:
 
 - Every launch, MainActivity (on iOS, `AdsService.swift`) asks the CMP
   whether consent is needed, after the store has answered whether the user
@@ -219,21 +222,21 @@ and `ads/AppodealAds` (a build without ids falls back to
 - The ad SDK starts, and the banner loads, only once the CMP allows ads.
   Before an answer there are no ads.
 - Where a form applies, App settings shows **Privacy choices**, which
-  reopens the CMP's form (the TCF form in the EEA, UK and Switzerland; the
-  US opt-out notice in states with a privacy law). Remove Ads is offered
+  reopens the CMP's form (the TCF form in the EEA, UK and Switzerland; on
+  Android also the US opt-out notice in states with a privacy law, which
+  the iPhone's AdMob account has no message for as of 2026-12-17). Remove Ads is offered
   until it is bought, also while no banner can show: App Review has to
   find the purchase whatever it chose in the form (docs/APP_STORE.md, the
   0.5.0 (6) rejection).
 - Requests carry no personalization override: the SDK applies the user's
   choice, serving personalized ads only with consent or where none is
   required (decided 2026-10-13 with the iOS port, as open-frame).
-- On iOS, once the CMP allows ads, Apple's App Tracking Transparency prompt
-  follows. It is never shown on top of the consent form, and never where
-  ads won't run. Declining it means the ad networks never get the
-  advertising identifier. The app's own location prompt also waits for
-  the consent flow; the CMP's US notice page requests geolocation through
-  WebKit, so the system location prompt can still appear over that form
-  on a first launch (InMobi's request, not the app's).
+- On iOS, Apple's App Tracking Transparency prompt follows only a yes on
+  the consent form, or comes alone where no form applies
+  (`AdsRules.mayAskToTrack`). It is never shown on top of the form, never
+  before it, and never after a refusal; someone who refused still gets
+  the banner, served without the advertising identifier. The app's own
+  location prompt is asked first, before any of it.
 
 ## On iOS
 
@@ -296,7 +299,7 @@ first. The detail is in `localization/PLAN.md`.
 ## Files at a glance
 
 - `region/Region.kt`: what a region is (`Region`, `PlayStatus`).
-- `ads/AdsConsent.kt`, `ads/ConsentGateway.kt` (app): whether ads may run (the InMobi CMP through `InMobiConsentGateway`; `NoConsentGateway` in a build without ad ids). iOS: `iosApp/JustMyWeather/Platform/AdsService.swift` (InMobi CMP, then ATT, then Appodeal).
+- `ads/AdsConsent.kt`, `ads/ConsentGateway.kt` (app): whether ads may run (the InMobi CMP through `InMobiConsentGateway`; `NoConsentGateway` in a build without ad ids). iOS: `iosApp/JustMyWeather/Platform/AdsService.swift` (Google's UMP, then ATT where a yes allows it, then Google Mobile Ads).
 - `region/Regions.kt`: **the registry**, plus derived conventions for every country.
 - `region/RegionResolver.kt`: the decision order, the user's settings, and the clues.
 - `region/RegionRepository.kt`, `AndroidRegionSignals.kt` (app), `IosRegionSignals.kt` (iosMain): gathering and remembering clues.

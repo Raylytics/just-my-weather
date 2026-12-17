@@ -181,7 +181,29 @@ from this file: take the answers from the archive's privacy report, as
 declare what they collect in their own manifests, and the report merges
 them). Record the published answers here once entered.
 
-**Published 2026-11-29 from build 7's archive** (0.5.0, the Appodeal +
+**To enter with the AdMob build (0.5.0 (11) and later).** The build's
+only third-party code is Google Mobile Ads 13.13.0 and Google's User
+Messaging Platform 3.1.0. Their two `PrivacyInfo.xcprivacy` files, merged
+the way Xcode's privacy report merges them, declare the seven types
+below, one of them used for tracking, and no tracking domain (read
+2026-12-17 from the simulator build; confirm against the privacy report
+of the archive that is submitted). This is the table the first AdMob
+archive gave on 2026-10-13. The labels published 2026-11-29 (further
+down) describe SDKs this build no longer contains: replace them with
+these when the AdMob build is attached to the version.
+
+| Data type | Purposes | Linked to user | Used for tracking | Declared by |
+| --- | --- | --- | --- | --- |
+| Location → Coarse Location | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | No | Google Mobile Ads, UMP |
+| Identifiers → Device ID | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | Yes | Yes | Google Mobile Ads |
+| Usage Data → Product Interaction | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | Yes | No | Google Mobile Ads, UMP |
+| Usage Data → Advertising Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | Yes | No | Google Mobile Ads |
+| Diagnostics → Crash Data | Analytics | No | No | Google Mobile Ads |
+| Diagnostics → Performance Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics, App Functionality | No | No | Google Mobile Ads, UMP |
+| Diagnostics → Other Diagnostic Data | Third-Party Advertising, Developer's Advertising or Marketing, Analytics | No | No | Google Mobile Ads |
+
+**Published 2026-11-29 from build 7's archive, superseded by the table
+above** (0.5.0, the Appodeal +
 InMobi CMP build). Its 17 `PrivacyInfo.xcprivacy` files, merged the way
 Xcode's privacy report merges them (a type is linked or tracking if any SDK
 says so; purposes are the union), declare tracking (MyTracker, domain
@@ -264,8 +286,8 @@ Apple reviews the app without it.
 
 ### Notes for Reviewer (paste into the textarea)
 
-The field takes 4000 characters. Count before pasting; the 2026-12-16
-rewrite of item 5 ran to 4358 and was cut back on 2026-12-17:
+The field takes 4000 characters. Count before pasting (the 2026-12-16
+rewrite of item 5 ran to 4358 and had to be cut back):
 
     awk '/^### Notes for Reviewer/{f=1;next} f&&/^```/{c++; if(c==2) exit; next} f&&c==1' store-assets/app-store-listing.md | wc -m
 
@@ -280,17 +302,16 @@ Just My Weather shows only the weather data the user picks, in a grid they arran
 
 4. ALERTS. Alerts are rules such as "temperature below 35° overnight", checked with iOS background app refresh, so they can arrive late; the Alerts screen says so. Official NWS warnings (opt-in) post as time-sensitive notifications and exist only for US places during active warnings. A reviewer cannot trigger one on demand.
 
-5. ADS, CONSENT AND TRACKING. One banner at the bottom of the main screen, mediated by Appodeal. The order on first launch is fixed: (a) the location request (item 3); (b) the InMobi consent platform decides from the network location which privacy rules apply and shows the form that applies, if any; (c) Apple's App Tracking Transparency (ATT) request, ONLY for a user who agreed on that form, or where no form applies; (d) the ad SDK starts only after the ATT request has been answered. A user who opts out, declines, or closes the form without answering is NOT asked to track, and no ad SDK runs for them: they see no ads.
+5. ADS, CONSENT AND TRACKING. One banner at the bottom of the main screen, served by Google AdMob. Consent is handled by Google's consent platform (the User Messaging Platform). The order on first launch is fixed: (a) the location request (item 3); (b) where the law asks for consent first (European Economic Area, United Kingdom, Switzerland), Google's consent form; (c) Apple's App Tracking Transparency (ATT) request, ONLY for a user who consented on that form, or where no form applies; (d) the banner loads after that. A user who does not consent on the form is NOT asked to track, on that launch or any later one. They still see the banner, served without the advertising identifier.
 
-CHANGED SINCE THE LAST REVIEW. Build 7 was rejected under 5.1.1(iv) because the ATT request appeared after an opt-out on the "Do not sell my data" notice. This build never shows it after an opt-out, a refusal or a form closed unanswered, on that launch or any later one.
+CHANGED SINCE THE LAST REVIEW. Build 7 was rejected under 5.1.1(iv) because the ATT request appeared after an opt-out on a "Do not sell my data" notice. That notice belonged to a different consent platform and ad SDK, which this build no longer contains. It now uses Google AdMob with Google's consent platform, and nothing in it shows the ATT request after a refusal.
 
 THE REGIONAL VARIATIONS AND HOW TO SEE EACH.
 - First: Settings > Privacy & Security > Tracking > "Allow Apps to Request to Track" must be on (with it off, iOS never shows the request). Then delete the app, reinstall it and open it.
-- US states with a privacy law, California included: a "Do not sell my data" notice appears after the location request. ACCEPT ALL, then OK: the ATT request follows. CHANGE PREFERENCES > SAVE & CLOSE with any opt-out left on, or the notice swiped away: no ATT request and no ads.
-- European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. AGREE (or MORE OPTIONS > AGREE TO ALL): the ATT request follows when the form closes. DISAGREE, or a choice that leaves personalised advertising off: no ATT request and no ads.
-- Elsewhere: no consent form applies; the ATT request appears a few seconds after the location request.
-- To change a choice at any time: App Settings > Ads > Privacy choices (item 6 says where App Settings is) reopens whichever form applies. Agreeing there, after an earlier opt-out, brings the ATT request when the form closes.
-The consent form loads from InMobi's servers: a VPN or DNS filter that blocks ad and tracking domains stops it, and the app then neither shows ads nor asks to track.
+- United States, and everywhere outside the regions in the next line: no consent form applies. After the location request comes a short screen from Google ("Our app wants to stay free for you", one button: Continue), then the ATT request. Whichever answer is given, the banner follows.
+- European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. Consent: the ATT request follows when the form closes. Manage options > Confirm choices with the switches left off (a refusal): no ATT request.
+- To change that choice at any time: App Settings > Ads > Privacy choices (item 6 says where App Settings is) reopens the form. The row is shown only where the form applies. Consenting there, after an earlier refusal, brings the ATT request when the form closes.
+The consent form loads from Google's servers: with no network, or behind a filter that blocks ad domains, the app neither shows ads nor asks to track.
 
 6. IN-APP PURCHASE. "Remove ads" (remove_ads_just_my_weather), a $0.99 non-consumable. To find it: on the main screen tap App Settings (in the row of buttons under the weather; also on the error screen if the weather cannot load), then Ads > "Remove ads · $0.99". It is offered until it is bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it in every state, also after the purchase. After the purchase the section reads "Ads removed", the banner is gone, and the app stops showing the consent form and asking to track. A sandbox account that already owns Remove ads gets no consent form, no ATT request and no banner; use one without the purchase to see them.
 
@@ -303,25 +324,36 @@ sentence in note 4: nothing was attached, so nothing may claim to be.
 Keep it that way unless a video is actually attached (a placeholder, or a
 promise of one, is a 2.1(a) "Information Needed" rejection).
 
-**Item 5 carries no recording (Evan's decision, 2026-12-17, for the
-0.5.0 (10) resubmission).** It was rewritten 2026-12-16 after the
-5.1.1(iv) rejection of 0.5.0 (7): the old text told the reviewer that the
-ATT request follows "make choices and save", which was the defect. The
-steps in it are what the reviewer has to go on, so read them against the
-build before every submission (`docs/APP_REVIEW.md` "Before every
-submission").
+**Item 5 describes what the AdMob account serves, not only the build.**
+Rewritten 2026-12-17 for the return to AdMob (0.5.0 (11)). Google's
+messages are set in AdMob > Privacy & messaging, and the app shows what
+is published there, so read item 5 against a fresh
+`scripts/ios/check-consent-paths.sh` run before every submission
+(`docs/APP_REVIEW.md` "Before every submission"). On 2026-12-17 the
+account had a European regulations message, an IDFA explainer message
+(the "Our app wants to stay free for you" screen) and no US states
+message. If that changes, change the text:
 
-The risk taken: after the 0.5.0 (6) rejection (2026-11-28) App Review
-asked for a screen recording from a physical device showing a fresh
-install, the ATT request and the flow after it, "in the Notes field", and
-may ask again. If it does, record from the build under review, once
-accepting and once opting out. Do not reuse the 0.5.0 (7) recording
-(https://www.youtube.com/shorts/Aq053NhdyF8): it shows the accept path of
-a build whose opt-out path was rejected. A VPN for an EEA recording must
-not filter ad or tracking domains: NordVPN on the phone blocked InMobi's
-servers on 2026-11-29, so the form never loaded and the app, correctly,
-never asked to track (just-my-weather-d3u). The European paths are
-checked on the simulator over a German VPN on the Mac instead.
+- IDFA explainer unpublished: in the United States line, replace "comes a
+  short screen from Google (...), then the ATT request" with "comes the
+  ATT request".
+- A US states message published: a "Privacy choices" row appears in US
+  states too, with Google's opt-out form behind it; say so in the "To
+  change that choice" line, and walk that path first (it has never been
+  seen in this app).
+- "Do not consent" enabled on the form's first screen: name it as the
+  refusal instead of Manage options > Confirm choices.
+
+**Item 5 carries no recording (Evan's decision, 2026-12-17).** After the
+0.5.0 (6) rejection (2026-11-28) App Review asked for a screen recording
+from a physical device showing a fresh install, the ATT request and the
+flow after it, "in the Notes field", and may ask again. If it does,
+record from the build under review, once consenting and once refusing.
+Do not reuse the 0.5.0 (7) recording
+(https://www.youtube.com/shorts/Aq053NhdyF8): it shows a consent platform
+this build no longer has. The European paths need no VPN on the
+simulator: a Debug build takes Google's debug geography
+(`-JMWConsentGeography eea`, `AdsService.debugSettings`).
 
 ---
 

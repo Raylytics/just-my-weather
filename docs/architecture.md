@@ -76,8 +76,11 @@ Two things are deliberately **not** seams:
   iOS. The shared UI only sees `canShowAds` and `privacyOptionsRequired`.
   The two consent flows differ too much for one class to fit both.
   google-ads-exit Stage A removed Google's UMP and Mobile Ads SDK from
-  behind both twins; Stage B puts Appodeal mediation behind the InMobi CMP
-  there (iOS first; Android's half follows).
+  behind both twins; Stage B put Appodeal mediation behind the InMobi CMP
+  there. Android stays on it. The iPhone twin went back to Google Mobile
+  Ads behind UMP on 2026-12-17, after App Review rejections traced to
+  Appodeal's own consent manager (docs/APP_STORE.md "Gotchas");
+  `scripts/check-no-google-ads.sh` keeps each stack on its own platform.
 - **When the alert check runs.** The check is common (`alerts/AlertCheck`,
   `AlertWorker`'s old body). Its scheduling is each platform's: WorkManager
   on Android, `BGAppRefreshTask` on iOS (`AlertRefresh.swift`), which iOS
