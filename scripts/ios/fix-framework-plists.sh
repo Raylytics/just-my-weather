@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Repair the Info.plist of embedded frameworks that App Store Connect
 # rejects, then re-sign them. Appodeal 4.4.0 and its adapters ship with
-# (seen 2026-11-04, build 4 rejected at upload; Appodeal-Swift-Package-IAB
+# (seen 2026-11-04, build 4 rejected at upload; the IAB adapter package
 # issue #4 and the InMobi/UnityAds adapter repos report the same):
 #
 #   - CFBundleShortVersionString with four parts ("13.6.4.0"); Apple allows

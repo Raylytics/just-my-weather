@@ -2,6 +2,10 @@
 // (gitignored). The ? makes a clone without one build unsigned as before.
 #include? "Team.xcconfig"
 
-// Ad and consent ids, per machine: copy Ads.xcconfig.example to Ads.xcconfig
-// (gitignored). Without it the app builds and shows no ads.
-#include? "Ads.xcconfig"
+// AdMob ids: the real ones come from AdMob.xcconfig (gitignored; copy
+// AdMob.xcconfig.example). Without it Release falls back to Google's
+// samples, and scripts/ios/archive.sh refuses to cut a build that carries
+// them (require_ads_configured in scripts/ios/common.sh).
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+ADMOB_BANNER_UNIT_ID = ca-app-pub-3940256099942544/$()2435281174
+#include? "AdMob.xcconfig"

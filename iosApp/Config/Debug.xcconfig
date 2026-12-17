@@ -2,6 +2,14 @@
 // (gitignored). The ? makes a clone without one build unsigned as before.
 #include? "Team.xcconfig"
 
-// Ad and consent ids, per machine: copy Ads.xcconfig.example to Ads.xcconfig
-// (gitignored). Without it the app builds and shows no ads.
-#include? "Ads.xcconfig"
+// AdMob ids. Google's SAMPLE ids are the fallback, so a clone without
+// AdMob.xcconfig builds and shows labelled test ads.
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+#include? "AdMob.xcconfig"
+// Debug takes the real APP id when AdMob.xcconfig is there, because the
+// consent forms belong to the app id (AdMob > Privacy & messaging) and the
+// consent paths have to be checked on the forms users get. The banner UNIT
+// is always Google's sample, set after the include so nothing overrides
+// it: a debug build must never request a live ad (clicking one's own live
+// ads gets an AdMob account suspended).
+ADMOB_BANNER_UNIT_ID = ca-app-pub-3940256099942544/$()2435281174

@@ -2,286 +2,198 @@ import XCTest
 @testable import JustMyWeather
 
 /// AdsService's decisions, with the SDK and UserDefaults values handed in as
-/// plain data: no InMobi CMP, no Appodeal, no network. The seams that could
-/// not be tested while they lived inside the service.
+/// plain data: no Google SDK, no network. The paths these cover are the
+/// tables in docs/APP_REVIEW.md.
 final class AdsRulesTests: XCTestCase {
     // MARK: Ids from Info.plist
 
     func testAnIdIsTakenAsIsAndTrimmed() {
-        XCTAssertEqual(AdsRules.id("abc123"), "abc123")
-        XCTAssertEqual(AdsRules.id("  p-abc  \n"), "p-abc")
+        XCTAssertEqual(AdsRules.id("ca-app-pub-1~2"), "ca-app-pub-1~2")
+        XCTAssertEqual(AdsRules.id("  ca-app-pub-1/2  \n"), "ca-app-pub-1/2")
     }
 
-    func testAMissingXcconfigOrPlaceholderIsNoId() {
+    func testAnUndefinedSettingOrPlaceholderIsNoId() {
         XCTAssertEqual(AdsRules.id(nil), "", "key absent")
         XCTAssertEqual(AdsRules.id(""), "")
         XCTAssertEqual(AdsRules.id("   "), "")
-        XCTAssertEqual(AdsRules.id("$(JMW_APPODEAL_APP_KEY)"), "", "xcconfig missing: reference unexpanded")
-        XCTAssertEqual(AdsRules.id("REPLACE_WITH_APPODEAL_APP_KEY"), "", "the committed example")
+        XCTAssertEqual(AdsRules.id("$(ADMOB_APP_ID)"), "", "build setting undefined: reference unexpanded")
+        XCTAssertEqual(AdsRules.id("ca-app-pub-XXXXXXXXXXXXXXXX~NNNNNNNNNN"), "", "the committed example")
         XCTAssertEqual(AdsRules.id(42), "", "not a string")
     }
 
-    func testConfiguredNeedsBothIdsAndAPCodeShape() {
-        XCTAssertTrue(AdsRules.configured(appKey: "k", pcode: "p-abc"))
-        XCTAssertFalse(AdsRules.configured(appKey: "", pcode: "p-abc"))
-        XCTAssertFalse(AdsRules.configured(appKey: "k", pcode: ""))
-        XCTAssertFalse(AdsRules.configured(appKey: "k", pcode: "abc"), "an InMobi p-code starts with p-")
+    func testConfiguredNeedsAnAppIdAndABannerUnit() {
+        XCTAssertTrue(AdsRules.configured(appID: "ca-app-pub-1~2", bannerUnitID: "ca-app-pub-1/3"))
+        XCTAssertFalse(AdsRules.configured(appID: "", bannerUnitID: "ca-app-pub-1/3"))
+        XCTAssertFalse(AdsRules.configured(appID: "ca-app-pub-1~2", bannerUnitID: ""))
+        XCTAssertFalse(AdsRules.configured(appID: "ca-app-pub-1/3", bannerUnitID: "ca-app-pub-1/3"), "a unit is not an app id")
+        XCTAssertFalse(AdsRules.configured(appID: "ca-app-pub-1~2", bannerUnitID: "ca-app-pub-1~2"), "an app id is not a unit")
+        XCTAssertFalse(AdsRules.configured(appID: "app~2", bannerUnitID: "unit/3"))
     }
 
-    // MARK: Whether ads may run
+    // MARK: Which consent regime applies
 
-    func testUnconfiguredNeverRequestsAds() {
-        XCTAssertFalse(AdsRules.canRequestAds(
-            configured: false, storedGdprApplies: 0, pingGdprApplies: false, tcString: "tc", purposeConsents: "1"
-        ))
+    func testBeforeUmpHasAnsweredTheRegimeIsUnknown() {
+        XCTAssertEqual(AdsRules.consentState(status: 0, gdprApplies: nil), .unknown)
+        XCTAssertEqual(AdsRules.consentState(status: 0, gdprApplies: 1), .unknown)
+        XCTAssertEqual(AdsRules.consentState(status: 9, gdprApplies: 0), .unknown, "a status this code does not know")
     }
 
-    func testBeforeTheCmpHasSaidWhichRegimeAppliesThereAreNoAds() {
-        XCTAssertFalse(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: nil, pingGdprApplies: nil, tcString: nil, purposeConsents: nil
-        ))
+    func testAStatusOfRequiredIsAFormStillDueWhereverItIs() {
+        XCTAssertEqual(AdsRules.consentState(status: 1, gdprApplies: 1), .formDue, "the EEA form")
+        XCTAssertEqual(AdsRules.consentState(status: 1, gdprApplies: 0), .formDue, "an IDFA explainer message")
+        XCTAssertEqual(AdsRules.consentState(status: 1, gdprApplies: nil), .formDue)
     }
 
-    func testOutsideTheTcfAdsMayRun() {
-        XCTAssertTrue(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: 0, pingGdprApplies: nil, tcString: nil, purposeConsents: nil
-        ), "stored answer")
-        XCTAssertTrue(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: nil, pingGdprApplies: false, tcString: nil, purposeConsents: nil
-        ), "live answer when nothing is stored")
+    func testObtainedIsAnAnsweredFormOnlyWhereTheTcfApplies() {
+        XCTAssertEqual(AdsRules.consentState(status: 3, gdprApplies: 1), .formAnswered)
+        // Seen 2026-12-17 on a US network: the IDFA explainer leaves the
+        // status at "obtained" with gdprApplies 0. No consent form was shown.
+        XCTAssertEqual(AdsRules.consentState(status: 3, gdprApplies: 0), .noForm)
+        XCTAssertEqual(AdsRules.consentState(status: 3, gdprApplies: nil), .noForm)
     }
 
-    func testTheStoredAnswerWinsOverTheLivePing() {
-        XCTAssertFalse(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: 1, pingGdprApplies: false, tcString: "", purposeConsents: ""
-        ), "stored says GDPR applies and no consent yet; the ping's 'no' does not override")
-        XCTAssertTrue(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: 0, pingGdprApplies: true, tcString: "", purposeConsents: ""
-        ), "stored says outside the TCF")
+    func testNotRequiredIsNoFormUnlessTheTcfKeySaysOtherwise() {
+        XCTAssertEqual(AdsRules.consentState(status: 2, gdprApplies: 0), .noForm)
+        XCTAssertEqual(AdsRules.consentState(status: 2, gdprApplies: nil), .noForm)
+        XCTAssertEqual(AdsRules.consentState(status: 2, gdprApplies: 1), .formAnswered, "the stricter rule on a doubt")
     }
 
-    func testUnderTheTcfPurposeOneConsentIsTheFloor() {
-        XCTAssertTrue(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: 1, pingGdprApplies: nil, tcString: "CP...", purposeConsents: "1011"
-        ))
-        XCTAssertFalse(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: 1, pingGdprApplies: nil, tcString: "CP...", purposeConsents: "0111"
-        ), "purpose 1 refused")
-        XCTAssertFalse(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: 1, pingGdprApplies: nil, tcString: "", purposeConsents: "1"
-        ), "no TC string yet")
-        XCTAssertFalse(AdsRules.canRequestAds(
-            configured: true, storedGdprApplies: 1, pingGdprApplies: nil, tcString: "CP...", purposeConsents: nil
-        ), "purposes never written")
-    }
+    // MARK: Whether Apple's tracking prompt may follow
 
-    // MARK: Whether Apple's tracking prompt may follow (5.1.1(iv), just-my-weather-i6h8)
+    private let allPurposes = "11111111111"
+    private let noPurposes = "00000000000"
 
-    /// Every argument defaults to the case that asks, so each test names
-    /// only what it changes.
     private func mayAsk(
         consentAllowsAds: Bool = true,
-        cmpLoaded: Bool = true,
-        gdprApplies: Bool? = false,
-        purposes: String? = nil,
-        vendors: String? = nil,
-        usRegulationApplies: Bool = false,
-        usChoice: AdsRules.UsTrackingChoice? = nil
+        answeredThisLaunch: Bool = true,
+        consent: AdsRules.ConsentState,
+        purposeConsents: String? = nil,
+        vendorConsents: String? = nil,
+        usOptedOut: Bool = false
     ) -> Bool {
         AdsRules.mayAskToTrack(
-            consentAllowsAds: consentAllowsAds, cmpLoaded: cmpLoaded, gdprApplies: gdprApplies,
-            purposeConsents: purposes, vendorConsents: vendors,
-            usRegulationApplies: usRegulationApplies, usChoice: usChoice
+            consentAllowsAds: consentAllowsAds,
+            answeredThisLaunch: answeredThisLaunch,
+            consent: consent,
+            purposeConsents: purposeConsents,
+            vendorConsents: vendorConsents,
+            usOptedOut: usOptedOut
         )
     }
 
-    /// The TCF form's AGREE stores every purpose and some vendors.
-    private func mayAskUnderTcf(purposes: String?, vendors: String? = "0101") -> Bool {
-        mayAsk(gdprApplies: true, purposes: purposes, vendors: vendors)
+    /// 0.4.2 (4) was rejected for a tracking prompt that came before the
+    /// consent form: a stored answer does not say a form is not coming.
+    func testNothingIsAskedBeforeGoogleHasAnsweredOnThisLaunch() {
+        XCTAssertFalse(mayAsk(answeredThisLaunch: false, consent: .noForm))
+        XCTAssertFalse(mayAsk(answeredThisLaunch: false, consent: .formAnswered, purposeConsents: allPurposes))
     }
 
-    private func mayAskUnderUsLaw(_ choice: AdsRules.UsTrackingChoice?) -> Bool {
-        mayAsk(usRegulationApplies: true, usChoice: choice)
+    func testNothingIsAskedWhereAdsMayNotRun() {
+        XCTAssertFalse(mayAsk(consentAllowsAds: false, consent: .noForm))
+        XCTAssertFalse(mayAsk(consentAllowsAds: false, consent: .formAnswered, purposeConsents: allPurposes))
     }
 
-    func testWhereNoFormAppliesTheTrackingPromptIsTheOneQuestion() {
-        XCTAssertTrue(mayAsk())
+    func testNothingIsAskedWhileAFormIsDueOrTheRegimeUnknown() {
+        XCTAssertFalse(mayAsk(consent: .formDue, purposeConsents: allPurposes))
+        XCTAssertFalse(mayAsk(consent: .unknown, purposeConsents: allPurposes))
     }
 
-    func testNoTrackingPromptWhereAdsMayNotRun() {
-        XCTAssertFalse(mayAsk(consentAllowsAds: false))
-        XCTAssertFalse(mayAsk(consentAllowsAds: false, gdprApplies: true, purposes: "11111111111", vendors: "1"))
-        XCTAssertFalse(mayAsk(consentAllowsAds: false, usRegulationApplies: true, usChoice: .accepted))
+    func testConsentOnTheFormOpensTheQuestion() {
+        XCTAssertTrue(mayAsk(consent: .formAnswered, purposeConsents: allPurposes, vendorConsents: "0010"))
+        XCTAssertTrue(mayAsk(consent: .formAnswered, purposeConsents: allPurposes), "vendor consents not written")
     }
 
-    /// An offline launch, or one where the CMP errored: the stored keys may
-    /// still allow the banner, but nothing says which regime applies now.
-    func testNoTrackingPromptOnALaunchWhereTheCmpDidNotLoad() {
-        XCTAssertFalse(mayAsk(cmpLoaded: false))
-        XCTAssertFalse(mayAsk(cmpLoaded: false, gdprApplies: true, purposes: "11111111111", vendors: "1"))
-        XCTAssertFalse(mayAsk(cmpLoaded: false, usRegulationApplies: true, usChoice: .accepted))
-        XCTAssertFalse(mayAsk(gdprApplies: nil), "loaded, but it has not said which regime applies")
+    /// 0.5.0 (7) was rejected for a tracking prompt that followed a no.
+    func testARefusalOnTheFormIsNeverFollowedByThePrompt() {
+        XCTAssertFalse(mayAsk(consent: .formAnswered, purposeConsents: noPurposes), "Manage options, Confirm choices")
+        XCTAssertFalse(mayAsk(consent: .formAnswered, purposeConsents: nil), "nothing stored")
+        XCTAssertFalse(mayAsk(consent: .formAnswered, purposeConsents: ""))
     }
 
-    func testUnderTheTcfTheTrackingPromptFollowsAgree() {
-        XCTAssertTrue(mayAskUnderTcf(purposes: "11111111111"))
-        XCTAssertTrue(mayAskUnderTcf(purposes: "1011"), "purposes 1, 3 and 4 are the ones that matter")
-        XCTAssertTrue(mayAskUnderTcf(purposes: "11111111111", vendors: nil),
-                      "the vendor key not written: a yes on the purposes stands")
+    func testAPartialChoiceWithoutPersonalisedAdsIsNotAYes() {
+        XCTAssertFalse(mayAsk(consent: .formAnswered, purposeConsents: "01111111111"), "purpose 1 off")
+        XCTAssertFalse(mayAsk(consent: .formAnswered, purposeConsents: "11011111111"), "purpose 3 off")
+        XCTAssertFalse(mayAsk(consent: .formAnswered, purposeConsents: "11101111111"), "purpose 4 off")
+        XCTAssertTrue(mayAsk(consent: .formAnswered, purposeConsents: "10110000000"), "1, 3 and 4 are the ones that count")
+        XCTAssertFalse(mayAsk(consent: .formAnswered, purposeConsents: "101"), "too short to hold purpose 4")
     }
 
-    func testUnderTheTcfNoTrackingPromptAfterDisagree() {
-        XCTAssertFalse(mayAskUnderTcf(purposes: "00000000000", vendors: "0000"))
-        XCTAssertFalse(mayAskUnderTcf(purposes: nil, vendors: nil), "nothing stored")
-        XCTAssertFalse(mayAskUnderTcf(purposes: "", vendors: ""))
+    func testEveryVendorRefusedIsNotAYes() {
+        XCTAssertFalse(mayAsk(consent: .formAnswered, purposeConsents: allPurposes, vendorConsents: "0000"))
     }
 
-    /// MORE OPTIONS: ads allowed (purpose 1), personalised ads refused. The
-    /// banner runs; the build App Review rejected also asked to track here.
-    func testUnderTheTcfNoTrackingPromptWhenPersonalisedAdsWereRefused() {
-        XCTAssertFalse(mayAskUnderTcf(purposes: "11000000000"), "3 and 4 refused")
-        XCTAssertFalse(mayAskUnderTcf(purposes: "11100000000"), "4 refused")
-        XCTAssertFalse(mayAskUnderTcf(purposes: "11010000000"), "3 refused")
-        XCTAssertFalse(mayAskUnderTcf(purposes: "0011"), "1 refused")
-        XCTAssertFalse(mayAskUnderTcf(purposes: "1"), "shorter than purpose 4")
-        XCTAssertFalse(mayAskUnderTcf(purposes: "11111111111", vendors: "0000"), "every vendor refused")
-        XCTAssertFalse(mayAskUnderTcf(purposes: "11111111111", vendors: ""), "vendor consents stored, none given")
+    func testWhereNoFormAppliesThePromptIsTheOneQuestion() {
+        XCTAssertTrue(mayAsk(consent: .noForm))
     }
 
-    /// The TCF form is the answer there: a choice left from a US state
-    /// neither opens nor closes the question.
-    func testUnderTheTcfAUsChoiceDoesNotDecide() {
-        XCTAssertTrue(mayAsk(gdprApplies: true, purposes: "1111", vendors: "1", usChoice: .optedOut))
-        XCTAssertFalse(mayAsk(gdprApplies: true, purposes: "0000", vendors: "0", usChoice: .accepted))
+    func testAUsOptOutOnFileClosesTheQuestion() {
+        XCTAssertFalse(mayAsk(consent: .noForm, usOptedOut: true))
     }
 
-    func testUnderUsLawTheTrackingPromptFollowsOnlyAnAcceptedNotice() {
-        XCTAssertTrue(mayAskUnderUsLaw(.accepted))
-        XCTAssertFalse(mayAskUnderUsLaw(.optedOut), "the rejection: ATT after an opt-out on Do not sell my data")
-        XCTAssertFalse(mayAskUnderUsLaw(nil), "swiped away, or not answered yet: not a yes")
+    func testUnderTheTcfItsFormDecidesNotAnOldUsOptOut() {
+        XCTAssertTrue(mayAsk(consent: .formAnswered, purposeConsents: allPurposes, usOptedOut: true))
     }
 
-    func testAUsNoticeNotAcceptedHoldsWhereNoFormApplies() {
-        XCTAssertFalse(mayAsk(usRegulationApplies: false, usChoice: .optedOut), "travelling does not undo a refusal")
-        XCTAssertFalse(mayAsk(usRegulationApplies: false, usChoice: .unanswered),
-                       "swiped away in a US state, now somewhere with no notice: still not a yes")
-        XCTAssertTrue(mayAsk(usRegulationApplies: false, usChoice: .accepted))
-        XCTAssertFalse(mayAskUnderUsLaw(.unanswered))
+    // MARK: A US opt-out in the GPP string
+
+    /// The national section's core segment: version 1, six notice fields,
+    /// then the three opt-outs, then the rest of the section as zeros.
+    private func usNational(sale: Int, sharing: Int, targeted: Int) -> String {
+        var bits = [false, false, false, false, false, true]
+        for value in [1, 1, 1, 1, 1, 1, sale, sharing, targeted] {
+            bits.append(value & 2 != 0)
+            bits.append(value & 1 != 0)
+        }
+        bits += Array(repeating: false, count: 60 - bits.count)
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        return stride(from: 0, to: bits.count, by: 6).map { start in
+            String(alphabet[bits[start ..< start + 6].reduce(0) { $0 * 2 + ($1 ? 1 : 0) }])
+        }.joined()
     }
 
-    func testOneOptOutOnTheUsNoticeIsARefusal() {
-        func choice(_ sale: Int, _ sharing: Int, _ targeted: Int, _ personalData: Int) -> AdsRules.UsTrackingChoice? {
-            AdsRules.usTrackingChoice(
-                saleOptOut: sale, sharingOptOut: sharing, targetedAdvertisingOptOut: targeted, personalDataConsents: personalData
+    /// The header is not read; any text stands in for it.
+    private let header = "DBABLA"
+
+    func testNoGppStringIsNoOptOut() {
+        XCTAssertFalse(AdsRules.usOptedOut(gppString: nil, sectionIds: nil))
+        XCTAssertFalse(AdsRules.usOptedOut(gppString: "", sectionIds: ""))
+        XCTAssertFalse(AdsRules.usOptedOut(gppString: "\(header)~CPXxRfAPXxRfA", sectionIds: "2"), "the TCF section alone")
+    }
+
+    func testANationalSectionWithNothingOptedOutIsNoOptOut() {
+        let section = usNational(sale: 2, sharing: 2, targeted: 2)
+        XCTAssertFalse(AdsRules.usOptedOut(gppString: "\(header)~\(section)", sectionIds: "7"))
+        XCTAssertFalse(AdsRules.usOptedOut(gppString: "\(header)~\(section).QA", sectionIds: "7"), "with a GPC segment")
+        let notApplicable = usNational(sale: 0, sharing: 0, targeted: 0)
+        XCTAssertFalse(AdsRules.usOptedOut(gppString: "\(header)~\(notApplicable)", sectionIds: "7"))
+    }
+
+    func testAnyOneOptOutCounts() {
+        for (sale, sharing, targeted) in [(1, 2, 2), (2, 1, 2), (2, 2, 1), (1, 1, 1)] {
+            let section = usNational(sale: sale, sharing: sharing, targeted: targeted)
+            XCTAssertTrue(
+                AdsRules.usOptedOut(gppString: "\(header)~\(section)", sectionIds: "7"),
+                "sale \(sale) sharing \(sharing) targeted \(targeted)"
             )
         }
-        XCTAssertEqual(choice(2, 2, 2, 2), .accepted, "ACCEPT ALL, as the CMP reported it 2026-12-16")
-        XCTAssertEqual(choice(0, 2, 0, 0), .accepted, "0: not applicable in this state")
-        XCTAssertEqual(choice(2, 2, 2, 0), .accepted)
-        XCTAssertEqual(choice(1, 2, 2, 2), .optedOut)
-        XCTAssertEqual(choice(2, 1, 2, 2), .optedOut)
-        XCTAssertEqual(choice(2, 2, 1, 2), .optedOut)
-        XCTAssertEqual(choice(2, 2, 2, 1), .optedOut, "SAVE & CLOSE untouched: the unrelated-purposes switch starts on")
-        XCTAssertEqual(choice(1, 1, 1, 1), .optedOut)
-        XCTAssertEqual(choice(0, 0, 0, 1), .optedOut)
-        XCTAssertNil(choice(0, 0, 0, 0), "says nothing: not an answer, and never a yes")
-        XCTAssertNil(choice(0, 0, 0, 2))
     }
 
-    func testAnOptOutIsAlwaysKept() {
-        for onFile in [nil, AdsRules.UsTrackingChoice.accepted, .optedOut, .unanswered] {
-            for noticeUp in [true, false] {
-                XCTAssertEqual(AdsRules.usChoiceToKeep(
-                    onFile: onFile, reported: .optedOut, noticeUp: noticeUp, optedOutOnThisNotice: false
-                ), .optedOut)
-            }
-        }
+    func testTheNationalSectionIsFoundAmongOthers() {
+        let optedOut = usNational(sale: 1, sharing: 2, targeted: 2)
+        let clear = usNational(sale: 2, sharing: 2, targeted: 2)
+        XCTAssertTrue(AdsRules.usOptedOut(gppString: "\(header)~CPXxRfAPXxRfA~\(optedOut)", sectionIds: "2_7"))
+        XCTAssertFalse(AdsRules.usOptedOut(gppString: "\(header)~CPXxRfAPXxRfA~\(clear)", sectionIds: "2_7"))
+        XCTAssertTrue(AdsRules.usOptedOut(gppString: "\(header)~CPXxRfAPXxRfA~\(optedOut)", sectionIds: "2,7"), "another separator")
     }
 
-    func testAYesIsKeptOnlyAsAChoiceOnTheNoticeNowUp() {
-        XCTAssertEqual(AdsRules.usChoiceToKeep(
-            onFile: .optedOut, reported: .accepted, noticeUp: true, optedOutOnThisNotice: false
-        ), .accepted, "Privacy choices > ACCEPT ALL after an earlier opt-out")
-        XCTAssertEqual(AdsRules.usChoiceToKeep(
-            onFile: .optedOut, reported: .accepted, noticeUp: false, optedOutOnThisNotice: false
-        ), .optedOut, "a replayed state with no notice up changes nothing")
-        XCTAssertNil(AdsRules.usChoiceToKeep(
-            onFile: nil, reported: .accepted, noticeUp: false, optedOutOnThisNotice: false
-        ))
-        XCTAssertEqual(AdsRules.usChoiceToKeep(
-            onFile: .optedOut, reported: .accepted, noticeUp: true, optedOutOnThisNotice: true
-        ), .optedOut, "a second callback for the same save (the CCPA string knows only sale) cannot undo the opt-out")
-    }
-
-    func testAnUnansweredNoticeLeavesAnEarlierAnswerStanding() {
-        XCTAssertEqual(AdsRules.usChoiceToKeep(
-            onFile: nil, reported: .unanswered, noticeUp: true, optedOutOnThisNotice: false
-        ), .unanswered)
-        XCTAssertEqual(AdsRules.usChoiceToKeep(
-            onFile: .accepted, reported: .unanswered, noticeUp: true, optedOutOnThisNotice: false
-        ), .accepted, "Privacy choices opened and swiped away")
-        XCTAssertEqual(AdsRules.usChoiceToKeep(
-            onFile: .optedOut, reported: .unanswered, noticeUp: true, optedOutOnThisNotice: false
-        ), .optedOut)
-    }
-
-    func testTheCcpaStringsThirdCharacterIsTheOptOut() {
-        XCTAssertEqual(AdsRules.usTrackingChoice(usPrivacyString: "1YYN"), .optedOut)
-        XCTAssertEqual(AdsRules.usTrackingChoice(usPrivacyString: "1YNN"), .accepted)
-        XCTAssertEqual(AdsRules.usTrackingChoice(usPrivacyString: "1yyn"), .optedOut)
-        XCTAssertNil(AdsRules.usTrackingChoice(usPrivacyString: "1---"), "says nothing either way")
-        XCTAssertNil(AdsRules.usTrackingChoice(usPrivacyString: ""))
-        XCTAssertNil(AdsRules.usTrackingChoice(usPrivacyString: "1Y"))
-        XCTAssertEqual(AdsRules.usTrackingChoice(usPrivacyString: "1NNN"), .accepted,
-                       "on its own; AdsRules.usChoiceToKeep stops it overwriting an opt-out")
-    }
-
-    // MARK: Whether the ad SDK may start (it asks Apple's question itself if it is open)
-
-    func testAdsRunOnceTheTrackingQuestionIsAnswered() {
-        XCTAssertTrue(AdsRules.adsMayRun(consentAllowsAds: true, trackingAnswered: true, mayAskToTrack: false),
-                      "answered on an earlier launch, whatever the form says now")
-        XCTAssertTrue(AdsRules.adsMayRun(consentAllowsAds: true, trackingAnswered: false, mayAskToTrack: true),
-                      "about to be asked: the slot is held for the banner")
-    }
-
-    func testNoAdsWhileTheTrackingQuestionIsOpenAndMayNotBeAsked() {
-        XCTAssertFalse(AdsRules.adsMayRun(consentAllowsAds: true, trackingAnswered: false, mayAskToTrack: false),
-                       "an opt-out: starting the SDK would put Apple's prompt up")
-    }
-
-    func testNoAdsWithoutTheConsentPlatformsYes() {
-        XCTAssertFalse(AdsRules.adsMayRun(consentAllowsAds: false, trackingAnswered: true, mayAskToTrack: false))
-        XCTAssertFalse(AdsRules.adsMayRun(consentAllowsAds: false, trackingAnswered: false, mayAskToTrack: true))
-    }
-
-    // MARK: Whether a form is still coming after the CMP loads
-
-    func testUnderTheTcfTheFormComesUntilATcStringIsStored() {
-        XCTAssertTrue(AdsRules.formExpected(gdprApplies: true, usRegulationApplies: false, tcString: nil, usNoticeShown: false))
-        XCTAssertTrue(AdsRules.formExpected(gdprApplies: true, usRegulationApplies: false, tcString: "", usNoticeShown: false))
-        XCTAssertFalse(AdsRules.formExpected(gdprApplies: true, usRegulationApplies: false, tcString: "CP...", usNoticeShown: false))
-    }
-
-    func testUnderUsStateLawTheNoticeComesOnce() {
-        XCTAssertTrue(AdsRules.formExpected(gdprApplies: false, usRegulationApplies: true, tcString: nil, usNoticeShown: false))
-        XCTAssertFalse(AdsRules.formExpected(gdprApplies: false, usRegulationApplies: true, tcString: nil, usNoticeShown: true))
-    }
-
-    func testElsewhereNoFormIsExpected() {
-        XCTAssertFalse(AdsRules.formExpected(gdprApplies: false, usRegulationApplies: false, tcString: nil, usNoticeShown: false))
-        XCTAssertFalse(AdsRules.formExpected(gdprApplies: nil, usRegulationApplies: false, tcString: nil, usNoticeShown: false),
-                       "the CMP has not said; nothing to wait for beyond the grace")
-    }
-
-    // MARK: The Privacy choices row
-
-    func testPrivacyChoicesAreOwedWhereAFormApplies() {
-        XCTAssertTrue(AdsRules.privacyOptionsRequired(configured: true, gdprApplies: true, usRegulationApplies: false))
-        XCTAssertTrue(AdsRules.privacyOptionsRequired(configured: true, gdprApplies: false, usRegulationApplies: true))
-        XCTAssertFalse(AdsRules.privacyOptionsRequired(configured: true, gdprApplies: false, usRegulationApplies: false))
-        XCTAssertFalse(AdsRules.privacyOptionsRequired(configured: true, gdprApplies: nil, usRegulationApplies: false))
-        XCTAssertFalse(AdsRules.privacyOptionsRequired(configured: false, gdprApplies: true, usRegulationApplies: true),
-                       "no CMP without ids, so no row")
+    /// Every doubt falls towards "do not ask".
+    func testAUsSectionThatCannotBeReadCountsAsAnOptOut() {
+        let clear = usNational(sale: 2, sharing: 2, targeted: 2)
+        XCTAssertTrue(AdsRules.usOptedOut(gppString: "\(header)~\(clear)", sectionIds: "8"), "a state section")
+        XCTAssertTrue(AdsRules.usOptedOut(gppString: "\(header)~\(clear)~\(clear)", sectionIds: "7_8"), "two US sections")
+        XCTAssertTrue(AdsRules.usOptedOut(gppString: header, sectionIds: "7"), "the section is missing")
+        XCTAssertTrue(AdsRules.usOptedOut(gppString: nil, sectionIds: "7"), "ids without a string")
+        XCTAssertTrue(AdsRules.usOptedOut(gppString: "\(header)~BV", sectionIds: "7"), "too short")
+        XCTAssertTrue(AdsRules.usOptedOut(gppString: "\(header)~BV!!AAAA", sectionIds: "7"), "not base64url")
     }
 }

@@ -34,9 +34,8 @@ final class LocationService: NSObject, LocationSource, CLLocationManagerDelegate
     /// permission question is answered: at once when it already was, or
     /// when location services are off (no prompt can come), else when the
     /// user answers the prompt. On iOS the prompt comes BEFORE the consent
-    /// flow (unlike Android): the InMobi CMP's page asks WebKit for
-    /// geolocation itself, which put this same system prompt over its
-    /// consent form; answered first, nothing can land on the form.
+    /// flow (unlike Android), so that no system prompt can land on the
+    /// consent form or stack on Apple's tracking prompt.
     func start(then: (() -> Void)? = nil) {
         if let then {
             if manager.authorizationStatus == .notDetermined {
