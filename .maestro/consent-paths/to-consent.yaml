@@ -11,4 +11,4 @@ appId: io.raylytics.justmyweather
 - tapOn:
     text: 'Allow While Using App'
     optional: true
-- runFlow: cancel-sign-in.yaml
+- runFlow: settle-sign-in.yaml

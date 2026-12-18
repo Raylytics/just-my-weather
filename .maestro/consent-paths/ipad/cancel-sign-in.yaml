@@ -1,14 +1,18 @@
 # A Debug build launched outside the scheme has no StoreKit configuration:
 # it talks to the sandbox, which asks for an account, sometimes twice.
+# The dialog's title has a non-breaking space between "Apple" and
+# "Account" (iOS 27), so the pattern matches any character there: with a
+# plain space it never matched, and the dialog stayed up over Google's
+# screen (found 2026-12-17).
 appId: io.raylytics.justmyweather
 ---
 - runFlow:
     when:
-      visible: 'Sign in to Apple Account'
+      visible: 'Sign in to Apple.Account'
     commands:
       - tapOn: 'Cancel'
 - runFlow:
     when:
-      visible: 'Sign in to Apple Account'
+      visible: 'Sign in to Apple.Account'
     commands:
       - tapOn: 'Cancel'
