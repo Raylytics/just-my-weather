@@ -3,20 +3,29 @@ package io.raylytics.justmyweather.ui.home
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import io.raylytics.justmyweather.data.SunDay
@@ -74,18 +83,38 @@ class ModuleGridTest {
     private val opened = mutableListOf<ModuleKey>()
     private val expansions = mutableListOf<Pair<ModuleKey, Boolean>>()
 
+    /** How many times the grid asked to enter and to leave arrange mode. */
+    private var starts = 0
+    private var stops = 0
+
+    /** The box the grid sits in: the node a tap at a position is sent to. */
+    private val gridBox = "grid_box"
+
     private fun show(vararg modules: ModuleValue) = show(gridWidth, *modules)
 
-    private fun show(width: androidx.compose.ui.unit.Dp, vararg modules: ModuleValue) {
+    private fun show(
+        width: androidx.compose.ui.unit.Dp,
+        vararg modules: ModuleValue,
+        arranging: Boolean = false,
+    ) {
         compose.setContent {
+            // Held as state, as HomeScreen holds it, so a test can follow a
+            // gesture through the mode change it asks for.
+            var isArranging by remember { mutableStateOf(arranging) }
             JustMyWeatherTheme {
-                Box(Modifier.width(width)) {
+                Box(Modifier.width(width).testTag(gridBox)) {
                     ModuleGrid(
                         modules = modules.toList(),
-                        arranging = false,
+                        arranging = isArranging,
                         spec = Density.COMFORTABLE.spec(),
-                        onStartArranging = {},
-                        onStopArranging = {},
+                        onStartArranging = {
+                            starts++
+                            isArranging = true
+                        },
+                        onStopArranging = {
+                            stops++
+                            isArranging = false
+                        },
                         onResize = { field, size -> resizes += field to size },
                         onMove = { field, index -> moves += field to index },
                         onSetForecastMode = {},
@@ -371,6 +400,62 @@ class ModuleGridTest {
         // The accessibility action is the same tap for a user who cannot tap.
         invoke(WeatherField.TEMPERATURE, "Details")
         assertEquals(listOf(reading(WeatherField.WIND), reading(WeatherField.TEMPERATURE)), opened)
+    }
+
+    @Test
+    fun aTapOnAnEmptyCellLeavesArrangeModeAndATapOnATileDoesNot() {
+        // 2 + 1 columns used, so the fourth cell of the row is empty: ground
+        // inside the grid. With the grid filling the screen it is most of
+        // the ground there is, and the tap never reaches the detector around
+        // the grid, so the grid has to leave the mode itself
+        // (just-my-weather-eneh).
+        show(
+            gridWidth,
+            module(WeatherField.CONDITIONS, 2),
+            module(WeatherField.WIND, 1),
+            arranging = true,
+        )
+        val quarter = compose.onNodeWithTag("module_wind").getUnclippedBoundsInRoot()
+        val box = compose.onNodeWithTag(gridBox).getUnclippedBoundsInRoot()
+        val emptyX = (quarter.right + box.right) / 2 - box.left
+        val rowY = (quarter.top + quarter.bottom) / 2 - box.top
+
+        // The middle of a tile: the thing being edited is never the way out.
+        val tileX = (quarter.left + quarter.right) / 2 - box.left
+        compose.onNodeWithTag(gridBox).performTouchInput { click(Offset(tileX.toPx(), rowY.toPx())) }
+        compose.waitForIdle()
+        assertEquals("a tap on a tile keeps the mode", 0, stops)
+        assertEquals("and opens nothing", emptyList<ModuleKey>(), opened)
+
+        compose.onNodeWithTag(gridBox).performTouchInput { click(Offset(emptyX.toPx(), rowY.toPx())) }
+        compose.waitForIdle()
+        assertEquals("a tap on the empty cell leaves it", 1, stops)
+        assertEquals(emptyList<ModuleKey>(), opened)
+    }
+
+    @Test
+    fun theHoldThatOpensArrangeModeOnAnEmptyCellDoesNotCloseItOnRelease() {
+        // The grid's tap detector has no long-press of its own, so lifting
+        // the finger after the hold reaches it as a tap on the same empty
+        // cell. That tap must not undo the hold (seen on the iPhone,
+        // 2026-12-18: the mode opened and closed in one gesture).
+        show(
+            module(WeatherField.CONDITIONS, 2),
+            module(WeatherField.WIND, 1),
+        )
+        val quarter = compose.onNodeWithTag("module_wind").getUnclippedBoundsInRoot()
+        val box = compose.onNodeWithTag(gridBox).getUnclippedBoundsInRoot()
+        val emptyX = (quarter.right + box.right) / 2 - box.left
+        val rowY = (quarter.top + quarter.bottom) / 2 - box.top
+
+        compose.onNodeWithTag(gridBox).performTouchInput { longClick(Offset(emptyX.toPx(), rowY.toPx())) }
+        compose.waitForIdle()
+        assertEquals("the hold opens the mode", 1, starts)
+        assertEquals("and its release leaves it open", 0, stops)
+
+        compose.onNodeWithTag(gridBox).performTouchInput { click(Offset(emptyX.toPx(), rowY.toPx())) }
+        compose.waitForIdle()
+        assertEquals("a tap there afterwards closes it", 1, stops)
     }
 
     @Test

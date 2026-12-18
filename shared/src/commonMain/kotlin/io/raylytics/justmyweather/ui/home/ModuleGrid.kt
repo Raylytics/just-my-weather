@@ -230,7 +230,8 @@ fun ModuleGrid(
     arranging: Boolean,
     spec: DensitySpec,
     onStartArranging: () -> Unit,
-    /** A still hold on a tile while arranging: leave the mode. */
+    /** A still hold on a tile while arranging, or a tap on an empty cell:
+     * leave the mode. */
     onStopArranging: () -> Unit,
     /** Give a module this footprint. The config clamps it to the module's
      * minimum, so the grid asks for whatever the finger drew. */
@@ -630,18 +631,34 @@ fun ModuleGrid(
                 // on a folded tile, opens the tile: the fold is the one case
                 // where the tile itself is the button, whatever the
                 // tap-for-details option says. In
-                // arrange mode taps do nothing — and are still consumed, so
-                // they do nothing to anything else either: the
-                // tap-on-empty-ground detector above this grid leaves arrange
-                // mode, and a tap on a wiggling tile must not; the launcher
-                // contract is that the way out is Done, Back, or the ground,
-                // never the thing you were editing. Tiles inside the forecast
-                // carry their own clickable and take their taps before this
-                // sees them.
+                // arrange mode a tap on a tile or a handle does nothing — and
+                // is still consumed, so it does nothing to anything else
+                // either: the launcher contract is that the way out is Done,
+                // Back, or the ground, never the thing you were editing. An
+                // empty cell is ground, as it is for the hold that opens the
+                // mode, so a tap there leaves it. This detector has to say
+                // so itself: it consumes the tap, which therefore never
+                // reaches the tap-on-empty-ground detector around this grid
+                // (HomeScreen). Only a press that began while arranging
+                // counts: this detector has no long-press of its own, so the
+                // release of the hold that OPENED the mode on an empty cell
+                // arrives here as a tap on that cell, and must not close what
+                // it just opened. Tiles inside the forecast carry their own
+                // clickable and take their taps before this sees them.
                 .pointerInput(Unit) {
                     var exitsAtPress = 0
-                    detectTapGestures(onPress = { exitsAtPress = holdExits }) { local ->
-                        if (isArranging || holdExits != exitsAtPress) return@detectTapGestures
+                    var arrangingAtPress = false
+                    detectTapGestures(
+                        onPress = {
+                            exitsAtPress = holdExits
+                            arrangingAtPress = isArranging
+                        },
+                    ) { local ->
+                        if (holdExits != exitsAtPress) return@detectTapGestures
+                        if (isArranging) {
+                            if (arrangingAtPress && dragAt(toRoot(local)) == null) stopArranging()
+                            return@detectTapGestures
+                        }
                         val field = tileAt(toRoot(local)) ?: return@detectTapGestures
                         val module = currentModules.firstOrNull { it.module == field } ?: return@detectTapGestures
                         if (module.collapsed) {

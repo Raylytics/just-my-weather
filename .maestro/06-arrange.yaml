@@ -120,9 +120,8 @@ appId: io.raylytics.justmyweather
 # name's top edge (the press opened Places, 2026-12-17) and anything higher
 # is outside the canvas. The space beside the place name (85%, 15%) is
 # ground with the banner, and above the name's row without it, so the
-# iPhone uses that. Tried and no good: an empty cell inside the grid (a hold
-# there opens the mode, a tap does not close it) and the margins beside the
-# grid (a hold there does nothing).
+# iPhone uses that. The margins beside the grid are no good: a hold there
+# does nothing.
 - runFlow:
     when:
       platform: Android
@@ -142,6 +141,23 @@ appId: io.raylytics.justmyweather
       - tapOn:
           point: "85%, 15%"
 - assertNotVisible: "Done arranging"
+
+# An empty cell inside the grid is ground too: a hold there enters the mode
+# and a tap there leaves it (the tap used to be swallowed by the grid;
+# just-my-weather-eneh). iPhone only: 75%, 22% is an empty cell on its
+# glance at this point of the flow, with the banner up. Android's glance
+# sits elsewhere without a banner; ModuleGridTest covers the same tap there
+# at a measured position.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - longPressOn:
+          point: "75%, 22%"
+      - assertVisible: "Done arranging"
+      - tapOn:
+          point: "75%, 22%"
+      - assertNotVisible: "Done arranging"
 
 # The arrangement persisted: it went through the same ViewConfig/DataStore path
 # as every other customization, so it must survive the app being killed.

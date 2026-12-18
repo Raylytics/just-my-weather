@@ -118,7 +118,11 @@ On 2026-10-13: `AdsService.swift`, `AlertRefresh.swift`,
 `AdsRules.swift`, the decisions `AdsService` makes from plain values (id
 parsing, which consent regime applies, whether Apple's tracking prompt may
 follow, whether a US opt-out is on file), kept SDK-free so
-`AdsRulesTests` covers them without Google's SDKs.
+`AdsRulesTests` covers them without Google's SDKs. Added 2026-12-18:
+`AdsSeams.swift`, the protocols `AdsService` reaches Google's two SDKs,
+Apple's tracking prompt, the app's active state and the clock through,
+with the real calls behind each, so `AdsServiceTests` covers the order of
+events with fakes.
 
 The Kotlin twins in `iosMain` that are not `actual`s (they implement a
 common interface instead):

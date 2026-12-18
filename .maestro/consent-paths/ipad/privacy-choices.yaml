@@ -1,0 +1,25 @@
+# Settings > Ads > Privacy choices: Google's consent form, reopened, by
+# position on "JMW iPad (iOS 27)" (820 x 1180 points). Maestro cannot read
+# the app's screens in the iPad's window, so nothing here is asserted on
+# the screen: scripts/ios/check-consent-paths.sh judges what follows on the
+# log, and fails there if a tap missed.
+#
+# The Settings button sits at 1023 only with the banner showing (without it
+# the row is lower, about 1088). The script waits for "banner: loaded" in
+# the log before it runs this.
+appId: io.raylytics.justmyweather
+---
+- runFlow: cancel-sign-in.yaml
+- tapOn:
+    point: '486,1023' # Settings
+- runFlow:
+    file: pause.yaml
+    env:
+      SECONDS_MS: 2000
+- tapOn:
+    point: '284,892' # Privacy choices
+- runFlow:
+    file: pause.yaml
+    env:
+      SECONDS_MS: 6000
+- runFlow: cancel-sign-in.yaml
