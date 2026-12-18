@@ -85,6 +85,10 @@ fun AppRoot(
     /** Plays a bundled alert sound once, for the sound picker's Play
      * button (a platform twin: docs/PARITY.md). */
     onPreviewAlertSound: ((AlertSound) -> Unit)? = null,
+    /** Whether this launch could not reach the consent platform, so ads are
+     * waiting for it. The iPhone host reports it; Android does not yet
+     * (just-my-weather-m3ba), and Settings there keeps its general note. */
+    consentUnreachable: StateFlow<Boolean> = ConsentReached,
 ) {
     val alertsReliability by backgroundAlerts.collectAsStateWithLifecycle()
     val themeConfig by viewModels.theme.config.collectAsStateWithLifecycle()
@@ -95,6 +99,7 @@ fun AppRoot(
     val conventions by graph.regionRepository.conventions.collectAsStateWithLifecycle(Conventions.US)
     val showAds by canShowAds.collectAsStateWithLifecycle()
     val privacyOptions by privacyOptionsRequired.collectAsStateWithLifecycle()
+    val unreachable by consentUnreachable.collectAsStateWithLifecycle()
     val dark = themeResolvesToDark(themeConfig)
     LaunchedEffect(dark) { onDarkChanged(dark) }
     // What's new: decided once per launch, before this launch's own writes
@@ -130,6 +135,7 @@ fun AppRoot(
                     adsRemoved = adsRemoved,
                     canShowAds = showAds,
                     privacyOptionsRequired = privacyOptions,
+                    consentUnreachable = unreachable,
                     onPrivacyChoices = onPrivacyChoices,
                     onBuyRemoveAds = onBuyRemoveAds,
                     onRateApp = onRateApp,
@@ -188,3 +194,6 @@ internal suspend fun bugReportState(graph: AppGraph, home: HomeViewModel): List<
 /** Android's answer, made once: a default built in the parameter list would be
  * a new flow on every recomposition, restarting its collector each time. */
 private val AlwaysReliable: StateFlow<BackgroundAlerts> = MutableStateFlow(BackgroundAlerts.RELIABLE)
+
+/** For a host that does not report an unreachable consent platform. */
+private val ConsentReached: StateFlow<Boolean> = MutableStateFlow(false)

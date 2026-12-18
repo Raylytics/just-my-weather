@@ -79,6 +79,7 @@ class IosApp(private val platform: IosPlatform) {
 
     private val canShowAds = MutableStateFlow(false)
     private val privacyOptionsRequired = MutableStateFlow(false)
+    private val consentUnreachable = MutableStateFlow(false)
     private val backgroundAlerts = MutableStateFlow(BackgroundAlerts.BEST_EFFORT)
 
     // Built once for the app's life: iOS has no configuration changes to
@@ -170,6 +171,7 @@ class IosApp(private val platform: IosPlatform) {
     private fun updateAdsState() {
         canShowAds.value = platform.ads.canRequestAds()
         privacyOptionsRequired.value = platform.ads.privacyOptionsRequired()
+        consentUnreachable.value = platform.ads.consentUnreachable()
     }
 
     /** A snooze button on a personal alert's notification, from the host's
@@ -207,6 +209,7 @@ class IosApp(private val platform: IosPlatform) {
                 viewModels = viewModels,
                 canShowAds = canShowAds,
                 privacyOptionsRequired = privacyOptionsRequired,
+                consentUnreachable = consentUnreachable,
                 onEnterAlerts = platform::requestNotificationPermission,
                 onPrivacyChoices = {
                     platform.presenter()?.let { platform.ads.showPrivacyOptions(it) { updateAdsState() } }

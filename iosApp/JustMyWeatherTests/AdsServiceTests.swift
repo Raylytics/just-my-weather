@@ -390,6 +390,114 @@ final class AdsServiceTests: XCTestCase {
         XCTAssertEqual(recorder.events, ["consent request", "form step", "sdk start"])
     }
 
+    // MARK: A request that failed is tried again
+
+    func testAFailedRequestIsTriedAgainWhenTheAppComesBackToTheFront() {
+        let service = makeService()
+        gather(service)
+        XCTAssertFalse(service.consentUnreachable(), "still asking is not unreachable")
+
+        consent.updateDone?(NoNetwork())
+        XCTAssertEqual(recorder.events, ["consent request"])
+        XCTAssertTrue(service.consentUnreachable(), "Settings says why there are no ads")
+        XCTAssertEqual(told, 1)
+
+        // The user leaves, the network returns, they come back.
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request", "consent request"])
+
+        // The answer follows the launch's own order: form step, Apple's
+        // question where allowed, then the SDK.
+        googleSaysNoFormApplies()
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+        XCTAssertEqual(recorder.events, ["consent request", "consent request", "form step", "tracking prompt"])
+        userAnswersTheTrackingPrompt()
+        XCTAssertEqual(recorder.events.last, "sdk start")
+        XCTAssertFalse(service.consentUnreachable())
+        XCTAssertEqual(told, 2, "the caller re-reads the state the answer left")
+    }
+
+    func testARefusalOnTheFormOfARetriedRequestIsNotFollowedByTheQuestion() {
+        let service = makeService()
+        gather(service)
+        consent.updateDone?(NoNetwork())
+        activity.activate()
+
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+        userRefusesOnTheForm()
+        consent.formDone?(nil)
+
+        XCTAssertEqual(recorder.events, ["consent request", "consent request", "form step", "sdk start"])
+    }
+
+    func testEachFailureWaitsForItsOwnActivation() {
+        let service = makeService()
+        gather(service)
+        consent.updateDone?(NoNetwork())
+
+        activity.activate()
+        XCTAssertEqual(recorder.events.count, 2)
+        activity.activate()
+        XCTAssertEqual(recorder.events.count, 2, "one request at a time: the second is still out")
+
+        consent.updateDone?(NoNetwork())
+        XCTAssertEqual(recorder.events.count, 2, "a failure does not ask again by itself")
+        XCTAssertTrue(service.consentUnreachable())
+
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request", "consent request", "consent request"])
+    }
+
+    func testOnceGoogleHasAnsweredNothingAsksItAgain() {
+        let service = makeService()
+        gather(service)
+        googleSaysNoFormApplies()
+        tracking.answered = true
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+
+        activity.activate()
+
+        XCTAssertEqual(recorder.events.filter { $0 == "consent request" }.count, 1)
+        XCTAssertFalse(service.consentUnreachable())
+    }
+
+    func testAfterARetryIsAnsweredNothingAsksAgain() {
+        let service = makeService()
+        gather(service)
+        consent.updateDone?(NoNetwork())
+        activity.activate()
+        googleSaysNoFormApplies()
+        tracking.answered = true
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+        let before = recorder.events
+
+        activity.activate()
+
+        XCTAssertEqual(recorder.events, before)
+    }
+
+    func testTheOfflineTimeoutAloneIsUnreachableAndDoesNotAskTwice() {
+        let service = makeService()
+        gather(service)
+        fireTimers(15)
+        XCTAssertTrue(service.consentUnreachable())
+
+        // The first request is still out: a second one beside it would be
+        // two answers racing for the same form.
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request"])
+    }
+
+    func testWithoutIdsNothingIsUnreachable() {
+        let service = makeService(appID: "", bannerUnitID: "")
+        gather(service)
+        XCTAssertFalse(service.consentUnreachable())
+    }
+
     // MARK: Asking only while the app is in front
 
     func testAnInactiveAppWaitsForActivationBeforeAskingAndTheSdkWaitsWithIt() {

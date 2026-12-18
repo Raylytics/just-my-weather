@@ -1,0 +1,16 @@
+# A launch that cannot reach Google's consent service (the script launches
+# with `-JMWConsentGeography unreachable`, which fails every request
+# without sending it): nothing is asked, and Settings > Ads says why there
+# are no ads, with the purchase rows still there.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-consent.yaml
+- runFlow: after-no.yaml
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element: "Couldn't reach the consent service"
+    direction: DOWN
+- assertVisible: 'Remove ads.*'
+- assertVisible: 'Restore purchases'
+- tapOn: 'Done'
+- assertVisible: 'Settings'

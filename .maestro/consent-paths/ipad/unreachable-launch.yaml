@@ -1,0 +1,8 @@
+# A launch that cannot reach Google's consent service: nothing is asked.
+# The iPad twin of ../unreachable-launch.yaml, without the look at
+# Settings (Maestro cannot read the app's screens in the iPad's window);
+# the script's log check covers the rest.
+appId: io.raylytics.justmyweather
+---
+- runFlow: to-consent.yaml
+- runFlow: after-no.yaml

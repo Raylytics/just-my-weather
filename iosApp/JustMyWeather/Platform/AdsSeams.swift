@@ -119,6 +119,14 @@ final class GoogleConsentPlatform: ConsentPlatform {
     func requestUpdate(done: @escaping (Error?) -> Void) {
         let parameters = RequestParameters()
         #if DEBUG
+            if let name = Self.debugGeography, name.hasPrefix("unreachable"),
+               name == "unreachable" || !debugFailedOnce
+            {
+                debugFailedOnce = true
+                AdsLog.ads.info("consent: debug: out of reach")
+                DispatchQueue.main.async { done(DebugUnreachable()) }
+                return
+            }
             parameters.debugSettings = Self.debugSettings()
         #endif
         info.requestConsentInfoUpdate(with: parameters) { error in
@@ -139,14 +147,32 @@ final class GoogleConsentPlatform: ConsentPlatform {
     }
 
     #if DEBUG
+        /// The `-JMWConsentGeography` launch argument, lowercased.
+        private static var debugGeography: String? {
+            UserDefaults.standard.string(forKey: "JMWConsentGeography")?.lowercased()
+        }
+
+        /// An `unreachable…` launch has failed a request (below).
+        private var debugFailedOnce = false
+        private struct DebugUnreachable: LocalizedError {
+            var errorDescription: String? { "debug: the consent service was not asked" }
+        }
+
         /// For walking each region's path on the simulator without a VPN:
         /// `xcrun simctl launch <udid> <bundle id> -JMWConsentGeography eea`
         /// (or `us`, a US state with a privacy law, or `other`). A debug
         /// build only; a simulator is a test device to UMP already.
+        ///
+        /// Two more walk a launch that cannot reach Google. `unreachable`
+        /// fails every request of the launch here, without sending it.
+        /// `unreachable-eea` (or `-us`, `-other`) fails only the first and
+        /// sends every later one in that geography: the path a phone takes
+        /// when its network comes back and the app returns to the front.
         private static func debugSettings() -> DebugSettings? {
-            guard let name = UserDefaults.standard.string(forKey: "JMWConsentGeography") else { return nil }
+            guard var name = debugGeography else { return nil }
+            if name.hasPrefix("unreachable-") { name.removeFirst("unreachable-".count) }
             let settings = DebugSettings()
-            switch name.lowercased() {
+            switch name {
             case "eea": settings.geography = .EEA
             case "us": settings.geography = .regulatedUSState
             case "other": settings.geography = .other

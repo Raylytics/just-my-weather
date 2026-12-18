@@ -79,6 +79,12 @@ final class AdsService: NSObject, AdsBridge {
     /// Apple's prompt was requested and came back with the question still
     /// open (iOS could not show it); the next activation tries again.
     private var askCameBackOpen = false
+    /// The host `gather` was given. A request tried again after a failure
+    /// shows its form over the same one.
+    private weak var gatherHost: UIViewController?
+    /// A failed request is waiting for the app's next activation to try
+    /// again (retryRequestOnNextActivation).
+    private var retryArmed = false
 
     /// `startAdsIfAllowed` is in the tracking prompt; a second trigger waits.
     private var adsStarting = false
@@ -151,6 +157,7 @@ final class AdsService: NSObject, AdsBridge {
                 return
             }
             phase = .inFlight
+            gatherHost = host
             // No network on a first launch: Google cannot answer, and the
             // `gather` callers must not wait forever. Before an answer there
             // are no ads and no tracking prompt, so settling early is safe;
@@ -198,6 +205,15 @@ final class AdsService: NSObject, AdsBridge {
     /// the EEA consent form and for an IDFA explainer message alike.
     private func consentState() -> AdsRules.ConsentState {
         AdsRules.consentState(status: consent.status, gdprApplies: consent.stored.gdprApplies)
+    }
+
+    /// This launch has settled with no answer from Google: the request
+    /// failed or timed out, or its form never showed. There are no ads
+    /// until an answer comes, and Settings says so (the shared
+    /// ConsentUnreachableNote) where it would otherwise say only "No ads
+    /// for now".
+    func consentUnreachable() -> Bool {
+        configured && phase == .settled && !answered
     }
 
     /// A "Privacy choices" entry is owed wherever Google says so: the TCF
@@ -260,6 +276,7 @@ final class AdsService: NSObject, AdsBridge {
             // No answer on this launch: no form, no tracking prompt, no ads
             // (`answered` stays false), whatever an earlier launch stored.
             log.error("consent: request failed: \(error.localizedDescription, privacy: .public)")
+            retryRequestOnNextActivation()
             return formDone(answeredNow: false)
         }
         log.info("consent: updated. \(self.consentSummary(), privacy: .public)")
@@ -284,6 +301,29 @@ final class AdsService: NSObject, AdsBridge {
             }
             self.log.info("consent: form step done. \(self.consentSummary(), privacy: .public)")
             self.formDone(answeredNow: true)
+        }
+    }
+
+    /// Google did not answer: no network, or its service out of reach
+    /// (seen on a phone behind a VPN, 2026-11-29). Nothing asked again
+    /// until the next cold launch, so that whole session had no ads and no
+    /// way to get them. Now the request runs again the next time the app
+    /// comes to the front, once per activation for as long as there is no
+    /// answer. Its answer goes down the path of one that arrived after the
+    /// offline timeout (formDone): the form if one is due, then Apple's
+    /// question where the answer allows it, then the SDK. So the order is
+    /// the launch's own, only later.
+    private func retryRequestOnNextActivation() {
+        guard !retryArmed else { return }
+        retryArmed = true
+        activity.onNextActivation { [weak self] in
+            guard let self else { return }
+            self.retryArmed = false
+            guard !self.answered, let host = self.gatherHost else { return }
+            self.log.info("consent: no answer yet on this launch; asking again")
+            self.consent.requestUpdate { [weak self] error in
+                self?.consentInfoUpdated(error: error, host: host)
+            }
         }
     }
 

@@ -44,12 +44,14 @@ import io.raylytics.justmyweather.resources.profiles_title
 import io.raylytics.justmyweather.resources.settings_about
 import io.raylytics.justmyweather.resources.settings_ads
 import io.raylytics.justmyweather.resources.settings_ads_removed
+import io.raylytics.justmyweather.resources.settings_ads_wait_until_app_checked
 import io.raylytics.justmyweather.resources.settings_advanced
 import io.raylytics.justmyweather.resources.settings_app_settings
 import io.raylytics.justmyweather.resources.settings_banner_appears_once_app
 import io.raylytics.justmyweather.resources.settings_change_what_agreed_about
 import io.raylytics.justmyweather.resources.settings_checking_google_play
 import io.raylytics.justmyweather.resources.settings_checking_google_play_ios
+import io.raylytics.justmyweather.resources.settings_couldnt_reach_consent_service
 import io.raylytics.justmyweather.resources.settings_gadgetbridge_last_sent
 import io.raylytics.justmyweather.resources.settings_gadgetbridge_not_installed
 import io.raylytics.justmyweather.resources.settings_gadgetbridge_nothing_sent
@@ -147,6 +149,9 @@ fun AppSettingsScreen(
     canShowAds: Boolean,
     /** Where a consent form applies, the user must be able to reopen it. */
     privacyOptionsRequired: Boolean,
+    /** This launch could not reach the consent platform, so there are no
+     * ads until it can: the Ads section says that in so many words. */
+    consentUnreachable: Boolean,
     onPrivacyChoices: () -> Unit,
     /** "Showing Louisville, KY · 3 saved" — the Places row's second line. */
     placesSummary: String,
@@ -228,6 +233,7 @@ fun AppSettingsScreen(
                     adsRemoved = adsRemoved,
                     canShowAds = canShowAds,
                     privacyOptionsRequired = privacyOptionsRequired,
+                    consentUnreachable = consentUnreachable,
                     onPrivacyChoices = onPrivacyChoices,
                     price = removeAdsPrice,
                     status = removeAdsStatus,
@@ -360,6 +366,7 @@ private fun AdsSection(
     adsRemoved: Boolean,
     canShowAds: Boolean,
     privacyOptionsRequired: Boolean,
+    consentUnreachable: Boolean,
     onPrivacyChoices: () -> Unit,
     price: String?,
     status: RemoveAdsStatus,
@@ -376,7 +383,12 @@ private fun AdsSection(
             AdsRemovedRow()
         } else {
             PrivacyChoicesLink(privacyOptionsRequired, onPrivacyChoices)
-            if (!canShowAds) NoAdsNote(privacyOptionsRequired)
+            // Unreachable comes first: an earlier launch's stored answer
+            // can still say ads may run, and there are none all the same.
+            when {
+                consentUnreachable -> ConsentUnreachableNote()
+                !canShowAds -> NoAdsNote(privacyOptionsRequired)
+            }
             BuyRemoveAdsRow(price, busy, onBuy)
         }
         StoreNote(status)
@@ -428,6 +440,25 @@ private fun NoAdsNote(privacyOptionsRequired: Boolean) {
                 } else {
                     stringResource(Res.string.settings_banner_appears_once_app)
                 },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** No banner because this launch got no answer from the consent platform:
+ * offline, or its service out of reach (a VPN did that on 2026-11-29, and
+ * the general note left the user guessing). No store or ad company named,
+ * as in [NoAdsNote]. */
+@Composable
+private fun ConsentUnreachableNote() {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("consent-unreachable")) {
+        Text(
+            stringResource(Res.string.settings_couldnt_reach_consent_service),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = stringResource(Res.string.settings_ads_wait_until_app_checked),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
