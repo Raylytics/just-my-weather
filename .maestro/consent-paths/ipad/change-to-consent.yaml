@@ -1,0 +1,10 @@
+# After a refusal and a cold relaunch: Privacy choices > Consent, by
+# position on "JMW iPad (iOS 27)". Now there is a yes on file, so Apple's
+# prompt follows the form closing. Opened in a new launch the form has
+# three buttons: Consent, Do not consent, Manage options.
+appId: io.raylytics.justmyweather
+---
+- runFlow: privacy-choices.yaml
+- tapOn:
+    point: '410,790' # Consent
+- runFlow: answer-tracking.yaml
