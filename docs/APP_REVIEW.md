@@ -120,10 +120,13 @@ runs on really gets.
 The script runs on both of this project's simulators. On the iPad Maestro
 cannot read Google's forms or the app's own screens (the app is in a
 window there), so the flows in `.maestro/consent-paths/ipad` tap by
-position, the script checks on the log that the taps did what they should,
-and its steps 7 and 9 (changing the answer from Settings) are skipped:
-walk them by hand. If Google changes a form's layout, those positions
-move; the run then fails on "the form stored a refusal", not silently.
+position and the script checks on the log that the taps did what they
+should. Since 2026-12-18 that includes steps 7 and 9 (changing the answer
+from Settings): the Settings button sits higher once the banner shows, so
+the script waits for the banner first. If Google changes a form's layout,
+or the app's Settings screen changes, those positions move; the run then
+fails by name ("the form stored a refusal", "the form stored the
+consent"), not silently.
 
 ### Where no consent form applies (the United States, and everywhere outside the next table)
 
@@ -142,8 +145,8 @@ move; the run then fails on "the form stored a refusal", not silently.
 | E2 | Manage options > Confirm choices, switches off (the refusal) | **No** | Yes, without the advertising id | Script 5 |
 | E3 | Manage options, personalised ads (3 or 4) left off, Confirm | **No** | Yes | Unit |
 | E4 | Cold relaunch after E2 or E3 | **No**, and no form | Yes | Script 6 |
-| E5 | After E2: Settings > Ads > Privacy choices > Consent | Yes, once, when the form closes (asked by this app) | Yes | Script 7; by hand on the iPad |
-| E6 | After E1: Privacy choices, refused | **No** (answered long ago) | Yes | Script 9; by hand on the iPad |
+| E5 | After E2: Settings > Ads > Privacy choices > Consent | Yes, once, when the form closes (asked by this app) | Yes | Script 7 |
+| E6 | After E1: Privacy choices, refused | **No** (answered long ago) | Yes | Script 9 |
 | E7 | No second form or screen from anything after the first | n/a | n/a | Script (the flows assert the glance is back); by hand |
 
 The form has no close button and cannot be swiped away, so there is no
@@ -171,9 +174,11 @@ Do these on the build that will be submitted, and say so in its
    (iOS 27)" and once on "JMW iPad (iOS 27)", on a Debug build of the
    commit being cut. Its step 0 prints what the AdMob account serves;
    compare it with "The AdMob console is part of the build" above.
-2. On the **iPad**, what its script run skips, by hand: after a refusal,
-   Settings > Ads > Privacy choices > Consent brings Apple's prompt
-   once; after a consent, refusing there brings nothing.
+2. On the **iPad** the script's taps go by position, on every step. A
+   step that fails there can be a moved button and not the app: look at
+   the simulator (`xcrun simctl io <udid> screenshot`) before reading the
+   failure as the app's, and correct the position in
+   `.maestro/consent-paths/ipad` if that is what it was.
 3. One fresh install of the **Release** configuration on the simulator
    (no debug geography there): what this network gets, with one tracking
    request in the log.

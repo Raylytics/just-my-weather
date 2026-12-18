@@ -33,8 +33,9 @@
 # read Google's forms or the app's own screens there, so the flows in
 # .maestro/consent-paths/ipad tap by position on "JMW iPad (iOS 27)", and
 # the script checks on the log what the iPhone flows check on the screen.
-# Steps 7 and 9, which go through the app's Settings, are skipped there:
-# walk them by hand (docs/APP_REVIEW.md).
+# Steps 7 and 9 go through the app's Settings, whose button moves when the
+# banner arrives, so there the script first waits for the banner
+# (wait_for_banner).
 
 set -uo pipefail
 
@@ -156,6 +157,24 @@ judge_asked_once() {
   fi
 }
 
+# iPad only, before a flow that taps the Settings button by position: the
+# button's row sits higher once the banner is showing, and the flows carry
+# that position. A banner that never loads fails here, by name, and not as
+# a missed tap three steps later.
+wait_for_banner() {
+  [ "$IPAD" = 1 ] || return 0
+  local n
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    n=$(xcrun simctl spawn "$UDID" log show --start "$SINCE" --info --style compact --predicate \
+      "processID == $PID AND subsystem == \"$APP_ID\" AND category == \"ads\"" 2> /dev/null \
+      | grep -c "banner: loaded" || true)
+    [ "$n" -gt 0 ] && return 0
+    sleep 3
+  done
+  echo "    FAIL  no banner loaded in this launch; the iPad's Settings tap needs it in place"
+  FAILED=1
+}
+
 # On a refusal the consent form must leave nothing consented.
 expect_refused() { expect "the form stored a refusal" "form step done.* purposes=0+ " 1; }
 
@@ -186,35 +205,28 @@ fresh_install eea; flow eea-refuse; judge_not_asked; expect_refused
 echo "== 6. the same install relaunched cold"
 relaunch eea; flow relaunched-quiet; judge_not_asked
 expect "no form was due again" "consent: updated\. status=3 " 1
-if [ "$IPAD" = 1 ]; then
-  echo "== 7. then Privacy choices > Consent: SKIPPED on the iPad, walk it by hand"
-else
-  echo "== 7. then Privacy choices > Consent: now the prompt is owed"
-  flow change-to-consent "ANSWER=Allow"
-  app_log
-  expect "ATT requested exactly once" "requestTrackingAuthorization" 1
-  expect "asked by this app, after the form closed" "att: asking" 1
-  expect "and answered" "att: answered" 1
-fi
+echo "== 7. then Privacy choices > Consent: now the prompt is owed"
+wait_for_banner
+flow change-to-consent "ANSWER=Allow"
+app_log
+expect "the form stored the consent" "privacy options: closed.* purposes=1+ " 1
+expect "ATT requested exactly once" "requestTrackingAuthorization" 1
+expect "asked by this app, after the form closed" "att: asking" 1
+expect "and answered" "att: answered" 1
 
 echo "== 8. EEA form accepted, tracking declined"
 fresh_install eea; flow eea-consent "ANSWER=Ask App Not to Track"; judge_asked_once
 expect "the form stored the consent" "form step done.* purposes=1+ " 1
-if [ "$IPAD" = 1 ]; then
-  echo "== 9. then Privacy choices, refused: SKIPPED on the iPad, walk it by hand"
-else
-  echo "== 9. then Privacy choices, refused: nothing asks again"
-  flow change-to-refuse
-  app_log
-  expect "still exactly one ATT request" "requestTrackingAuthorization" 1
-  expect "the form stored the refusal" "privacy options: closed.* purposes=0+ " 1
-fi
+echo "== 9. then Privacy choices, refused: nothing asks again"
+wait_for_banner
+flow change-to-refuse
+app_log
+expect "still exactly one ATT request" "requestTrackingAuthorization" 1
+expect "the form stored the refusal" "privacy options: closed.* purposes=0+ " 1
 
 clear_alerts
 xcrun simctl terminate "$UDID" "$APP_ID" >/dev/null 2>&1 || true
-if [ "$FAILED" = 0 ] && [ "$IPAD" = 1 ]; then
-  echo "PASS on the iPad, steps 7 and 9 not run: ATT is asked once where it is owed, never after a refusal, and the ad SDK starts after the answer"
-elif [ "$FAILED" = 0 ]; then
+if [ "$FAILED" = 0 ]; then
   echo "PASS: ATT is asked once where it is owed, never after a refusal, and the ad SDK starts after the answer"
 else
   echo "FAILED: do not submit this build (docs/APP_REVIEW.md)"
