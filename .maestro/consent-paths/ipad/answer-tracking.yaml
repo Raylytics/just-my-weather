@@ -3,16 +3,27 @@
 # screen before it (an IDFA explainer message published in AdMob) cannot be
 # read, so if the prompt has not come by itself the flow taps where that
 # button is on "JMW iPad (iOS 27)", 820 x 1180 points.
+#
+# That tap goes by position, so it must never land on something else. The
+# sandbox sign-in dialog can arrive late, on top of either screen
+# (settle-sign-in.yaml), and it hides the prompt: so it is one of the things
+# to wait for, it is dismissed again, and the prompt gets a moment to show
+# from under it before the flow concludes it is not there (roborev 8572).
 appId: io.raylytics.justmyweather
 ---
 - runFlow: cancel-sign-in.yaml
 - extendedWaitUntil:
-    visible: 'Ask App Not to Track'
+    visible: 'Ask App Not to Track|Sign in to Apple.Account'
     timeout: 10000
+    optional: true
+- runFlow: cancel-sign-in.yaml
+- extendedWaitUntil:
+    visible: 'Ask App Not to Track'
+    timeout: 4000
     optional: true
 - runFlow:
     when:
-      notVisible: 'Ask App Not to Track'
+      notVisible: 'Ask App Not to Track|Sign in to Apple.Account'
     commands:
       - tapOn:
           point: '410,683' # Continue

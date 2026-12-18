@@ -1,0 +1,18 @@
+# After a consent, in the same launch: Privacy choices, refused, by
+# position on "JMW iPad (iOS 27)". Apple's question was answered long ago;
+# nothing may ask it again. Reopened in the launch that first showed it,
+# the form has two buttons, Consent and Manage options, so the refusal is
+# Manage options > Confirm choices (every switch there starts off), as in
+# eea-refuse.yaml.
+appId: io.raylytics.justmyweather
+---
+- runFlow: privacy-choices.yaml
+- tapOn:
+    point: '410,874' # Manage options
+- runFlow:
+    file: pause.yaml
+    env:
+      SECONDS_MS: 4000
+- tapOn:
+    point: '410,963' # Confirm choices
+- runFlow: after-no.yaml
