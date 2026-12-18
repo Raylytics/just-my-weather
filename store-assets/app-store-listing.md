@@ -353,7 +353,7 @@ Do not reuse the 0.5.0 (7) recording
 (https://www.youtube.com/shorts/Aq053NhdyF8): it shows a consent platform
 this build no longer has. The European paths need no VPN on the
 simulator: a Debug build takes Google's debug geography
-(`-JMWConsentGeography eea`, `AdsService.debugSettings`).
+(`-JMWConsentGeography eea`, `GoogleConsentPlatform.debugSettings`).
 
 ---
 

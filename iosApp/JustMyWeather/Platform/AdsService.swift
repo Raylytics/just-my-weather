@@ -1,9 +1,6 @@
-import AppTrackingTransparency
-import GoogleMobileAds
 import OSLog
 import Shared
 import UIKit
-import UserMessagingPlatform
 
 /// iOS twin of Android's AdsConsent + ConsentGateway + AdBanner: Google's
 /// consent platform decides whether ads may run, Apple's tracking prompt
@@ -48,9 +45,20 @@ import UserMessagingPlatform
 /// Without Config/AdMob.xcconfig the ids are Google's samples: labelled
 /// test ads, no forms. The release scripts refuse to cut a build that way
 /// (scripts/ios/common.sh, require_ads_configured).
+///
+/// This class holds the order and nothing else. Google's two SDKs, Apple's
+/// prompt, the app's active state and the clock sit behind the protocols in
+/// AdsSeams.swift, so AdsServiceTests can walk the order with fakes; the
+/// decisions are AdsRules'. Every method below `gather` runs on the main
+/// queue: the seams call back there.
 final class AdsService: NSObject, AdsBridge {
     private let appID: String
     private let bannerUnitID: String
+    private let consent: ConsentPlatform
+    private let tracking: TrackingPrompt
+    private let network: AdNetwork
+    private let activity: AppActivity
+    private let schedule: AdsScheduler
 
     private enum Phase { case idle, inFlight, settled }
     private var phase: Phase = .idle
@@ -78,15 +86,42 @@ final class AdsService: NSObject, AdsBridge {
     private var sdkStarted = false
     /// The consent and ad sequence, for the consent path check and for the
     /// field. Unified log, category "ads".
-    private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "JustMyWeather", category: "ads")
+    private let log = AdsLog.ads
     /// Banners handed to Compose before the SDK started; they load when it
     /// does.
-    private let banners = NSHashTable<BannerView>.weakObjects()
+    private let banners = NSHashTable<UIView>.weakObjects()
 
-    override init() {
+    /// The app's one: the ids from Info.plist, Google's SDKs, Apple's
+    /// prompt, the real clock.
+    override convenience init() {
         let info = Bundle.main.infoDictionary ?? [:]
-        appID = AdsRules.id(info["GADApplicationIdentifier"])
-        bannerUnitID = AdsRules.id(info["JMWBannerUnitID"])
+        self.init(
+            appID: AdsRules.id(info["GADApplicationIdentifier"]),
+            bannerUnitID: AdsRules.id(info["JMWBannerUnitID"]),
+            consent: GoogleConsentPlatform(),
+            tracking: AppleTrackingPrompt(),
+            network: GoogleAdNetwork(),
+            activity: UIKitAppActivity(),
+            schedule: { seconds, work in DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work) }
+        )
+    }
+
+    init(
+        appID: String,
+        bannerUnitID: String,
+        consent: ConsentPlatform,
+        tracking: TrackingPrompt,
+        network: AdNetwork,
+        activity: AppActivity,
+        schedule: @escaping AdsScheduler
+    ) {
+        self.appID = appID
+        self.bannerUnitID = bannerUnitID
+        self.consent = consent
+        self.tracking = tracking
+        self.network = network
+        self.activity = activity
+        self.schedule = schedule
         super.init()
     }
 
@@ -100,7 +135,8 @@ final class AdsService: NSObject, AdsBridge {
         DispatchQueue.main.async { self.gatherOnMain(host: host, done: done) }
     }
 
-    private func gatherOnMain(host: UIViewController, done: @escaping () -> Void) {
+    /// `gather`, on the main queue. Not private: AdsServiceTests starts here.
+    func gatherOnMain(host: UIViewController, done: @escaping () -> Void) {
         log.info("gather: phase=\(String(describing: self.phase), privacy: .public) configured=\(self.configured)")
         listeners.append(done)
         switch phase {
@@ -121,12 +157,8 @@ final class AdsService: NSObject, AdsBridge {
             // the request keeps going, and its answer, when it comes, runs
             // the rest of the sequence on this launch (consentInfoUpdated).
             armTimeout(seconds: 15)
-            let parameters = RequestParameters()
-            #if DEBUG
-                parameters.debugSettings = Self.debugSettings(log: log)
-            #endif
-            ConsentInformation.shared.requestConsentInfoUpdate(with: parameters) { [weak self] error in
-                DispatchQueue.main.async { self?.consentInfoUpdated(error: error, host: host) }
+            consent.requestUpdate { [weak self] error in
+                self?.consentInfoUpdated(error: error, host: host)
             }
         }
     }
@@ -138,28 +170,25 @@ final class AdsService: NSObject, AdsBridge {
     func canRequestAds() -> Bool { consentAllowsAds() }
 
     private func consentAllowsAds() -> Bool {
-        configured && ConsentInformation.shared.canRequestAds
+        configured && consent.canRequestAds
     }
 
     /// Apple's tracking question has an answer (allowed, denied, or
     /// restricted by the device), so nothing can ask it again.
-    private var trackingAnswered: Bool { ATTrackingManager.trackingAuthorizationStatus != .notDetermined }
+    private var trackingAnswered: Bool { tracking.answered }
 
     /// Whether Google's answer leaves Apple's question open to ask
     /// (AdsRules.mayAskToTrack; this reads what UMP stored).
     private func mayAskToTrack() -> Bool {
         guard configured else { return false }
-        let defaults = UserDefaults.standard
+        let stored = consent.stored
         return AdsRules.mayAskToTrack(
             consentAllowsAds: consentAllowsAds(),
             answeredThisLaunch: answered,
             consent: consentState(),
-            purposeConsents: defaults.string(forKey: "IABTCF_PurposeConsents"),
-            vendorConsents: defaults.string(forKey: "IABTCF_VendorConsents"),
-            usOptedOut: AdsRules.usOptedOut(
-                gppString: defaults.string(forKey: "IABGPP_HDR_GppString"),
-                sectionIds: defaults.object(forKey: "IABGPP_GppSID").map { "\($0)" }
-            )
+            purposeConsents: stored.purposeConsents,
+            vendorConsents: stored.vendorConsents,
+            usOptedOut: AdsRules.usOptedOut(gppString: stored.gppString, sectionIds: stored.gppSectionIds)
         )
     }
 
@@ -168,36 +197,31 @@ final class AdsService: NSObject, AdsBridge {
     /// not say which regime: it reads "required" and then "obtained" for
     /// the EEA consent form and for an IDFA explainer message alike.
     private func consentState() -> AdsRules.ConsentState {
-        AdsRules.consentState(
-            status: ConsentInformation.shared.consentStatus.rawValue,
-            gdprApplies: UserDefaults.standard.object(forKey: "IABTCF_gdprApplies") as? Int
-        )
+        AdsRules.consentState(status: consent.status, gdprApplies: consent.stored.gdprApplies)
     }
 
     /// A "Privacy choices" entry is owed wherever Google says so: the TCF
     /// regions (to change or withdraw consent) and the US states with an
     /// opt-out. Known once this launch's request has returned.
     func privacyOptionsRequired() -> Bool {
-        configured && ConsentInformation.shared.privacyOptionsRequirementStatus == .required
+        configured && consent.privacyOptionsRequired
     }
 
     func showPrivacyOptions(host: UIViewController, done: @escaping () -> Void) {
         guard configured else { return done() }
         log.info("privacy options: opening")
-        ConsentForm.presentPrivacyOptionsForm(from: host) { [weak self] error in
-            DispatchQueue.main.async {
-                guard let self else { return done() }
-                if let error {
-                    self.log.error("privacy options: \(error.localizedDescription, privacy: .public)")
-                }
-                self.log.info("privacy options: closed. \(self.consentSummary(), privacy: .public)")
-                // The answer may have changed: a yes given now is followed by
-                // Apple's prompt if that is still open; an opt-out changes
-                // nothing here (the ad SDK reads it from storage).
-                self.startAdsIfAllowed { [weak self] in
-                    self?.notifyListeners()
-                    done()
-                }
+        consent.presentPrivacyOptions(from: host) { [weak self] error in
+            guard let self else { return done() }
+            if let error {
+                self.log.error("privacy options: \(error.localizedDescription, privacy: .public)")
+            }
+            self.log.info("privacy options: closed. \(self.consentSummary(), privacy: .public)")
+            // The answer may have changed: a yes given now is followed by
+            // Apple's prompt if that is still open; an opt-out changes
+            // nothing here (the ad SDK reads it from storage).
+            self.startAdsIfAllowed { [weak self] in
+                self?.notifyListeners()
+                done()
             }
         }
     }
@@ -205,24 +229,14 @@ final class AdsService: NSObject, AdsBridge {
     /// The anchored adaptive banner's height for this width (50 to 60
     /// points on a phone), or nothing where no banner may show.
     func bannerHeight(widthPoints: Double) -> Double {
-        canRequestAds() ? Double(Self.bannerSize(widthPoints).size.height) : 0
+        canRequestAds() ? network.bannerHeight(widthPoints: widthPoints) : 0
     }
 
     func makeBanner(widthPoints: Double, host: UIViewController) -> UIView {
-        let banner = BannerView(adSize: Self.bannerSize(widthPoints))
-        banner.adUnitID = bannerUnitID
-        banner.rootViewController = host
-        banner.delegate = self
+        let banner = network.makeBanner(widthPoints: widthPoints, unitID: bannerUnitID, host: host)
         banners.add(banner)
-        if sdkStarted { banner.load(Request()) }
+        if sdkStarted { network.load(banner) }
         return banner
-    }
-
-    /// The standard anchored banner. Google now steers to its "large"
-    /// anchored size, which may take up to a fifth of the screen; this app
-    /// is a glance, so it keeps the small one for as long as the SDK has it.
-    private static func bannerSize(_ widthPoints: Double) -> AdSize {
-        currentOrientationAnchoredAdaptiveBanner(width: CGFloat(widthPoints))
     }
 
     // MARK: The consent request
@@ -235,7 +249,7 @@ final class AdsService: NSObject, AdsBridge {
             self.settle()
         }
         timeout = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
+        schedule(seconds, item)
     }
 
     /// Google has said which messages apply (or could not). With a form due
@@ -254,24 +268,22 @@ final class AdsService: NSObject, AdsBridge {
         // either: a minute on, with nothing on screen, the request settles.
         timeout?.cancel()
         timeout = nil
-        if ConsentInformation.shared.consentStatus == .required {
+        if consentState() == .formDue {
             let item = DispatchWorkItem { [weak self, weak host] in
                 guard let self, host?.presentedViewController == nil else { return }
                 self.log.info("consent: the form has not shown after 60 s; settling without it")
                 self.settle()
             }
             timeout = item
-            DispatchQueue.main.asyncAfter(deadline: .now() + 60, execute: item)
+            schedule(60, item)
         }
-        ConsentForm.loadAndPresentIfRequired(from: host) { [weak self] formError in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                if let formError {
-                    self.log.error("consent: form failed: \(formError.localizedDescription, privacy: .public)")
-                }
-                self.log.info("consent: form step done. \(self.consentSummary(), privacy: .public)")
-                self.formDone(answeredNow: true)
+        consent.presentFormIfRequired(from: host) { [weak self] formError in
+            guard let self else { return }
+            if let formError {
+                self.log.error("consent: form failed: \(formError.localizedDescription, privacy: .public)")
             }
+            self.log.info("consent: form step done. \(self.consentSummary(), privacy: .public)")
+            self.formDone(answeredNow: true)
         }
     }
 
@@ -303,35 +315,15 @@ final class AdsService: NSObject, AdsBridge {
 
     /// What UMP holds, for the log: enough to see which rule decided.
     private func consentSummary() -> String {
-        let info = ConsentInformation.shared
-        let defaults = UserDefaults.standard
-        let gdpr = (defaults.object(forKey: "IABTCF_gdprApplies") as? Int).map(String.init) ?? "unset"
-        let purposes = defaults.string(forKey: "IABTCF_PurposeConsents") ?? "unset"
-        let sid = defaults.object(forKey: "IABGPP_GppSID").map { "\($0)" } ?? "unset"
-        let gpp = defaults.string(forKey: "IABGPP_HDR_GppString") ?? "unset"
-        return "status=\(info.consentStatus.rawValue) privacyOptions=\(info.privacyOptionsRequirementStatus.rawValue)"
-            + " canRequestAds=\(info.canRequestAds) gdprApplies=\(gdpr) purposes=\(purposes)"
+        let stored = consent.stored
+        let gdpr = stored.gdprApplies.map(String.init) ?? "unset"
+        let purposes = stored.purposeConsents ?? "unset"
+        let sid = stored.gppSectionIds ?? "unset"
+        let gpp = stored.gppString ?? "unset"
+        return "status=\(consent.status) privacyOptions=\(consent.privacyOptionsStatus)"
+            + " canRequestAds=\(consent.canRequestAds) gdprApplies=\(gdpr) purposes=\(purposes)"
             + " gppSid=\(sid) gpp=\(gpp)"
     }
-
-    #if DEBUG
-        /// For walking each region's path on the simulator without a VPN:
-        /// `xcrun simctl launch <udid> <bundle id> -JMWConsentGeography eea`
-        /// (or `us`, a US state with a privacy law, or `other`). A debug
-        /// build only; a simulator is a test device to UMP already.
-        private static func debugSettings(log: Logger) -> DebugSettings? {
-            guard let name = UserDefaults.standard.string(forKey: "JMWConsentGeography") else { return nil }
-            let settings = DebugSettings()
-            switch name.lowercased() {
-            case "eea": settings.geography = .EEA
-            case "us": settings.geography = .regulatedUSState
-            case "other": settings.geography = .other
-            default: return nil
-            }
-            log.info("consent: debug geography \(name, privacy: .public)")
-            return settings
-        }
-    #endif
 
     // MARK: Apple's tracking prompt, then the ad SDK
 
@@ -379,25 +371,17 @@ final class AdsService: NSObject, AdsBridge {
     /// changed meanwhile); the SDK waits with it.
     private func askToTrack(then: @escaping () -> Void) {
         guard !trackingAnswered, !askCameBackOpen, mayAskToTrack() else { return then() }
-        guard UIApplication.shared.applicationState == .active else {
+        guard activity.isActive else {
             log.info("att: app not active; asking once it is")
-            var token: NSObjectProtocol?
-            token = NotificationCenter.default.addObserver(
-                forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-            ) { [weak self] _ in
-                if let token { NotificationCenter.default.removeObserver(token) }
-                self?.askToTrack(then: then)
-            }
+            activity.onNextActivation { [weak self] in self?.askToTrack(then: then) }
             return
         }
         log.info("att: asking")
-        ATTrackingManager.requestTrackingAuthorization { [weak self] status in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.log.info("att: answered, status=\(status.rawValue)")
-                if !self.trackingAnswered { self.retryAskOnNextActivation() }
-                then()
-            }
+        tracking.request { [weak self] status in
+            guard let self else { return }
+            self.log.info("att: answered, status=\(status)")
+            if !self.trackingAnswered { self.retryAskOnNextActivation() }
+            then()
         }
     }
 
@@ -408,11 +392,7 @@ final class AdsService: NSObject, AdsBridge {
     private func retryAskOnNextActivation() {
         log.info("att: came back still open; trying again on the next activation")
         askCameBackOpen = true
-        var token: NSObjectProtocol?
-        token = NotificationCenter.default.addObserver(
-            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            if let token { NotificationCenter.default.removeObserver(token) }
+        activity.onNextActivation { [weak self] in
             guard let self else { return }
             self.askCameBackOpen = false
             self.startAdsIfAllowed { [weak self] in self?.notifyListeners() }
@@ -426,19 +406,7 @@ final class AdsService: NSObject, AdsBridge {
         guard !sdkStarted else { return }
         sdkStarted = true
         log.info("admob: starting; loading \(self.banners.count) banner(s)")
-        MobileAds.shared.start(completionHandler: nil)
-        banners.allObjects.forEach { $0.load(Request()) }
-    }
-}
-
-// MARK: - The banner
-
-extension AdsService: BannerViewDelegate {
-    func bannerViewDidReceiveAd(_ bannerView: BannerView) {
-        log.info("banner: loaded")
-    }
-
-    func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
-        log.error("banner: failed: \(error.localizedDescription, privacy: .public)")
+        network.start()
+        banners.allObjects.forEach { network.load($0) }
     }
 }

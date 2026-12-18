@@ -295,8 +295,8 @@ scripts/ios/release-testflight.sh   # release rehearsal; see docs/APP_STORE.md
   real app id from the file, because the consent forms belong to it, and
   always Google's sample banner unit. `scripts/ios/check-consent-paths.sh
   <udid>` walks every consent and tracking path on a simulator; run it
-  after any change to `AdsService.swift`, `AdsRules.swift` or the Google
-  package pins. Signing and releases: `docs/APP_STORE.md`.
+  after any change to `AdsService.swift`, `AdsSeams.swift`,
+  `AdsRules.swift` or the Google package pins. Signing and releases: `docs/APP_STORE.md`.
 
 ## App Store Releases
 
