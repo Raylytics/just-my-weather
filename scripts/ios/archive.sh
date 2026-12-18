@@ -13,11 +13,33 @@
 # script phase runs `./gradlew :shared:embedAndSignAppleFrameworkForXcode`,
 # so a Release archive compiles the Release framework itself. That makes the
 # first archive slow (Kotlin/Native release linking), not stuck.
+#
+#   scripts/ios/archive.sh                    # the build number in project.yml
+#   scripts/ios/archive.sh --build-number N   # N instead, project.yml untouched
+#
+# --build-number is the release rehearsal's: it archives with the number the
+# cut will bump to, passed to xcodebuild as a setting, so App Store Connect
+# validates what the cut will upload and the tree stays clean. Either way the
+# archive's own version and build number are read back and printed.
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
 . "$SCRIPT_DIR/common.sh"
+
+build_number=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --build-number) shift; build_number="${1:-}"; [ $# -gt 0 ] && shift ;;
+    --build-number=*) build_number="${1#--build-number=}"; shift ;;
+    *) die "unknown arg: $1 (usage: archive.sh [--build-number N])" ;;
+  esac
+done
+BUILD_NUMBER_ARGS=()
+if [ -n "$build_number" ]; then
+  [[ "$build_number" =~ ^[0-9]+$ ]] || die "--build-number '$build_number' is not a plain integer"
+  BUILD_NUMBER_ARGS=("CURRENT_PROJECT_VERSION=$build_number")
+fi
 
 cd "$PROJECT_ROOT"
 
@@ -60,7 +82,11 @@ if [ -f "$TEAM_PROPERTIES" ] || [ -n "${IOS_TEAM_ID:-}" ]; then
   load_team_properties
 fi
 
-echo "==> Archiving (Release configuration)" >&2
+if [ -n "$build_number" ]; then
+  echo "==> Archiving (Release configuration) as build $build_number, overriding project.yml" >&2
+else
+  echo "==> Archiving (Release configuration)" >&2
+fi
 asc_auth_args
 
 # -project, never -workspace: there is no workspace (no CocoaPods; the Swift
@@ -73,6 +99,7 @@ xcodebuild archive \
   -destination "generic/platform=iOS" \
   -allowProvisioningUpdates \
   ${ASC_AUTH_ARGS[@]+"${ASC_AUTH_ARGS[@]}"} \
+  ${BUILD_NUMBER_ARGS[@]+"${BUILD_NUMBER_ARGS[@]}"} \
   | grep -E "^(===|Archive Succeeded|error:|\*\* )" || true
 
 # The grep above hides xcodebuild's exit status (and `|| true` keeps a
@@ -87,4 +114,16 @@ fi
 # repaired and re-signed in the archive (Appodeal's needed it; with none
 # embedded this does nothing).
 bash "$SCRIPT_DIR/fix-framework-plists.sh" "$ARCHIVE_PATH/Products/Applications/$SCHEME.app"
-echo "==> Archive ready: $ARCHIVE_PATH" >&2
+
+# What the archive says it is, read from the app and not from the inputs: the
+# number App Store Connect will see. With --build-number a mismatch means the
+# override did not reach the app, and the rehearsal would be validating the
+# wrong thing.
+APP_PLIST="$ARCHIVE_PATH/Products/Applications/$SCHEME.app/Info.plist"
+archived_version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_PLIST" 2>/dev/null || true)
+archived_build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP_PLIST" 2>/dev/null || true)
+[ -n "$archived_build" ] || die "could not read CFBundleVersion from $APP_PLIST"
+if [ -n "$build_number" ] && [ "$archived_build" != "$build_number" ]; then
+  die "archive carries build $archived_build, not the $build_number asked for with --build-number"
+fi
+echo "==> Archive ready: $ARCHIVE_PATH ($archived_version, build $archived_build)" >&2

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Orchestrator: cut a TestFlight build in one command.
 #
-#   scripts/ios/release-testflight.sh                   # rehearsal: gates + archive + export, NO upload
+#   scripts/ios/release-testflight.sh                   # rehearsal: gates + archive + export + validation, NO upload
 #   scripts/ios/release-testflight.sh --confirm-upload  # the real cut: bump + archive + export + UPLOAD
 #
 # Pipeline:
@@ -18,9 +18,15 @@
 #   8. upload-testflight.sh    — xcrun altool → App Store Connect
 #
 # Without --confirm-upload, steps 5 and 8 are skipped: the run proves the
-# build archives and exports (and leaves the tree clean), then stops. The
-# rehearsal's IPA carries the CURRENT build number, which App Store Connect
-# has already seen if it was uploaded before — it is not for uploading.
+# build archives, exports and passes App Store Connect's validation (and
+# leaves the tree clean), then stops. It archives with the NEXT build
+# number, the one step 5 would write, passed to xcodebuild as a setting and
+# not written to project.yml: with the current number, validation fails on
+# "bundle version must be higher" as soon as that number has been uploaded,
+# and that one error hides whether anything else would be rejected (seen
+# 2026-12-17). The rehearsal's IPA is moved to build/ios/rehearsal/, out of
+# upload-testflight.sh's reach: it carries a number no commit records, and
+# it is not for uploading.
 #
 # Agents: CLAUDE.md "Release confirmation gate" — uploading ANY build, the
 # TestFlight internal group included, needs Evan's explicit go-ahead for
@@ -64,8 +70,9 @@ BANNER
 else
   cat >&2 <<'BANNER'
 
-  ==> REHEARSAL (no --confirm-upload): gates, archive and export only.
-      Nothing is bumped and nothing is uploaded.
+  ==> REHEARSAL (no --confirm-upload): gates, archive, export and
+      App Store Connect's validation. Nothing is bumped and nothing is
+      uploaded.
 
 BANNER
 fi
@@ -103,17 +110,31 @@ bash "$PROJECT_ROOT/scripts/sync-version.sh" --check
 VERSION_NAME="$(head -1 "$PROJECT_ROOT/VERSION" | tr -d '[:space:]')"
 
 if [ "$confirm_upload" = 0 ]; then
-  bash "$SCRIPT_DIR/archive.sh"
-  IPA_PATH=$(bash "$SCRIPT_DIR/export-ipa.sh" --method app-store-connect | tail -n 1)
+  # The number the cut will bump to, without the bump (see the header).
+  NEXT_BUILD=$(bash "$SCRIPT_DIR/bump-build-number.sh" --print-next | tail -n 1)
+  echo >&2
+  echo "==> Rehearsing as build $NEXT_BUILD (version $VERSION_NAME); project.yml is not changed" >&2
+  echo >&2
+  bash "$SCRIPT_DIR/archive.sh" --build-number "$NEXT_BUILD"
+  EXPORTED_IPA=$(bash "$SCRIPT_DIR/export-ipa.sh" --method app-store-connect | tail -n 1)
+  # Out of build/ios/export before anything else: upload-testflight.sh with
+  # no argument uploads the IPA it finds there, and this one carries a build
+  # number that no commit records.
+  REHEARSAL_DIR="$BUILD_DIR/rehearsal"
+  rm -rf "$REHEARSAL_DIR"
+  mkdir -p "$REHEARSAL_DIR"
+  IPA_PATH="$REHEARSAL_DIR/$(basename "$EXPORTED_IPA")"
+  mv "$EXPORTED_IPA" "$IPA_PATH"
   # Validate with App Store Connect (no upload): a rejection here costs
   # nothing; one at upload may burn the build number (build 4, 2026-11-04).
   bash "$SCRIPT_DIR/validate-ipa.sh" "$IPA_PATH"
   cat >&2 <<EOF
 
 ==> Rehearsal complete: $IPA_PATH
-    archives and exports for the App Store. Nothing was uploaded and the
-    build number was not bumped. For the real cut (after Evan's go-ahead
-    for this upload):
+    archives, exports and passes App Store Connect's validation as build
+    $NEXT_BUILD ($VERSION_NAME). Nothing was uploaded and the build number
+    was not bumped. That IPA is not for uploading. For the real cut (after
+    Evan's go-ahead for this upload):
       scripts/ios/release-testflight.sh --confirm-upload
 EOF
   exit 0

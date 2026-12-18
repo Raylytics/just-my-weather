@@ -197,7 +197,7 @@ from the archive that is uploaded).
 ## Releasing (day-to-day)
 
 ```bash
-scripts/ios/release-testflight.sh                   # rehearsal: gates, archive, export; no bump, no upload
+scripts/ios/release-testflight.sh                   # rehearsal: gates, archive, export, validation; no bump, no upload
 scripts/ios/release-testflight.sh --confirm-upload  # the real cut, with Evan's go-ahead for THIS upload
 ```
 
@@ -231,9 +231,16 @@ The orchestrator runs, and stops at the first failure:
 8. `upload-testflight.sh`: `xcrun altool`. It greps altool's output,
    because altool can exit 0 on a validation failure. Real cut only.
 
-The rehearsal leaves the tree clean. Its IPA carries the *current* build
-number, which App Store Connect may already have seen, so it is not for
-uploading.
+The rehearsal leaves the tree clean. It archives with the *next* build
+number, the one the cut will bump to (`archive.sh --build-number`, an
+xcodebuild setting, nothing written to `project.yml`), and then asks App
+Store Connect to validate the IPA. So a rehearsal that passes has shown
+that the cut's upload would be accepted. With the current number the
+validation failed on "bundle version must be higher" once that number was
+on App Store Connect, and that error hid any other (seen 2026-12-17). The
+rehearsal's IPA is moved to `build/ios/rehearsal/`, where
+`upload-testflight.sh` does not look: it carries a number no commit
+records, and it is not for uploading.
 
 After a real cut:
 

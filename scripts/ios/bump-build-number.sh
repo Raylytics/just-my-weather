@@ -15,11 +15,24 @@
 # project.yml, not the pbxproj: the Xcode project is generated from it and
 # not committed. Callers that build afterwards run `xcodegen generate`
 # (archive.sh does) so the new number reaches the project.
+#
+#   scripts/ios/bump-build-number.sh               # bump, print the new number
+#   scripts/ios/bump-build-number.sh --print-next  # print it, change nothing
+#
+# --print-next is for the release rehearsal, which archives with the number
+# the cut WILL use and must leave the tree clean.
 
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
 . "$SCRIPT_DIR/common.sh"
+
+print_next=0
+case "${1:-}" in
+  "") ;;
+  --print-next) print_next=1 ;;
+  *) die "unknown arg: $1 (usage: bump-build-number.sh [--print-next])" ;;
+esac
 
 if [ ! -f "$PROJECT_YML" ]; then die "$PROJECT_YML not found"; fi
 
@@ -64,6 +77,10 @@ if [ "$diverged" = 1 ]; then
 fi
 
 next=$((current + 1))
+if [ "$print_next" = 1 ]; then
+  echo "$next"
+  exit 0
+fi
 echo "==> CURRENT_PROJECT_VERSION: $current -> $next" >&2
 
 # Keeps the indentation and any trailing `# comment`; normalises quoting away

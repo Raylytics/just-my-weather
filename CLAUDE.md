@@ -197,7 +197,8 @@ internal group included) and every App Store submission for review needs its
 own explicit go-ahead. `scripts/ios/release-testflight.sh --confirm-upload`
 and `scripts/ios/upload-testflight.sh` are what upload; never pass
 `--confirm-upload` on your own initiative. `release-testflight.sh` with no
-flag is a rehearsal (gates, archive, export; no bump, no upload) and is safe.
+flag is a rehearsal (gates, archive, export, App Store Connect's validation;
+no bump, no upload) and is safe.
 
 ## Play Store Releases
 
