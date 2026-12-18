@@ -1,0 +1,14 @@
+# Settings > Ads > Privacy choices: Google's consent form, reopened.
+# The purchase rows are there whatever was answered.
+appId: io.raylytics.justmyweather
+---
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element: 'Privacy choices'
+    direction: DOWN
+- assertVisible: 'Remove ads.*'
+- assertVisible: 'Restore purchases'
+- tapOn: 'Privacy choices'
+- extendedWaitUntil:
+    visible: 'Manage options'
+    timeout: 20000

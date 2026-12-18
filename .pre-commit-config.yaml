@@ -60,7 +60,7 @@ repos:
     - kotlin
     pass_filenames: false
   - id: no-google-ads
-    name: no Google ad dependencies (google-ads-exit)
+    name: one ad stack per platform (Google only in the iPhone app)
     entry: scripts/check-no-google-ads.sh
     language: script
     pass_filenames: false

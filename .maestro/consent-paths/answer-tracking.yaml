@@ -1,0 +1,25 @@
+# Apple's tracking prompt is expected now: answer it with ${ANSWER} ("Allow"
+# or "Ask App Not to Track"). Where the AdMob account has an IDFA explainer
+# message published, Google's "Continue" screen comes first.
+appId: io.raylytics.justmyweather
+---
+- runFlow: cancel-sign-in.yaml
+# The sign-in dialog can land on top of either screen; it hides both from
+# Maestro, so it is one of the things to wait for.
+- extendedWaitUntil:
+    visible: 'Continue|Ask App Not to Track|Sign in to Apple.Account'
+    timeout: 20000
+- runFlow: cancel-sign-in.yaml
+- extendedWaitUntil:
+    visible: 'Continue|Ask App Not to Track'
+    timeout: 20000
+- runFlow:
+    when:
+      visible: 'Continue'
+    commands:
+      - tapOn: 'Continue'
+- extendedWaitUntil:
+    visible: 'Ask App Not to Track'
+    timeout: 15000
+- tapOn: ${ANSWER}
+- runFlow: cancel-sign-in.yaml

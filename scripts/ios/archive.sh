@@ -83,7 +83,8 @@ if [ ! -d "$ARCHIVE_PATH" ]; then
 Run xcodebuild archive without the grep filter to see full output."
 fi
 
-# Appodeal's frameworks ship Info.plist values App Store Connect rejects;
-# repair and re-sign them in the archive so the export carries the fix.
+# Embedded frameworks with Info.plist values App Store Connect rejects are
+# repaired and re-signed in the archive (Appodeal's needed it; with none
+# embedded this does nothing).
 bash "$SCRIPT_DIR/fix-framework-plists.sh" "$ARCHIVE_PATH/Products/Applications/$SCHEME.app"
 echo "==> Archive ready: $ARCHIVE_PATH" >&2

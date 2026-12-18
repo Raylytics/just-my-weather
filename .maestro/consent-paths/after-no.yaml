@@ -1,11 +1,14 @@
-# After a "no" on the notice: give Apple's tracking prompt time to come,
-# then insist it did not. The script also reads the system log, which sees
-# a request even when no prompt is drawn.
+# After a "no", or on a launch where nothing is owed: give Apple's tracking
+# prompt (and Google's screen that leads to it) time to come, then insist
+# neither did. The script also reads the system log, which sees a request
+# even when no prompt is drawn.
 appId: io.raylytics.justmyweather
 ---
+- runFlow: cancel-sign-in.yaml
 - extendedWaitUntil:
-    visible: 'Ask App Not to Track'
+    visible: 'Ask App Not to Track|Continue'
     timeout: 12000
     optional: true
 - assertNotVisible: 'Ask App Not to Track'
+- assertNotVisible: 'Continue'
 - assertVisible: 'Settings'

@@ -39,6 +39,18 @@ appId: io.raylytics.justmyweather
     visible: "High .*"
     timeout: 20000
 
+# With the default tiles above it the module is the last one on the glance,
+# and on a phone that is showing the banner its lines sit under the row of
+# buttons: Maestro still reports them visible and taps their centre, which
+# is then "Customize Modules" (seen on the iPhone, 2026-12-17). Drag the
+# glance up first, from inside the temperature tile; where everything
+# already fits, the drag moves nothing.
+- swipe:
+    start: "50%, 30%"
+    end: "50%, 15%"
+- waitForAnimationToEnd:
+    timeout: 3000
+
 # The sheet: tomorrow's forecast beside the today it is compared with.
 - tapOn: "High .*"
 - extendedWaitUntil:

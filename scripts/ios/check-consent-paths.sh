@@ -1,24 +1,28 @@
 #!/usr/bin/env bash
-# Walk every answer a user (or App Review) can give on the consent notice,
-# on a simulator, and check what follows each: Apple's tracking prompt (ATT)
-# only after a yes, never after a no, and the ad SDK never started while
-# Apple's question is still open.
+# Walk every answer a user (or App Review) can give on the way to an ad, on
+# a simulator, and check what follows each: Apple's tracking prompt (ATT)
+# exactly once where it is owed, never after a refusal, never twice, and
+# never before the consent form.
 #
-# Why this exists: App Review rejected 0.5.0 (7) under 5.1.1(iv) because ATT
-# followed an opt-out on the notice (just-my-weather-i6h8). Two things asked
-# it: this app's own code, and Appodeal's bundled consent manager, which
-# asks by itself when the SDK initializes. A flow that only looks at the
-# screen can miss the second, so each path here is judged on the system
-# log, which records every ATT request the app's process makes.
+# Why this exists: App Review rejected 0.4.2 (4) for a tracking prompt that
+# came before the consent form and 0.5.0 (7) for one that followed an
+# opt-out (docs/APP_REVIEW.md). The second had two askers: this app's own
+# code, and the ad SDK of the time. A flow that only looks at the screen
+# can miss an SDK asking by itself, so each path here is judged on the
+# system log, which records every ATT request the app's process makes,
+# whoever made it. Today the askers are this app (AdsService.askToTrack)
+# and Google's consent SDK, where the AdMob account has an IDFA explainer
+# message published; the count must come to the same either way.
 #
 # Usage:  scripts/ios/check-consent-paths.sh <simulator-udid>
 #
 # Needs: the simulator BOOTED (boot it yourself: CLAUDE.md "iOS simulator
-# hygiene"), a Debug build with ad ids in build/ios/DerivedData (CLAUDE.md
-# "iOS app"), Maestro, and a network the consent platform places in a US
-# state with a privacy law (it shows the "Do not sell my data" notice). On
-# any other network the script stops and says so: the EEA form and the
-# no-form regions are checked by hand (docs/APP_REVIEW.md, "Consent paths").
+# hygiene"), a Debug build in build/ios/DerivedData made with the real
+# AdMob app id in iosApp/Config/AdMob.xcconfig (the consent forms belong to
+# the app id), and Maestro. Any network will do: each path picks its region
+# with Google's debug geography (`-JMWConsentGeography`, a Debug build only,
+# AdsService.debugSettings), so no VPN is needed. The first step prints
+# what this network gets with no geography set, for the record.
 #
 # Each path is a fresh install: the app is uninstalled and its privacy
 # answers reset, so nothing carries from one to the next. Run it before
@@ -26,11 +30,11 @@
 # and on the iPad one: App Review has used an iPad every time.
 #
 # On an iPad the app runs in a window (it is iPhone-only) and Maestro cannot
-# read the notice's buttons or the app's own screens there, so the flows in
-# .maestro/consent-paths/ipad tap by position on "JMW iPad (iOS 27)". Two
-# things follow: the script checks on the log what the iPhone flows check on
-# the screen (the notice closed, the three switches were set), and path 3,
-# which goes through the app's Settings, is skipped: walk it by hand.
+# read Google's forms or the app's own screens there, so the flows in
+# .maestro/consent-paths/ipad tap by position on "JMW iPad (iOS 27)", and
+# the script checks on the log what the iPhone flows check on the screen.
+# Steps 7 and 9, which go through the app's Settings, are skipped there:
+# walk them by hand (docs/APP_REVIEW.md).
 
 set -uo pipefail
 
@@ -53,9 +57,15 @@ xcrun simctl list devices | grep "$UDID" | grep -q "(Booted)" \
   || { echo "error: simulator $UDID is not booted" >&2; exit 2; }
 [ -d "$APP" ] || { echo "error: no Debug build at $APP" >&2; exit 2; }
 command -v maestro >/dev/null 2>&1 || { echo "error: maestro not found" >&2; exit 2; }
+if /usr/libexec/PlistBuddy -c "Print :GADApplicationIdentifier" "$APP/Info.plist" | grep -q "3940256099942544"; then
+  echo "error: this build carries Google's SAMPLE app id, so it would show the sample app's" >&2
+  echo "       consent messages, not this app's. Add iosApp/Config/AdMob.xcconfig and rebuild." >&2
+  exit 2
+fi
 
 FAILED=0
 PID=""
+SINCE=""
 
 # A system alert outlives the app that raised it: left up, it would sit over
 # the next install and read as that install's prompt.
@@ -64,33 +74,49 @@ clear_alerts() {
   maestro --device "$UDID" test "$TMP/dismiss.yaml" >/dev/null 2>&1 || true
 }
 
+# fresh_install [eea|us|other]: a new install, launched in that debug
+# geography (none: wherever this network really is).
 fresh_install() {
   clear_alerts
   xcrun simctl terminate "$UDID" "$APP_ID" >/dev/null 2>&1 || true
   xcrun simctl uninstall "$UDID" "$APP_ID"
   xcrun simctl privacy "$UDID" reset all "$APP_ID"
   xcrun simctl install "$UDID" "$APP"
-  launch
+  launch "${1:-}"
 }
 
+# Launched with simctl, never Maestro's launchApp: that grants every
+# permission, tracking included, which would answer Apple's question.
 launch() {
-  PID=$(xcrun simctl launch "$UDID" "$APP_ID" | awk '{print $2}')
+  SINCE=$(date "+%Y-%m-%d %H:%M:%S")
+  if [ -n "${1:-}" ]; then
+    PID=$(xcrun simctl launch "$UDID" "$APP_ID" -JMWConsentGeography "$1" | awk '{print $2}')
+  else
+    PID=$(xcrun simctl launch "$UDID" "$APP_ID" | awk '{print $2}')
+  fi
 }
 
-flow() {
-  maestro --device "$UDID" test "$FLOWS/$1.yaml" > "$TMP/$1.out" 2>&1 \
-    || { echo "    FAIL  flow $1 (see $TMP/$1.out)"; FAILED=1; }
+relaunch() {
+  xcrun simctl terminate "$UDID" "$APP_ID"
+  sleep 2
+  launch "${1:-}"
+}
+
+flow() { # <flow> [KEY=value ...]
+  local name=$1 args=()
+  shift
+  for kv in "$@"; do args+=(-e "$kv"); done
+  maestro --device "$UDID" test ${args[@]+"${args[@]}"} "$FLOWS/$name.yaml" > "$TMP/$name.out" 2>&1 \
+    || { echo "    FAIL  flow $name (see $TMP/$name.out)"; FAILED=1; }
 }
 
 # The ads log and every ATT request of the current process, in order.
 app_log() {
-  xcrun simctl spawn "$UDID" log show --last 6m --info --style compact --predicate \
-    "processID == $PID AND (subsystem == \"$APP_ID\" OR eventMessage CONTAINS \"requestTrackingAuthorizationWithCompletionHandler API call invoked\")" \
-    2>/dev/null
+  sleep 6 # an SDK that asks by itself has done so within a few seconds
+  xcrun simctl spawn "$UDID" log show --start "$SINCE" --info --style compact --predicate \
+    "processID == $PID AND ((subsystem == \"$APP_ID\" AND category == \"ads\") OR eventMessage CONTAINS \"requestTrackingAuthorizationWithCompletionHandler API call invoked\")" \
+    2> /dev/null > "$TMP/log"
 }
-
-# What the iPhone flows see on the screen and the iPad ones cannot.
-expect_on_ipad() { [ "$IPAD" = 0 ] || expect "$@"; }
 
 expect() { # <description> <grep pattern> <expected count>
   local n
@@ -98,82 +124,98 @@ expect() { # <description> <grep pattern> <expected count>
   if [ "$n" = "$3" ]; then echo "    ok    $1"; else echo "    FAIL  $1 (found $n, expected $3)"; FAILED=1; fi
 }
 
-# After a no: nothing asked Apple's question, and the ad SDK stayed down.
-judge_no() {
-  sleep 6 # Appodeal's own prompt came 4 s after it initialized
-  app_log > "$TMP/log"
-  expect "no ATT request from any SDK" "requestTrackingAuthorization" 0
-  expect "ad SDK not started" "appodeal: initializing" 0
+# The line number of the first match, or empty.
+line_of() { grep -n -E "$1" "$TMP/log" | head -1 | cut -d: -f1; }
+
+# A refusal, or a launch where nothing is owed: nothing asked Apple's
+# question. Ads still run, without the advertising id.
+judge_not_asked() {
+  app_log
+  expect "no ATT request from anything" "requestTrackingAuthorization" 0
+  expect "this app did not ask" "att: asking" 0
+  expect "the ad SDK started (ads without tracking)" "admob: starting" 1
 }
 
-# After a yes: asked exactly once, and the ad SDK started only after the answer.
-judge_yes() {
-  sleep 6
-  app_log > "$TMP/log"
+# A first launch where the question is owed: asked exactly once, and the
+# ad SDK started only after the answer. Who asks depends on the AdMob
+# account: Google's SDK, when an IDFA explainer message is published (the
+# answer then shows as "ads: trackingAnswered=true"), or else this app
+# ("att: answered"). Either is right; two requests, or none, is not.
+judge_asked_once() {
+  local asked started
+  app_log
   expect "ATT requested exactly once" "requestTrackingAuthorization" 1
-  expect "ad SDK started" "appodeal: initializing" 1
-  if [ "$(grep -n -E "att: answered|appodeal: initializing" "$TMP/log" | head -1 | grep -c "att: answered")" = 1 ]; then
-    echo "    ok    ad SDK started after the answer, not before"
+  expect "the ad SDK started" "admob: starting" 1
+  asked=$(line_of "requestTrackingAuthorization")
+  started=$(line_of "admob: starting")
+  if [ -n "$asked" ] && [ -n "$started" ] && [ "$asked" -lt "$started" ] \
+    && sed -n "${asked},${started}p" "$TMP/log" | grep -q -E "ads: trackingAnswered=true|att: answered"; then
+    echo "    ok    the ad SDK started after the answer, not before"
   else
-    echo "    FAIL  ad SDK started before ATT was answered"; FAILED=1
+    echo "    FAIL  the ad SDK started before ATT was answered"; FAILED=1
   fi
 }
+
+# On a refusal the consent form must leave nothing consented.
+expect_refused() { expect "the form stored a refusal" "form step done.* purposes=0+ " 1; }
 
 TMP=$(mktemp -d)
 echo "logs and flow output: $TMP"
 
-echo "== which notice does this network get?"
+echo "== 0. what this network gets, with no debug geography (for the record)"
 fresh_install
-flow to-notice
-app_log > "$TMP/log"
-if ! grep -q "usRegulation=true" "$TMP/log"; then
-  echo "This network is not placed in a US state with a privacy law, so the"
-  echo "\"Do not sell my data\" notice does not show. Check the paths by hand:"
-  echo "docs/APP_REVIEW.md, \"Consent paths\"."
-  grep "cmp loaded" "$TMP/log" | sed 's/^.*\] /  /'
-  exit 3
-fi
+flow to-consent
+app_log
+grep "consent: updated" "$TMP/log" | sed 's/^.*consent: updated\. /    /' || echo "    (no answer from Google within the wait)"
+echo "    status 1 = a form or explainer is due, 2 = nothing due; gdprApplies 1 = the EEA form"
 
-echo "== 1. opt out on the notice (App Review's path on 0.5.0 (7))"
-fresh_install; flow us-opt-out; judge_no
-expect "recorded as an opt-out" "us notice: reported=optedOut kept=optedOut" 1
-expect_on_ipad "all three switches were set" "sale=1 sharing=1 targeted=1" 1
-expect_on_ipad "the notice closed" "cmp form closed" 1
+echo "== 1. no consent form (US state): the tracking prompt, declined"
+fresh_install us; flow no-form-region "ANSWER=Ask App Not to Track"; judge_asked_once
 echo "== 2. the same install relaunched cold"
-xcrun simctl terminate "$UDID" "$APP_ID"; sleep 2; launch
-flow relaunched-still-no; judge_no
+relaunch us; flow relaunched-quiet; judge_not_asked
+expect "nothing was due again" "consent: updated\. status=2 " 1
+
+echo "== 3. no consent form (US state): the tracking prompt, allowed"
+fresh_install us; flow no-form-region "ANSWER=Allow"; judge_asked_once
+
+echo "== 4. no consent form (rest of the world): the tracking prompt, declined"
+fresh_install other; flow no-form-region "ANSWER=Ask App Not to Track"; judge_asked_once
+
+echo "== 5. EEA form refused (the kind of path App Review took on 0.5.0 (7))"
+fresh_install eea; flow eea-refuse; judge_not_asked; expect_refused
+echo "== 6. the same install relaunched cold"
+relaunch eea; flow relaunched-quiet; judge_not_asked
+expect "no form was due again" "consent: updated\. status=3 " 1
 if [ "$IPAD" = 1 ]; then
-  echo "== 3. then Privacy choices > ACCEPT ALL: SKIPPED on the iPad, walk it by hand"
+  echo "== 7. then Privacy choices > Consent: SKIPPED on the iPad, walk it by hand"
 else
-  echo "== 3. then Privacy choices > ACCEPT ALL"
-  flow change-to-accept; judge_yes
-  expect "the yes replaced the opt-out" "us notice: reported=accepted kept=accepted" 1
+  echo "== 7. then Privacy choices > Consent: now the prompt is owed"
+  flow change-to-consent "ANSWER=Allow"
+  app_log
+  expect "ATT requested exactly once" "requestTrackingAuthorization" 1
+  expect "asked by this app, after the form closed" "att: asking" 1
+  expect "and answered" "att: answered" 1
 fi
 
-echo "== 4. CHANGE PREFERENCES > SAVE & CLOSE with nothing touched"
-fresh_install; flow us-save-defaults; judge_no
-expect "recorded as an opt-out" "us notice: reported=optedOut kept=optedOut" 1
-expect_on_ipad "the notice closed" "cmp form closed" 1
-
-echo "== 5. the notice swiped away"
-fresh_install; flow us-swipe-away; judge_no
-expect "recorded as unanswered" "us notice: reported=unanswered kept=unanswered" 1
-expect_on_ipad "the notice closed" "User dismissed US regulation screen" 1
-echo "== 6. the same install relaunched cold"
-xcrun simctl terminate "$UDID" "$APP_ID"; sleep 2; launch
-flow relaunched-still-no; judge_no
-
-echo "== 7. ACCEPT ALL"
-fresh_install; flow us-accept; judge_yes
-expect "recorded as accepted" "us notice: reported=accepted kept=accepted" 1
-expect_on_ipad "the notice closed" "cmp form closed" 1
+echo "== 8. EEA form accepted, tracking declined"
+fresh_install eea; flow eea-consent "ANSWER=Ask App Not to Track"; judge_asked_once
+expect "the form stored the consent" "form step done.* purposes=1+ " 1
+if [ "$IPAD" = 1 ]; then
+  echo "== 9. then Privacy choices, refused: SKIPPED on the iPad, walk it by hand"
+else
+  echo "== 9. then Privacy choices, refused: nothing asks again"
+  flow change-to-refuse
+  app_log
+  expect "still exactly one ATT request" "requestTrackingAuthorization" 1
+  expect "the form stored the refusal" "privacy options: closed.* purposes=0+ " 1
+fi
 
 clear_alerts
 xcrun simctl terminate "$UDID" "$APP_ID" >/dev/null 2>&1 || true
 if [ "$FAILED" = 0 ] && [ "$IPAD" = 1 ]; then
-  echo "PASS on the iPad, path 3 not run: ATT follows only a yes, and the ad SDK never starts with the question open"
+  echo "PASS on the iPad, steps 7 and 9 not run: ATT is asked once where it is owed, never after a refusal, and the ad SDK starts after the answer"
 elif [ "$FAILED" = 0 ]; then
-  echo "PASS: ATT follows only a yes, and the ad SDK never starts with the question open"
+  echo "PASS: ATT is asked once where it is owed, never after a refusal, and the ad SDK starts after the answer"
 else
   echo "FAILED: do not submit this build (docs/APP_REVIEW.md)"
 fi

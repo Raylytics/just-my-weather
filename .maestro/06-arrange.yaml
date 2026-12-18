@@ -113,13 +113,34 @@ appId: io.raylytics.justmyweather
     id: "module_temperature"
 
 # A long press on empty ground also enters the mode, as on a launcher, and a
-# tap there leaves it. 50%, 13% is above the place name on a phone: inside the
-# glance's canvas, outside every tile and chip.
-- longPressOn:
-    point: "50%, 13%"
-- assertVisible: "Done arranging"
-- tapOn:
-    point: "50%, 13%"
+# tap there leaves it. On Android, whose CI build shows no banner, 50%, 13%
+# is above the place name: inside the glance's canvas, outside every tile
+# and chip. On the iPhone with Google's banner up the glance no longer fits,
+# so it starts at the place name and there is no ground above it: 13% is the
+# name's top edge (the press opened Places, 2026-12-17) and anything higher
+# is outside the canvas. The space beside the place name (85%, 15%) is
+# ground with the banner, and above the name's row without it, so the
+# iPhone uses that. Tried and no good: an empty cell inside the grid (a hold
+# there opens the mode, a tap does not close it) and the margins beside the
+# grid (a hold there does nothing).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - longPressOn:
+          point: "50%, 13%"
+      - assertVisible: "Done arranging"
+      - tapOn:
+          point: "50%, 13%"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - longPressOn:
+          point: "85%, 15%"
+      - assertVisible: "Done arranging"
+      - tapOn:
+          point: "85%, 15%"
 - assertNotVisible: "Done arranging"
 
 # The arrangement persisted: it went through the same ViewConfig/DataStore path

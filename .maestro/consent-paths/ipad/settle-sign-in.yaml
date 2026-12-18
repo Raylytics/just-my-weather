@@ -1,0 +1,12 @@
+# The sandbox sign-in dialog of a Debug build launched outside the scheme
+# (see cancel-sign-in.yaml) does not always come at launch: on main's code
+# it arrived a few seconds after the location answer, over Google's screen,
+# after cancel-sign-in.yaml had already looked (2026-12-17). So give it a
+# moment to come, dismiss it, and look once more.
+appId: io.raylytics.justmyweather
+---
+- extendedWaitUntil:
+    visible: 'Sign in to Apple.Account'
+    timeout: 8000
+    optional: true
+- runFlow: cancel-sign-in.yaml

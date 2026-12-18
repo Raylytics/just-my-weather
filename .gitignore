@@ -19,7 +19,7 @@ captures/
 *.keystore
 !debug.keystore
 keystore.properties
-# Appodeal app key + InMobi p-code (google-ads-exit Stage B); example committed
+# Android: Appodeal app key + InMobi p-code (google-ads-exit Stage B); example committed
 app/ads.properties
 play.properties
 **/play-service-account.json
@@ -44,9 +44,10 @@ maestro-retried
 iosApp/*.xcodeproj/
 iosApp/build/
 iosApp/Config/Team.xcconfig
+# iOS ids of the Appodeal + InMobi builds (0.4.2 to 0.5.0 (10)); a clone may still hold one
 iosApp/Config/Ads.xcconfig
 iosApp/team.properties
-# the InMobi CMP framework, fetched and pinned by scripts/ios/fetch-inmobi-cmp.sh
+# the InMobi CMP framework those builds vendored
 iosApp/Vendor/
 **/AuthKey_*.p8
 
@@ -68,3 +69,8 @@ GoogleService-Info.plist
 build/
 *.apk
 *.aab
+
+# AdMob ids for the iOS app (copy AdMob.xcconfig.example); not secrets, kept per machine
+iosApp/Config/AdMob.xcconfig
+# AdMob ids for Android from before the Google ads exit; a clone may still hold one
+app/admob.properties

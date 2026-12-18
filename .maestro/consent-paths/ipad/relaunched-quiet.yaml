@@ -1,0 +1,8 @@
+# A cold relaunch after the consent step was answered: no prompt.
+appId: io.raylytics.justmyweather
+---
+- runFlow:
+    file: pause.yaml
+    env:
+      SECONDS_MS: 8000
+- runFlow: after-no.yaml
