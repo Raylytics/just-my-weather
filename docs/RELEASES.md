@@ -98,10 +98,23 @@ same change through its own PR (just-my-weather-kqkt).
   was changed to match (3935 characters). Also checked that day: a
   rebuilt archive of this branch has no Appodeal code and its three
   privacy manifests merge to the seven-type App Privacy table.
-- Owner actions before resubmitting: just-my-weather-ujs1 (App Store
-  Connect: attach build 11, description, reviewer notes, App Privacy
-  labels from the new table, the purchase's review screenshot; a phone
-  check by cable install; Resolution Center reply).
+- 2026-12-19, phone check: this build's code (Release configuration,
+  development-signed) on an iPhone 8 (iOS 16.7.16), installed by cable
+  with `ideviceinstaller` (`devicectl` needs iOS 17). First launch on a
+  US network: location prompt, then Apple's prompt once, asked by this
+  app (one request in the phone's log, no screen from Google before
+  it); second launch: no prompt. The banner request was answered "No ad
+  to show" both times: AdMob lists the iOS app as "Requires review",
+  with limited ad serving until a store listing is linked to it.
+- **Resubmitted 2026-12-19** (just-my-weather-ujs1), in the submission
+  of 2026-11-29: build 11 attached in place of build 7, the description
+  and reviewer notes from `store-assets/app-store-listing.md`, App
+  Privacy published with the seven-type table, a reply posted in the
+  Resolution Center. Not replaced: the purchase's review screenshot
+  (the upload is disabled while the purchase is an item of an open
+  submission; the capture on file is from 0.4.0 (2)). AdMob's ad
+  content rating was Mature Audiences for the whole account; it was set
+  to G that day, because the app is rated 4+.
 
 ## 0.5.0 — build 10, App Store Connect 2026-12-16
 
