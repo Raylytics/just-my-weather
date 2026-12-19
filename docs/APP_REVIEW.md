@@ -87,14 +87,18 @@ tested by `AdsRulesTests`); `AdsService.swift` applies them, in an order
    is about to show; the 0.4.2 (4) rejection was a prompt that beat the
    form by 16 seconds. A launch that is offline, or where the request
    fails, asks nothing and starts no ad SDK.
-3. **Only two things may ask at all**: this app (`askToTrack`), and
+3. **Only two things can ask at all**: this app (`askToTrack`), and
    Google's consent SDK, which asks only through an **IDFA explainer
    message** published in AdMob > Privacy & messaging (its "Continue"
-   screen, then Apple's prompt). Google Mobile Ads never asks. Seen
-   2026-12-17: UMP shows the explainer where no consent form applies, goes
-   straight to Apple's prompt after Consent on the form, and shows
-   neither after a refusal. So the count is one either way, and the script
-   below proves it per path rather than trusting this paragraph.
+   screen, then Apple's prompt). Google Mobile Ads never asks. **That
+   message stays unpublished** (since 2026-12-18), so this app's rule is
+   the only one that decides. With it published, Google's SDK asks by
+   its own, looser rule: seen 2026-12-18 on build 11's code, Manage
+   options with only "Store and/or access information on a device"
+   switched on, then Confirm choices, brought Apple's prompt although
+   every advertising purpose was off and `mayAskToTrack` was false. The
+   script's two form paths (Consent, and every switch off) had both
+   passed with the message published; only a partial choice shows it.
 
 Someone who refuses still gets the banner: Google serves it without the
 advertising identifier. (The Appodeal builds had to keep the ad SDK down
@@ -102,10 +106,10 @@ for them, because that SDK asked the question itself.)
 
 **The AdMob console is part of the build.** Which forms exist, their
 buttons and their wording are set in AdMob > Privacy & messaging and can
-change without a new build. On 2026-12-17 the iOS app had: a European
+change without a new build. Since 2026-12-18 the iOS app has: a European
 regulations message (first screen: Consent, Manage options; no "Do not
-consent" there), an IDFA explainer message ("Our app wants to stay free
-for you ... Tap Allow on the next screen", one button: Continue), and no
+consent" there), no IDFA explainer message (unpublished that day by
+Evan, for the reason in rule 3; it was published from 2026-12-17), and no
 US states message. Any change there is a reason to rerun the script and
 re-read the reviewer notes.
 
@@ -134,9 +138,9 @@ consent"), not silently.
 
 | # | Path | ATT prompt | Banner | Checked |
 |---|---|---|---|---|
-| N1 | First launch: location, then Google's Continue screen if the explainer is published | Yes, once | After the answer, either answer | Script 1, 3, 4 |
+| N1 | First launch: location, then Apple's prompt, asked by this app | Yes, once | After the answer, either answer | Script 1, 3, 4 |
 | N2 | Cold relaunch after N1 | **No** | Yes | Script 2 |
-| N3 | "Allow Apps to Request to Track" off in iOS Settings | iOS never shows it, and Google shows no Continue screen | Yes | By hand |
+| N3 | "Allow Apps to Request to Track" off in iOS Settings | iOS never shows it | Yes | By hand |
 | N4 | A US states message published in AdMob, and an opt-out made from Privacy choices | No (already answered at first launch; `usOptedOut` keeps it closed if it was not) | Yes, restricted by Google | Unit. **Never seen**: the account has no such message |
 
 ### EEA, UK, Switzerland (Google's consent form)
@@ -145,7 +149,7 @@ consent"), not silently.
 |---|---|---|---|---|
 | E1 | Consent | Yes, once, when the form closes | After the answer | Script 8 |
 | E2 | Manage options > Confirm choices, switches off (the refusal) | **No** | Yes, without the advertising id | Script 5 |
-| E3 | Manage options, personalised ads (3 or 4) left off, Confirm | **No** | Yes | Unit |
+| E3 | Manage options, personalised ads (3 or 4) left off, Confirm | **No** | Yes | Unit; by hand 2026-12-18 with only purpose 1 on (no request in the log, banner loaded). With the IDFA explainer published this path DID ask (rule 3) |
 | E4 | Cold relaunch after E2 or E3 | **No**, and no form | Yes | Script 6 |
 | E5 | After E2: Settings > Ads > Privacy choices > Consent | Yes, once, when the form closes (asked by this app) | Yes | Script 7 |
 | E6 | After E1: Privacy choices, refused | **No** (answered long ago) | Yes | Script 9 |
@@ -249,9 +253,13 @@ Do these on the build that will be submitted, and say so in its
   opt-out form, the Privacy choices row in the US, and the GPP string
   `usOptedOut` reads have never been seen. The decoder follows the IAB's
   layout and counts anything it cannot read as an opt-out.
-- If the IDFA explainer is unpublished, this app's own rule asks where
-  Google's SDK asks today. The script covers both (it counts requests),
-  but that configuration has only run from Privacy choices (step 7).
+- The script has no partial-choice step (Manage options with some
+  switches on); that path was walked by hand on the iPhone simulator on
+  2026-12-18 and is otherwise the unit tests' (just-my-weather-9vy7).
+- A refusal on the European form followed by a launch in a region with
+  no form (a traveller, a VPN switched off): Google then reports that no
+  form applies, and this app asks. Seen 2026-12-18 with the debug
+  geography; needs a new build to close (just-my-weather-9vy7).
 - On the iPad the taps go by position; a real iPad is unchecked.
 - A physical iPhone, and a live (non-test) ad, are unchecked until a
   TestFlight build is on a phone.

@@ -85,9 +85,10 @@ paths have to be checked on the messages users get, and always Google's
 sample banner unit, so it never requests a live ad.
 
 The consent messages are set up in **AdMob > Privacy & messaging**, not in
-this repo, and the build's behaviour follows them. As of 2026-12-17 the
-iOS app there has a European regulations message (the consent form) and an
-IDFA explainer message, and no US states message.
+this repo, and the build's behaviour follows them. As of 2026-12-18 the
+iOS app there has a European regulations message (the consent form), no
+IDFA explainer message (unpublished that day: `docs/APP_REVIEW.md`, rule
+3) and no US states message.
 `scripts/ios/check-consent-paths.sh` prints what a network gets and walks
 every path; rerun it after any change in that console.
 
