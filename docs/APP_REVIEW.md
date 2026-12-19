@@ -159,11 +159,12 @@ The form has no close button and cannot be swiped away, so there is no
 | # | Path | ATT prompt | Ad SDK / banner | Checked |
 |---|---|---|---|---|
 | A1 | Owner of Remove ads | **No**, and no consent form | No | By hand, with a sandbox account that owns it (`IosApp.gatherConsent` skips the whole flow) |
-| A2 | First launch offline, or Google's consent servers blocked (VPN, DNS filter) | **No** | No | Unit (`AdsServiceTests`; `answeredThisLaunch` in `AdsRulesTests`) |
+| A2 | First launch offline, or Google's consent servers blocked (VPN, DNS filter) | **No** | No | Script 10 (the debug switch `unreachable` fails every request of the launch); unit (`AdsServiceTests`; `answeredThisLaunch` in `AdsRulesTests`) |
 | A3 | Google slower than 15 s | Only after it answers, by its region's rules | After the answer | Unit (`AdsServiceTests`, an answer after the timeout) |
 | A4 | App sent to the background while a form is up | Asked on return, if still owed | After the answer | Unit (`AdsServiceTests`, an inactive app); by hand |
 | A5 | iOS returns from the ATT request with the question still open | Asked again on the next activation | Starts meanwhile, without the id | Unit (`AdsServiceTests`); not reproduced on a device |
 | A6 | The prompt order on first launch: location, consent form, ATT. Never two at once | | | Script, on the iPhone and the iPad |
+| A7 | After A2, the app becomes active again (a return from another app, or a system alert closing) | Google is asked again, once per activation while there is no answer; then by its region's rules, as on a launch | After the answer | Script 11 (`unreachable-us`: the first request fails, the next is sent); unit (`AdsServiceTests`). Settings > Ads says "Couldn't reach the consent service" meanwhile (script 10, on the iPhone) |
 
 ## Before every submission
 
@@ -237,6 +238,10 @@ Do these on the build that will be submitted, and say so in its
   into Google's SDKs and Apple's prompt (`GoogleConsentPlatform`,
   `AppleTrackingPrompt`, `GoogleAdNetwork`, `UIKitAppActivity`) are
   checked only by the script, on a simulator.
+- A launch with Google out of reach (script 10 and 11) is made by a debug
+  switch that fails the request before it is sent. A phone that is really
+  offline, or behind a VPN that blocks Google, has not been walked since
+  the retry was added (2026-12-18).
 - The European and US-state paths run on Google's **debug geography**, not
   on a network in those places. It is Google's own switch for this, but a
   real EEA network was not used with this stack.

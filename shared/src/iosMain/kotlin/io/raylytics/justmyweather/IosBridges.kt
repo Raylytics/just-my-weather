@@ -56,6 +56,11 @@ interface AdsBridge {
 
     fun privacyOptionsRequired(): Boolean
 
+    /** This launch settled with no answer from the consent platform (no
+     * network, its service out of reach), so ads wait for one. The host
+     * asks again when the app next comes to the front. */
+    fun consentUnreachable(): Boolean
+
     fun showPrivacyOptions(host: UIViewController, done: () -> Unit)
 
     /** The anchored adaptive banner's height for [widthPoints]. */

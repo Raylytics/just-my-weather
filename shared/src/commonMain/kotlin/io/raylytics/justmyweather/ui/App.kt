@@ -99,6 +99,8 @@ fun App(
     canShowAds: Boolean,
     /** Whether a "Privacy choices" entry must be offered. */
     privacyOptionsRequired: Boolean,
+    /** Whether this launch could not reach the consent platform. */
+    consentUnreachable: Boolean,
     onPrivacyChoices: () -> Unit,
     /** Opens Play's purchase sheet; needs the Activity, so the host supplies it. */
     onBuyRemoveAds: () -> Unit,
@@ -293,6 +295,7 @@ fun App(
                 adsRemoved = settingsAdsRemoved,
                 canShowAds = canShowAds,
                 privacyOptionsRequired = privacyOptionsRequired,
+                consentUnreachable = consentUnreachable,
                 onPrivacyChoices = onPrivacyChoices,
                 placesSummary = placesSummary,
                 onPlaces = {

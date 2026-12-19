@@ -21,7 +21,10 @@
 # AdMob app id in iosApp/Config/AdMob.xcconfig (the consent forms belong to
 # the app id), and Maestro. Any network will do: each path picks its region
 # with Google's debug geography (`-JMWConsentGeography`, a Debug build only,
-# AdsService.debugSettings), so no VPN is needed. The first step prints
+# GoogleConsentPlatform.debugSettings), so no VPN is needed. The last two
+# steps use that switch's `unreachable` (every request of the launch fails
+# without being sent) and `unreachable-us` (only the first does) to walk a
+# launch with Google out of reach, and its recovery. The first step prints
 # what this network gets with no geography set, for the record.
 #
 # Each path is a fresh install: the app is uninstalled and its privacy
@@ -97,6 +100,17 @@ launch() {
   fi
 }
 
+# The app leaves the front and comes back, as when someone goes to turn
+# the network on: Settings is opened over it, then the app is opened again.
+# `simctl launch` on a running app only brings it forward; the process, and
+# so PID and SINCE, stay.
+return_to_front() {
+  xcrun simctl launch "$UDID" com.apple.Preferences >/dev/null 2>&1 || true
+  sleep 3
+  xcrun simctl launch "$UDID" "$APP_ID" >/dev/null
+  xcrun simctl terminate "$UDID" com.apple.Preferences >/dev/null 2>&1 || true
+}
+
 relaunch() {
   xcrun simctl terminate "$UDID" "$APP_ID"
   sleep 2
@@ -117,6 +131,12 @@ app_log() {
   xcrun simctl spawn "$UDID" log show --start "$SINCE" --info --style compact --predicate \
     "processID == $PID AND ((subsystem == \"$APP_ID\" AND category == \"ads\") OR eventMessage CONTAINS \"requestTrackingAuthorizationWithCompletionHandler API call invoked\")" \
     2> /dev/null > "$TMP/log"
+}
+
+expect_some() { # <description> <grep pattern>: at least one
+  local n
+  n=$(grep -c -E "$2" "$TMP/log" || true)
+  if [ "$n" -gt 0 ]; then echo "    ok    $1"; else echo "    FAIL  $1 (found none)"; FAILED=1; fi
 }
 
 expect() { # <description> <grep pattern> <expected count>
@@ -223,6 +243,24 @@ flow change-to-refuse
 app_log
 expect "still exactly one ATT request" "requestTrackingAuthorization" 1
 expect "the form stored the refusal" "privacy options: closed.* purposes=0+ " 1
+
+# A request that failed is sent again each time the app becomes active,
+# and that is not only a return from another app: a system alert closing
+# (the location prompt) does it too. So how many requests fail in step 10
+# depends on timing, and only "at least one" is checked.
+echo "== 10. Google out of reach for the whole launch: nothing asked, no ads"
+fresh_install unreachable; flow unreachable-launch; return_to_front
+app_log
+expect_some "the request failed" "consent: request failed"
+expect_some "and was tried again when the app came back to the front" "consent: no answer yet on this launch; asking again"
+expect "no ATT request from anything" "requestTrackingAuthorization" 0
+expect "this app did not ask" "att: asking" 0
+expect "the ad SDK did not start" "admob: starting" 0
+echo "== 11. out of reach at launch, reached on a return: the prompt once, then ads"
+fresh_install unreachable-us; flow to-consent; return_to_front
+flow answer-tracking "ANSWER=Ask App Not to Track"; judge_asked_once
+expect "the first request failed" "consent: request failed" 1
+expect "Google was asked again, once" "consent: no answer yet on this launch; asking again" 1
 
 clear_alerts
 xcrun simctl terminate "$UDID" "$APP_ID" >/dev/null 2>&1 || true
