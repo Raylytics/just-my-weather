@@ -308,8 +308,8 @@ CHANGED SINCE THE LAST REVIEW. Build 7 was rejected under 5.1.1(iv) because the 
 
 THE REGIONAL VARIATIONS AND HOW TO SEE EACH.
 - First: Settings > Privacy & Security > Tracking > "Allow Apps to Request to Track" must be on (with it off, iOS never shows the request). Then delete the app, reinstall it and open it.
-- United States, and everywhere outside the regions in the next line: no consent form applies. After the location request comes a short screen from Google ("Our app wants to stay free for you", one button: Continue), then the ATT request. Whichever answer is given, the banner follows.
-- European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. Consent: the ATT request follows when the form closes. Manage options > Confirm choices with the switches left off (a refusal): no ATT request.
+- United States, and everywhere outside the regions in the next line: no consent form applies. After the location request comes the ATT request. Whichever answer is given, the banner follows (its space stays empty if no ad is available).
+- European Economic Area, United Kingdom, Switzerland: a consent form appears after the location request. Consent: the ATT request follows when the form closes. Manage options > Confirm choices without the personalised-advertising switches on (a refusal): no ATT request.
 - To change that choice at any time: the app's Settings > Ads > Privacy choices (item 6 says where that is) reopens the form. The row is shown only where the form applies. Consenting there, after an earlier refusal, brings the ATT request when the form closes.
 The consent form loads from Google's servers: with no network, or behind a filter that blocks ad domains, the app neither shows ads nor asks to track.
 
@@ -329,14 +329,19 @@ Rewritten 2026-12-17 for the return to AdMob (0.5.0 (11)). Google's
 messages are set in AdMob > Privacy & messaging, and the app shows what
 is published there, so read item 5 against a fresh
 `scripts/ios/check-consent-paths.sh` run before every submission
-(`docs/APP_REVIEW.md` "Before every submission"). On 2026-12-17 the
-account had a European regulations message, an IDFA explainer message
-(the "Our app wants to stay free for you" screen) and no US states
-message. If that changes, change the text:
+(`docs/APP_REVIEW.md` "Before every submission"). Since 2026-12-18 the
+account has a European regulations message and nothing else: the IDFA
+explainer message (the "Our app wants to stay free for you" screen) was
+unpublished that day, and there is no US states message. If that
+changes, change the text:
 
-- IDFA explainer unpublished: in the United States line, replace "comes a
-  short screen from Google (...), then the ATT request" with "comes the
-  ATT request".
+- IDFA explainer published again: don't, while item 5 says the ATT
+  request follows only consent. With it published Google's SDK asks by
+  its own rule, and showed the request after Manage options with only
+  "Store and/or access information on a device" switched on
+  (`docs/APP_REVIEW.md`, rule 3). If it must come back, the United States
+  line gets "comes a short screen from Google (...), then the ATT
+  request", and the European line has to say what a partial choice does.
 - A US states message published: a "Privacy choices" row appears in US
   states too, with Google's opt-out form behind it; say so in the "To
   change that choice" line, and walk that path first (it has never been
