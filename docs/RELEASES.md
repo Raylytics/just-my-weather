@@ -82,10 +82,25 @@ account reinstated: the iPhone app goes back to Google. This is build
   re-read reviewer notes item 5.
 - Not checked: a physical device, a live ad, a real EEA network (Google's
   debug geography stood in), first launch with the explainer unpublished.
-- Owner actions before resubmitting: just-my-weather-ujs1 (the explainer
-  and US states decisions, phone check from TestFlight, App Privacy
-  labels from the new table, reviewer notes, the iOS privacy policy on
-  raylytics.io, Resolution Center reply).
+- 2026-12-18, before the resubmission, with no new build: a
+  pre-submission check found Apple's prompt after a partial choice on the
+  European form (Manage options with only "Store and/or access
+  information on a device" switched on, then Confirm choices). Google's
+  SDK asked it, because the IDFA explainer message was published; this
+  app's rule had said no. Evan unpublished that message the same day.
+  After that, on this build's code with the real AdMob app id: the
+  partial choice brings no request and the banner loads; a US first
+  launch gets Apple's prompt from this app, with no screen from Google
+  before it; `scripts/ios/check-consent-paths.sh` passes all nine steps
+  on JMW iPhone (iOS 27) and the seven it drives on JMW iPad (iOS 27),
+  its steps 7 and 9 walked by hand there again. Reviewer notes item 5
+  was changed to match (3935 characters). Also checked that day: a
+  rebuilt archive of this branch has no Appodeal code and its three
+  privacy manifests merge to the seven-type App Privacy table.
+- Owner actions before resubmitting: just-my-weather-ujs1 (App Store
+  Connect: attach build 11, description, reviewer notes, App Privacy
+  labels from the new table, the purchase's review screenshot; a phone
+  check by cable install; Resolution Center reply).
 
 ## 0.5.0 — build 10, App Store Connect 2026-12-16
 
