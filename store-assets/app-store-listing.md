@@ -188,9 +188,9 @@ the way Xcode's privacy report merges them, declare the seven types
 below, one of them used for tracking, and no tracking domain (read
 2026-12-17 from the simulator build; confirm against the privacy report
 of the archive that is submitted). This is the table the first AdMob
-archive gave on 2026-10-13. The labels published 2026-11-29 (further
-down) describe SDKs this build no longer contains: replace them with
-these when the AdMob build is attached to the version.
+archive gave on 2026-10-13. **Published 2026-12-19**, when build 11
+was attached to the version; the labels of 2026-11-29 (further down)
+described SDKs this build no longer contains.
 
 | Data type | Purposes | Linked to user | Used for tracking | Declared by |
 | --- | --- | --- | --- | --- |
@@ -254,7 +254,7 @@ archive and compare.
 | Price | USD 0.99 |
 | Display name (en-US) | Remove ads |
 | Description (en-US) | One purchase removes the banner for good. |
-| Review screenshot | `store-assets/screenshots/ios/iap-review-remove-ads.png`: App Settings > Ads with Privacy choices, Remove ads · $0.99 and Restore purchases (recaptured 2026-11-28 from the build 7 code on the iOS 27 simulator). App Store Connect still held the 2026-10-14 capture (git 9bde22f, no Restore row) on 2026-11-28: the 11-02 recapture was never uploaded, and the API refuses to delete the old one while the purchase is in the submission, so replace it in the web UI (In-App Purchases > Remove ads > Review Information). |
+| Review screenshot | `store-assets/screenshots/ios/iap-review-remove-ads.png`: App Settings > Ads with Privacy choices, Remove ads · $0.99 and Restore purchases (recaptured 2026-11-28 from the build 7 code on the iOS 27 simulator). App Store Connect still held the 2026-10-14 capture (git 9bde22f, no Restore row) on 2026-11-28: the 11-02 recapture was never uploaded, and the API refuses to delete the old one while the purchase is in the submission, so replace it in the web UI (In-App Purchases > Remove ads > Review Information). Still the old capture on 2026-12-19 (it shows 0.4.0 (2) and a restore link): the web UI disables the upload too while the purchase is an item of an open submission, so it can only be replaced between submissions. |
 | Review notes | Where to find it: on the main screen tap App Settings (in the row of buttons under the weather), then Ads > "Remove ads · $0.99". It is offered in every state until bought, whatever was chosen in the consent form, also when no banner is showing. "Restore purchases" is the row under it. After the purchase the Ads section reads "Ads removed" and the banner is gone. (entered 2026-11-28 after the 2.1(b) rejection) |
 | Family Sharing | Off (as in `Products.storekit`). **TBD** whether to turn it on. |
 
