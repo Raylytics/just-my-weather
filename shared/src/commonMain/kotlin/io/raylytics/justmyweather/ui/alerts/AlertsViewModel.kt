@@ -139,9 +139,14 @@ class AlertsViewModel(
     // skip the network check in that case. Switching a spent rule back on is
     // how it is re-armed, so the count starts over — otherwise it would be off
     // again at the next tick without ever notifying. Switching a rule on also
-    // ends any snooze: on means "watch this now".
+    // ends any snooze: on means "watch this now". Either way the rule leaves
+    // the firing set: off resets it, and one switched back on while its
+    // condition still holds must be news to the check that follows. (With no
+    // other rule enabled nothing else would clear it: the worker is
+    // cancelled while everything is off.)
     fun toggle(id: String) =
         edit(
+            leaveFiring = setOf(id),
             // Decided from the list the transform actually saw, not the
             // StateFlow: the worker may have just switched this rule off and
             // the projection not caught up, and that re-arm must check now.
@@ -164,9 +169,11 @@ class AlertsViewModel(
         }
 
     // Ends a snooze set from the notification. The rule may well be firing
-    // already, so this checks now, as switching a rule on does.
+    // already, so this checks now, as switching a rule on does. The snooze
+    // took the rule out of the firing set; leaving it again here costs
+    // nothing and keeps that check's answer from depending on it.
     fun resume(id: String) =
-        edit(activates = { _, _ -> true }) { rules ->
+        edit(leaveFiring = setOf(id), activates = { _, _ -> true }) { rules ->
             rules.map { if (it.id == id) it.copy(snoozedUntil = null) else it }
         }
 
@@ -187,8 +194,11 @@ class AlertsViewModel(
      * [activates] sees the before and after lists and says whether the change
      * could make a rule newly fire, which is what warrants an immediate check.
      * [confirmation], if given, is sent to [events] once the edit is saved.
+     * [leaveFiring] is passed on to the repository: the rules this edit
+     * starts over (AlertRulesRepository.update).
      */
     private fun edit(
+        leaveFiring: Set<String> = emptySet(),
         activates: (before: List<AlertRule>, after: List<AlertRule>) -> Boolean = { _, _ -> false },
         confirmation: AlertsEvent? = null,
         transform: (List<AlertRule>) -> List<AlertRule>,
@@ -196,7 +206,7 @@ class AlertsViewModel(
         viewModelScope.launch {
             var before: List<AlertRule> = emptyList()
             val next =
-                repository.update { current ->
+                repository.update(leaveFiring) { current ->
                     before = current
                     transform(current)
                 }

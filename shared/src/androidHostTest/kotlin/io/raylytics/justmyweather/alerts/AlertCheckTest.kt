@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
@@ -53,9 +54,14 @@ class AlertCheckTest {
     private class Nws(private val failing: Boolean = false) : HttpTransport {
         var calls = 0
 
+        /** Runs once, while the observation is being fetched: what the user
+         * does in the seconds a check spends on the network. */
+        var duringFetch: (suspend () -> Unit)? = null
+
         override suspend fun get(url: String, headers: Map<String, String>): HttpResult {
             calls++
             if (failing) throw IOException("offline")
+            if ("/observations/latest" in url) duringFetch?.also { duringFetch = null }?.invoke()
             val body =
                 when {
                     "/observations/latest" in url -> OBSERVATION
@@ -86,6 +92,9 @@ class AlertCheckTest {
 
     private val brooklyn = WeatherLocation(40.69, -73.99, "Brooklyn, NY")
 
+    /** The clock every part of a test reads; a test moves it to let time pass. */
+    private var now = Instant.parse("2026-06-24T15:00:00Z")
+
     private fun check(
         transport: Nws,
         posted: Posted,
@@ -97,7 +106,7 @@ class AlertCheckTest {
             )
         val rules = AlertRulesRepository(store)
         val settings = AlertSettingsRepository(store)
-        val now = Instant.parse("2026-06-24T%02d:00:00Z".format(hour))
+        now = Instant.parse("2026-06-24T%02d:00:00Z".format(hour))
         val check =
             AlertCheck(
                 rules,
@@ -164,6 +173,85 @@ class AlertCheckTest {
             check.run()
             check.run()
             assertEquals(listOf("urn:1"), posted.safety)
+        }
+
+    private fun snoozer(
+        rules: AlertRulesRepository,
+        settings: AlertSettingsRepository,
+    ) = AlertSnoozer(rules, settings, clock = { now }, zone = { TimeZone.UTC })
+
+    @Test
+    fun `a snoozed rule reminds once the snooze is over, with no check during it`() =
+        runTest {
+            val posted = Posted()
+            val (check, rules, settings) = check(Nws(), posted)
+            rules.save(listOf(warm))
+            check.run()
+            assertEquals(1, posted.rules.size)
+
+            // Snoozed for an hour from the notification. The next check comes
+            // after the hour is up, as it does at a three-hour cadence or on
+            // an iPhone, where the system picks the moment.
+            snoozer(rules, settings).snooze("warm", SnoozeChoice.HOUR)
+            now += 65.minutes
+            check.run()
+
+            assertEquals(2, posted.rules.size, "still warm when the snooze ended: say so again")
+        }
+
+    @Test
+    fun `a check during the snooze stays quiet, and the next one after it reminds`() =
+        runTest {
+            val posted = Posted()
+            val (check, rules, settings) = check(Nws(), posted)
+            rules.save(listOf(warm))
+            check.run()
+            snoozer(rules, settings).snooze("warm", SnoozeChoice.HOUR)
+
+            now += 30.minutes
+            check.run()
+            assertEquals(1, posted.rules.size, "snoozed: nothing new")
+
+            now += 35.minutes
+            check.run()
+            assertEquals(2, posted.rules.size)
+        }
+
+    @Test
+    fun `a snooze that lands while a check is fetching is not answered with a notification`() =
+        runTest {
+            val posted = Posted()
+            val nws = Nws()
+            val (check, rules, settings) = check(nws, posted)
+            rules.save(listOf(warm))
+            check.run()
+
+            // The snooze button starts the app's process, and the process
+            // starts a check of its own: the tap lands mid-fetch.
+            nws.duringFetch = { snoozer(rules, settings).snooze("warm", SnoozeChoice.HOUR) }
+            check.run()
+            assertEquals(1, posted.rules.size, "the check must see the snooze made during its fetch")
+            assertEquals(emptySet<String>(), rules.firingIds(), "and must not put the rule back in the firing set")
+
+            now += 65.minutes
+            check.run()
+            assertEquals(2, posted.rules.size)
+        }
+
+    @Test
+    fun `a rule switched off while a check is fetching does not notify`() =
+        runTest {
+            val posted = Posted()
+            val nws = Nws()
+            val (check, rules, _) = check(nws, posted)
+            rules.save(listOf(warm, warm.copy(id = "also")))
+
+            nws.duringFetch =
+                { rules.update { all -> all.map { if (it.id == "warm") it.copy(enabled = false) else it } } }
+            check.run()
+
+            assertEquals(listOf("also" to false), posted.rules)
+            assertEquals(0, rules.rules.first().first { it.id == "warm" }.firedCount)
         }
 
     @Test
