@@ -81,7 +81,11 @@ tested by `AdsRulesTests`); `AdsService.swift` applies them, in an order
    choice that consents to purposes 1, 3 and 4. Where no form applies,
    ATT is the one question. A refusal, a partial choice without
    personalised ads, or a US opt-out on file: no ATT, on that launch or
-   any later one.
+   any later one. That holds wherever the later launch is: a refusal given
+   on the form stays stored when Google next says no form applies (the
+   user travelled, or Google places them elsewhere), and a stored answer
+   that is not a yes closes the question there too. Nothing stored, which
+   is everyone who never saw a form, leaves it open.
 2. **Nothing is asked before Google has answered on this launch**
    (`answered` in `AdsService`). A stored answer cannot say whether a form
    is about to show; the 0.4.2 (4) rejection was a prompt that beat the
@@ -134,6 +138,16 @@ or the app's Settings screen changes, those positions move; the run then
 fails by name ("the form stored a refusal", "the form stored the
 consent"), not silently.
 
+The window itself moves too, and the simulator keeps its place between
+installs. On 2026-12-23 it sat at x = 227 until step 10 took the app off
+the front and brought it back, and at 242 from then on; the Settings tap,
+ten points inside the button's left edge, then fell between two buttons
+and steps 7 and 9 failed on every build (just-my-weather-4akw). The tap
+now aims at the part of the button both places share. If those two steps
+fail on a build whose ad code did not change, look at where the window is
+in the screenshots Maestro keeps (`~/.maestro/tests`) before suspecting
+the app.
+
 ### Where no consent form applies (the United States, and everywhere outside the next table)
 
 | # | Path | ATT prompt | Banner | Checked |
@@ -154,6 +168,7 @@ consent"), not silently.
 | E5 | After E2: Settings > Ads > Privacy choices > Consent | Yes, once, when the form closes (asked by this app) | Yes | Script 7 |
 | E6 | After E1: Privacy choices, refused | **No** (answered long ago) | Yes | Script 9 |
 | E7 | No second form or screen from anything after the first | n/a | n/a | Script (the flows assert the glance is back); by hand |
+| E8 | After E2 or E3: a launch where no form applies (a traveller; a VPN switched off) | **No**: the refusal is still stored | Yes | Script 12 (EEA then US debug geography on one install; it also checks that Google kept the refusal); unit (`AdsRulesTests`, `AdsServiceTests`) |
 
 The form has no close button and cannot be swiped away, so there is no
 "dismissed unanswered" path.
@@ -163,6 +178,7 @@ The form has no close button and cannot be swiped away, so there is no
 | # | Path | ATT prompt | Ad SDK / banner | Checked |
 |---|---|---|---|---|
 | A1 | Owner of Remove ads | **No**, and no consent form | No | By hand, with a sandbox account that owns it (`IosApp.gatherConsent` skips the whole flow) |
+| A8 | Remove ads bought or restored after the sequence started, or the store answering late for a reinstalled owner | **No** from that moment: a request that failed is not tried again, an answer that arrives late shows no form, a prompt parked until the app is in front is dropped. A form already on screen is the user's to close, and nothing follows it | Not started if it had not; no banner | Unit (`AdsServiceTests`, "Remove Ads bought after the sequence started"). Not on the script: a build launched outside Xcode's scheme has no StoreKit test store to buy from |
 | A2 | First launch offline, or Google's consent servers blocked (VPN, DNS filter) | **No** | No | Script 10 (the debug switch `unreachable` fails every request of the launch); unit (`AdsServiceTests`; `answeredThisLaunch` in `AdsRulesTests`) |
 | A3 | Google slower than 15 s | Only after it answers, by its region's rules | After the answer | Unit (`AdsServiceTests`, an answer after the timeout) |
 | A4 | App sent to the background while a form is up | Asked on return, if still owed | After the answer | Unit (`AdsServiceTests`, an inactive app); by hand |
@@ -257,9 +273,11 @@ Do these on the build that will be submitted, and say so in its
   switches on); that path was walked by hand on the iPhone simulator on
   2026-12-18 and is otherwise the unit tests' (just-my-weather-9vy7).
 - A refusal on the European form followed by a launch in a region with
-  no form (a traveller, a VPN switched off): Google then reports that no
-  form applies, and this app asks. Seen 2026-12-18 with the debug
-  geography; needs a new build to close (just-my-weather-9vy7).
+  no form (E8) is closed in the code since 2026-12-23, but only by what
+  Google leaves stored: the rule reads the refusal from the TCF keys, and
+  that Google keeps them when the region changes was seen with the debug
+  geography only (script 12 fails by name if it stops). A real move
+  between regions is unchecked. Build 11 does not have the rule.
 - On the iPad the taps go by position; a real iPad is unchecked.
 - A physical iPhone, and a live (non-test) ad, are unchecked until a
   TestFlight build is on a phone.

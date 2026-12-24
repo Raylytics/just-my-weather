@@ -58,6 +58,14 @@ iosApp/Vendor/
 .env
 .env.*
 !.env.example
+# 1Password references for `op run --env-file=op.env` (CLAUDE.md "Secrets").
+# References, not values, but per machine; the template is op.env.example.
+op.env
+# Signing material under any name
+*.p8
+*.p12
+*.pem
+*.mobileprovision
 .vscode/
 *.log
 .claude/settings.local.json

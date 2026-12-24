@@ -271,6 +271,47 @@ final class AdsServiceTests: XCTestCase {
         XCTAssertEqual(told, 1)
     }
 
+    /// Refused on the EEA form on an earlier launch, and now where Google
+    /// says no form applies: the refusal is still stored, and nothing may
+    /// ask after it. [status] is UMP's: 2 nothing required, 3 obtained.
+    private func aRefusalStoredFromAnotherRegionIsNotFollowedByTheQuestion(status: Int) {
+        let service = makeService()
+        gather(service)
+        consent.status = status
+        consent.canRequestAds = true
+        consent.stored = StoredConsent(gdprApplies: 0, purposeConsents: "00000000000", vendorConsents: "0000")
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+
+        XCTAssertEqual(
+            recorder.events,
+            ["consent request", "form step", "sdk start"],
+            "5.1.1(iv): no prompt after a stored no; ads still run"
+        )
+        XCTAssertEqual(told, 1)
+    }
+
+    func testARefusalStoredFromAnotherRegionIsNotFollowedByTheQuestion() {
+        aRefusalStoredFromAnotherRegionIsNotFollowedByTheQuestion(status: 2)
+    }
+
+    func testARefusalStoredFromAnotherRegionIsNotFollowedByTheQuestionWhenTheStatusReadsObtained() {
+        aRefusalStoredFromAnotherRegionIsNotFollowedByTheQuestion(status: 3)
+    }
+
+    /// The same move by someone who consented on the form: still asked.
+    func testConsentStoredFromAnotherRegionLeavesTheQuestionOpen() {
+        let service = makeService()
+        gather(service)
+        consent.status = 2
+        consent.canRequestAds = true
+        consent.stored = StoredConsent(gdprApplies: 0, purposeConsents: "11111111111", vendorConsents: "0101")
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+
+        XCTAssertEqual(recorder.events, ["consent request", "form step", "tracking prompt"])
+    }
+
     func testWhenGoogleAskedTheQuestionItselfTheAppDoesNotAskAgain() {
         // An IDFA explainer published in AdMob: UMP shows it and Apple's
         // prompt inside the form step, so the answer is there when it ends.
@@ -558,6 +599,131 @@ final class AdsServiceTests: XCTestCase {
 
         activity.activate()
         XCTAssertEqual(recorder.events.filter { $0 == "tracking prompt" }.count, 2, "answered: nothing asks again")
+    }
+
+    // MARK: Remove Ads bought after the sequence started
+
+    func testAfterRemoveAdsAFailedRequestIsNotTriedAgain() {
+        let service = makeService()
+        gather(service)
+        consent.updateDone?(NoNetwork())
+        XCTAssertTrue(service.consentUnreachable())
+
+        // The row is offered while Google is out of reach; the user buys.
+        service.adsRemovedOnMain()
+        XCTAssertFalse(service.consentUnreachable(), "an owner is not waiting for an answer")
+
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request"], "no second request, so no form over \"Ads removed\"")
+    }
+
+    func testAfterRemoveAdsAnAnswerThatArrivesLateShowsNoFormAndAsksNothing() {
+        let service = makeService()
+        gather(service)
+        fireTimers(15)
+        service.adsRemovedOnMain()
+
+        // The first request comes back after all, from the EEA.
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+
+        XCTAssertEqual(recorder.events, ["consent request"])
+        XCTAssertFalse(service.canRequestAds())
+    }
+
+    func testRemoveAdsWhileTheRequestIsOutLetsTheCallerGoOn() {
+        let service = makeService()
+        gather(service)
+        XCTAssertEqual(told, 0)
+
+        service.adsRemovedOnMain()
+        XCTAssertEqual(told, 1, "as for an owner at launch: nobody waits on the consent platform")
+
+        googleSaysNoFormApplies()
+        consent.updateDone?(nil)
+        XCTAssertEqual(recorder.events, ["consent request"])
+    }
+
+    func testAfterRemoveAdsAParkedQuestionIsNotAsked() {
+        // No form applies, and the answer lands while the purchase sheet
+        // has the screen: the question waits for the app to be in front.
+        let service = makeService()
+        gather(service)
+        googleSaysNoFormApplies()
+        activity.isActive = false
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+        XCTAssertEqual(recorder.events, ["consent request", "form step"])
+
+        service.adsRemovedOnMain()
+        activity.activate()
+
+        XCTAssertEqual(recorder.events, ["consent request", "form step"], "no prompt right after the purchase, and no SDK")
+    }
+
+    func testAfterRemoveAdsAQuestionIosCouldNotShowIsNotAskedAgain() {
+        let service = makeService()
+        gather(service)
+        googleSaysNoFormApplies()
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+        tracking.requestDone?(0)
+        XCTAssertEqual(recorder.events, ["consent request", "form step", "tracking prompt", "sdk start"])
+
+        service.adsRemovedOnMain()
+        activity.activate()
+
+        XCTAssertEqual(recorder.events.filter { $0 == "tracking prompt" }.count, 1)
+    }
+
+    func testAfterRemoveAdsAFormStillOnScreenIsFollowedByNothing() {
+        // A reinstalled owner whose store answer came after the form went up.
+        let service = makeService()
+        gather(service)
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+        XCTAssertEqual(recorder.events, ["consent request", "form step"])
+
+        service.adsRemovedOnMain()
+        XCTAssertEqual(told, 1)
+        userConsentsOnTheForm()
+        consent.formDone?(nil)
+
+        XCTAssertEqual(recorder.events, ["consent request", "form step"], "no question and no SDK after the form")
+    }
+
+    func testAfterRemoveAdsPrivacyChoicesIsFollowedByNothing() {
+        let service = makeService()
+        gather(service)
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+        userRefusesOnTheForm()
+        consent.formDone?(nil)
+        XCTAssertEqual(recorder.events, ["consent request", "form step", "sdk start"])
+
+        service.adsRemovedOnMain()
+        XCTAssertEqual(service.bannerHeight(widthPoints: 390), 0, "no slot for a banner")
+        let closed = expectation(description: "privacy options closed")
+        service.showPrivacyOptions(host: host) { closed.fulfill() }
+        userConsentsOnTheForm()
+        consent.privacyOptionsDone?(nil)
+        wait(for: [closed], timeout: 1)
+
+        XCTAssertFalse(recorder.events.contains("tracking prompt"))
+        // A banner made now is not asked to load.
+        keptBanners.append(service.makeBanner(widthPoints: 390, host: host))
+        XCTAssertFalse(recorder.events.contains("banner load"))
+    }
+
+    func testAnOwnerAtLaunchNeverReachesTheConsentPlatform() {
+        let service = makeService()
+        service.adsRemovedOnMain()
+
+        gather(service)
+
+        XCTAssertEqual(recorder.events, [])
+        XCTAssertEqual(told, 1)
+        XCTAssertFalse(service.consentUnreachable())
     }
 
     // MARK: Privacy choices

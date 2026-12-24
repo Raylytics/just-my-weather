@@ -7,11 +7,20 @@
 # The Settings button sits at 1023 only with the banner showing (without it
 # the row is lower, about 1088). The script waits for "banner: loaded" in
 # the log before it runs this.
+#
+# Across the screen the tap aims at the part of the button that stays under
+# it wherever the app's window has been seen. The simulator keeps the
+# window's place between installs, and the window moves: it sat at x = 227
+# until the app left the front and came back (the script's step 10), and at
+# 242 after. The button spans 475 to 543 in the first place and 490 to 558
+# in the second; 516 is the middle of what the two share. At 486, where
+# this tap used to be, it missed the button after the move and steps 7 and
+# 9 failed on every build (just-my-weather-4akw).
 appId: io.raylytics.justmyweather
 ---
 - runFlow: cancel-sign-in.yaml
 - tapOn:
-    point: '486,1023' # Settings
+    point: '516,1023' # Settings
 - runFlow:
     file: pause.yaml
     env:

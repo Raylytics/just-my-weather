@@ -125,6 +125,17 @@ class IosApp(private val platform: IosPlatform) {
      * re-applied, and — unless ads are already removed — consent is asked. */
     fun start() {
         scope.launch { graph.removeAdsManager.start() }
+        // gatherConsent reads ownership once, before the consent and ad
+        // sequence starts. This tells the ad twin the moment the entitlement
+        // is on after that (a purchase or a restore mid-session, the store's
+        // late answer for a reinstalled owner), so nothing it had armed by
+        // then (a request to try again, a parked tracking prompt) runs for an
+        // owner. A refund later in the same run brings nothing back until
+        // the next launch.
+        scope.launch {
+            graph.removeAdsManager.adsRemoved.first { it }
+            platform.ads.adsRemoved()
+        }
         scope.launch {
             val rules = graph.alertRulesRepository.rules.first()
             val settings = graph.alertSettingsRepository.current()
