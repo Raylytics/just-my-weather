@@ -1,7 +1,7 @@
 # Just My Weather
 
-[![CI](https://github.com/jimbottle/just-my-weather/actions/workflows/ci.yml/badge.svg)](https://github.com/jimbottle/just-my-weather/actions/workflows/ci.yml)
-[![release](https://img.shields.io/github/v/release/jimbottle/just-my-weather)](https://github.com/jimbottle/just-my-weather/releases/latest)
+[![CI](https://github.com/Raylytics/just-my-weather/actions/workflows/ci.yml/badge.svg)](https://github.com/Raylytics/just-my-weather/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/Raylytics/just-my-weather)](https://github.com/Raylytics/just-my-weather/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 **[Get it on Google Play](https://play.google.com/store/apps/details?id=io.raylytics.justmyweather)** — live since 2026-10-05 (0.2.0). Free, with one banner ad; a one-time purchase removes it. US weather (NWS).
