@@ -73,7 +73,15 @@ enum AdsRules {
     ///   consent, or Manage options with personalised ads left off, does
     ///   not.
     /// - No form: ATT is the one question, and is asked, unless a US
-    ///   opt-out is on file (`usOptedOut`).
+    ///   opt-out is on file (`usOptedOut`), or a form was answered with a
+    ///   no somewhere else. Someone who refused on the EEA form and then
+    ///   opens the app where no form applies (they travelled, or Google
+    ///   now places them elsewhere) still has that refusal stored: UMP
+    ///   reports "nothing required" and leaves the TCF answer in place
+    ///   (seen 2026-12-18, EEA then US on one install). A stored answer
+    ///   that is not a yes closes the question whatever the region says
+    ///   now. Nothing stored, the case of everyone who never saw a form,
+    ///   leaves it open.
     static func mayAskToTrack(
         consentAllowsAds: Bool,
         answeredThisLaunch: Bool,
@@ -87,15 +95,30 @@ enum AdsRules {
         case .unknown, .formDue:
             return false
         case .formAnswered:
-            let purposes = Array(purposeConsents ?? "")
-            let personalisedAds = [1, 3, 4].allSatisfy { $0 <= purposes.count && purposes[$0 - 1] == "1" }
-            // Absent vendor consents are not held against a yes on the
-            // purposes (the key may not have been written); present and
-            // all refused, no vendor may track, so there is nothing to ask.
-            return personalisedAds && (vendorConsents?.contains("1") ?? true)
+            return saidYes(purposeConsents: purposeConsents, vendorConsents: vendorConsents)
         case .noForm:
+            // An empty string is no answer, as an absent key is. Read as a
+            // refusal it would close the question for everyone in a
+            // no-form region if UMP ever wrote one there, and App Review
+            // rejected 0.5.0 (6) for a build in which it could not find
+            // the tracking prompt.
+            let answeredAForm = !(purposeConsents ?? "").isEmpty
+            if answeredAForm, !saidYes(purposeConsents: purposeConsents, vendorConsents: vendorConsents) {
+                return false
+            }
             return !usOptedOut
         }
+    }
+
+    /// A yes on the consent form, read from the TCF keys it stores:
+    /// purposes 1, 3 and 4 consented, and not every vendor refused.
+    private static func saidYes(purposeConsents: String?, vendorConsents: String?) -> Bool {
+        let purposes = Array(purposeConsents ?? "")
+        let personalisedAds = [1, 3, 4].allSatisfy { $0 <= purposes.count && purposes[$0 - 1] == "1" }
+        // Absent vendor consents are not held against a yes on the
+        // purposes (the key may not have been written); present and all
+        // refused, no vendor may track, so there is nothing to ask.
+        return personalisedAds && (vendorConsents?.contains("1") ?? true)
     }
 
     /// The IAB GPP section ids of the US privacy sections: 7 is the

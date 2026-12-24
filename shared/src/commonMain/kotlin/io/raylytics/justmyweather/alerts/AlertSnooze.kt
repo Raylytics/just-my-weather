@@ -39,7 +39,8 @@ enum class SnoozeChoice(val key: String, val label: String) {
  * at 1am "tomorrow morning" is 7am today, as people say it.
  *
  * A snooze ends at the first background check after it runs out, not to the
- * minute: checks run at the user's poll cadence (AlertSettings.pollMinutes).
+ * minute: checks run at the user's poll cadence (AlertSettings.pollMinutes),
+ * and on an iPhone when the system allows one.
  */
 object AlertSnooze {
     /** "Morning" when quiet hours are off. */
@@ -96,6 +97,11 @@ class AlertSnoozer(
         choice: SnoozeChoice,
     ) {
         val until = AlertSnooze.until(choice, clock(), zone(), settingsRepository.current())
-        repository.update { rules -> rules.map { if (it.id == ruleId) it.copy(snoozedUntil = until) else it } }
+        // Out of the firing set in the same write, so the first check after
+        // the snooze finds the rule entering fired again and reminds. No
+        // check need run while the snooze lasts.
+        repository.update(leaveFiring = setOf(ruleId)) { rules ->
+            rules.map { if (it.id == ruleId) it.copy(snoozedUntil = until) else it }
+        }
     }
 }
