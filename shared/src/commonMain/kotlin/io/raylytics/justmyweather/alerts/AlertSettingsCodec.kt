@@ -42,10 +42,18 @@ object AlertSettingsCodec {
             stored.pollMinutes.takeIf { it in AlertSettings.POLL_CHOICES } ?: AlertSettings.DEFAULT.pollMinutes
         return AlertSettings(
             stored.quietHoursEnabled,
-            stored.quietStartHour,
-            stored.quietEndHour,
+            hourOrDefault(stored.quietStartHour, AlertSettings.DEFAULT.quietStartHour),
+            hourOrDefault(stored.quietEndHour, AlertSettings.DEFAULT.quietEndHour),
             poll,
             stored.safetyNotifications,
         )
     }
+
+    /**
+     * An hour that is not on the clock falls back, as an unknown cadence
+     * does. The picker cannot store one, but a corrupt or foreign blob can,
+     * and the snooze builds a time of day from the end hour: 24 threw there,
+     * in background work with nothing to catch it.
+     */
+    private fun hourOrDefault(hour: Int, default: Int): Int = if (hour in 0..23) hour else default
 }
