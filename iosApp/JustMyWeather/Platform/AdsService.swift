@@ -42,6 +42,12 @@ import UIKit
 /// consent UMP stored (the IAB TCF and GPP keys in UserDefaults, which the
 /// ad SDK reads by itself).
 ///
+/// Remove Ads ends all of it. IosApp does not call `gather` for an owner,
+/// and tells this class the moment someone becomes one after the sequence
+/// started (`adsRemoved`: a purchase, a restore, the store's late answer
+/// for a reinstalled owner). From then on nothing here asks anything and
+/// the SDK does not start.
+///
 /// Without Config/AdMob.xcconfig the ids are Google's samples: labelled
 /// test ads, no forms. The release scripts refuse to cut a build that way
 /// (scripts/ios/common.sh, require_ads_configured).
@@ -85,6 +91,11 @@ final class AdsService: NSObject, AdsBridge {
     /// A failed request is waiting for the app's next activation to try
     /// again (retryRequestOnNextActivation).
     private var retryArmed = false
+
+    /// The user owns Remove Ads (`adsRemoved`). Set once and never cleared
+    /// in this run: every step below checks it before it asks Google, shows
+    /// a form, asks Apple's question or starts the SDK.
+    private var removed = false
 
     /// `startAdsIfAllowed` is in the tracking prompt; a second trigger waits.
     private var adsStarting = false
@@ -151,7 +162,7 @@ final class AdsService: NSObject, AdsBridge {
         case .inFlight:
             break
         case .idle:
-            guard configured else {
+            guard configured, !removed else {
                 phase = .settled
                 done()
                 return
@@ -170,6 +181,30 @@ final class AdsService: NSObject, AdsBridge {
         }
     }
 
+    func adsRemoved() {
+        DispatchQueue.main.async { self.adsRemovedOnMain() }
+    }
+
+    /// `adsRemoved`, on the main queue. Not private: AdsServiceTests starts here.
+    ///
+    /// Everything armed before the purchase would otherwise still run: a
+    /// failed request tried again on the next activation (and its form, over
+    /// "Ads removed"), a first answer that arrives late, Apple's question
+    /// parked until the app is in front (which is right after the purchase
+    /// sheet closes), the SDK behind it. Each of those checks `removed`.
+    /// This only ever turns something that would be asked into nothing
+    /// asked; what already happened (a form on screen, an SDK that started)
+    /// stays, and the shared UI stops drawing the banner for an owner.
+    func adsRemovedOnMain() {
+        guard !removed else { return }
+        removed = true
+        log.info("ads removed: nothing more is asked, and the ad SDK stays off")
+        // A request still out has nobody left to answer to: the `gather`
+        // callers go on now, as they do at once for an owner at launch.
+        // Settled already, they are told the answer changed.
+        if phase == .inFlight { settle() } else { notifyListeners() }
+    }
+
     /// Whether a banner may show: Google's own gate, which UMP keeps across
     /// launches (so the slot is sized before this launch's request returns).
     /// True for someone who refused consent or opted out: they get ads
@@ -177,7 +212,7 @@ final class AdsService: NSObject, AdsBridge {
     func canRequestAds() -> Bool { consentAllowsAds() }
 
     private func consentAllowsAds() -> Bool {
-        configured && consent.canRequestAds
+        configured && !removed && consent.canRequestAds
     }
 
     /// Apple's tracking question has an answer (allowed, denied, or
@@ -213,7 +248,7 @@ final class AdsService: NSObject, AdsBridge {
     /// ConsentUnreachableNote) where it would otherwise say only "No ads
     /// for now".
     func consentUnreachable() -> Bool {
-        configured && phase == .settled && !answered
+        configured && !removed && phase == .settled && !answered
     }
 
     /// A "Privacy choices" entry is owed wherever Google says so: the TCF
@@ -251,7 +286,7 @@ final class AdsService: NSObject, AdsBridge {
     func makeBanner(widthPoints: Double, host: UIViewController) -> UIView {
         let banner = network.makeBanner(widthPoints: widthPoints, unitID: bannerUnitID, host: host)
         banners.add(banner)
-        if sdkStarted { network.load(banner) }
+        if sdkStarted, !removed { network.load(banner) }
         return banner
     }
 
@@ -272,6 +307,9 @@ final class AdsService: NSObject, AdsBridge {
     /// it loads and shows now; `formDone` runs when it closes, or at once
     /// where none is due.
     private func consentInfoUpdated(error: Error?, host: UIViewController) {
+        // An answer that comes back for an owner: no form, no retry, and
+        // nothing after it (adsRemoved settled the request already).
+        guard !removed else { return }
         if let error {
             // No answer on this launch: no form, no tracking prompt, no ads
             // (`answered` stays false), whatever an earlier launch stored.
@@ -319,7 +357,7 @@ final class AdsService: NSObject, AdsBridge {
         activity.onNextActivation { [weak self] in
             guard let self else { return }
             self.retryArmed = false
-            guard !self.answered, let host = self.gatherHost else { return }
+            guard !self.removed, !self.answered, let host = self.gatherHost else { return }
             self.log.info("consent: no answer yet on this launch; asking again")
             self.consent.requestUpdate { [weak self] error in
                 self?.consentInfoUpdated(error: error, host: host)
@@ -384,7 +422,7 @@ final class AdsService: NSObject, AdsBridge {
             afterStart.append(then)
             return
         }
-        guard answered, consentAllowsAds() else { return then() }
+        guard !removed, answered, consentAllowsAds() else { return then() }
         let ask = !trackingAnswered && !askCameBackOpen && mayAskToTrack()
         log.info("ads: trackingAnswered=\(self.trackingAnswered) mayAskToTrack=\(ask) sdkStarted=\(self.sdkStarted)")
         guard ask || !sdkStarted else { return then() }
@@ -410,7 +448,7 @@ final class AdsService: NSObject, AdsBridge {
     /// next activation and asks then, if it still may (the choice can have
     /// changed meanwhile); the SDK waits with it.
     private func askToTrack(then: @escaping () -> Void) {
-        guard !trackingAnswered, !askCameBackOpen, mayAskToTrack() else { return then() }
+        guard !removed, !trackingAnswered, !askCameBackOpen, mayAskToTrack() else { return then() }
         guard activity.isActive else {
             log.info("att: app not active; asking once it is")
             activity.onNextActivation { [weak self] in self?.askToTrack(then: then) }
@@ -443,7 +481,9 @@ final class AdsService: NSObject, AdsBridge {
     /// load. Its callers have checked that Google answered on this launch
     /// and allows ads; Apple's question was asked first where it may be.
     private func startSDK() {
-        guard !sdkStarted else { return }
+        // Not for an owner: the question parked before a purchase comes
+        // back through here unasked.
+        guard !removed, !sdkStarted else { return }
         sdkStarted = true
         log.info("admob: starting; loading \(self.banners.count) banner(s)")
         network.start()
