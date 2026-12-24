@@ -168,6 +168,7 @@ The form has no close button and cannot be swiped away, so there is no
 | # | Path | ATT prompt | Ad SDK / banner | Checked |
 |---|---|---|---|---|
 | A1 | Owner of Remove ads | **No**, and no consent form | No | By hand, with a sandbox account that owns it (`IosApp.gatherConsent` skips the whole flow) |
+| A8 | Remove ads bought or restored after the sequence started, or the store answering late for a reinstalled owner | **No** from that moment: a request that failed is not tried again, an answer that arrives late shows no form, a prompt parked until the app is in front is dropped. A form already on screen is the user's to close, and nothing follows it | Not started if it had not; no banner | Unit (`AdsServiceTests`, "Remove Ads bought after the sequence started"). Not on the script: a build launched outside Xcode's scheme has no StoreKit test store to buy from |
 | A2 | First launch offline, or Google's consent servers blocked (VPN, DNS filter) | **No** | No | Script 10 (the debug switch `unreachable` fails every request of the launch); unit (`AdsServiceTests`; `answeredThisLaunch` in `AdsRulesTests`) |
 | A3 | Google slower than 15 s | Only after it answers, by its region's rules | After the answer | Unit (`AdsServiceTests`, an answer after the timeout) |
 | A4 | App sent to the background while a form is up | Asked on return, if still owed | After the answer | Unit (`AdsServiceTests`, an inactive app); by hand |
