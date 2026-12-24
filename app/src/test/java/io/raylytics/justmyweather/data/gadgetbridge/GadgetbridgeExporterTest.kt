@@ -2,6 +2,7 @@ package io.raylytics.justmyweather.data.gadgetbridge
 
 import io.raylytics.justmyweather.data.WeatherLocation
 import io.raylytics.justmyweather.data.WeatherSnapshot
+import io.raylytics.justmyweather.data.metno.MetNoHttpException
 import io.raylytics.justmyweather.data.nws.NwsHttpException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -143,6 +144,19 @@ class GadgetbridgeExporterTest {
         assertEquals(GadgetbridgeExporter.Outcome.RETRY, busy.sync())
         // A request NWS will not serve is the same request next minute.
         val refused = exporter(calls, loadReading = { throw NwsHttpException(400, "/points/0,0", "") })
+        assertEquals(GadgetbridgeExporter.Outcome.DONE, refused.sync())
+        assertTrue(calls.sent.isEmpty())
+    }
+
+    @Test
+    fun `abroad, a server error from MET Norway asks for a retry, a refused request does not`() = runTest {
+        val calls = Calls()
+        // A place outside NWS territory takes its reading from MET Norway.
+        val down = exporter(calls, loadReading = { throw MetNoHttpException(503) })
+        assertEquals(GadgetbridgeExporter.Outcome.RETRY, down.sync())
+        val busy = exporter(calls, loadReading = { throw MetNoHttpException(429) })
+        assertEquals(GadgetbridgeExporter.Outcome.RETRY, busy.sync())
+        val refused = exporter(calls, loadReading = { throw MetNoHttpException(403) })
         assertEquals(GadgetbridgeExporter.Outcome.DONE, refused.sync())
         assertTrue(calls.sent.isEmpty())
     }
