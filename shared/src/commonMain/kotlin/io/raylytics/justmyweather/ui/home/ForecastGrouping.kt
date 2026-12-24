@@ -345,6 +345,16 @@ fun hourlyStrip(points: List<ForecastPoint>, currentTemperatureF: Double?, now: 
     return listOf(first.copy(temperatureF = currentTemperatureF)) + fromNext.drop(1)
 }
 
+/**
+ * The forecast's own point for a tile of the strip: the one in [hours] that
+ * starts when [tile] does. [hourlyStrip] lends its first tile the measured
+ * temperature, so that tile is no longer what the forecast says for its
+ * hour, and the detail sheet, which is headed Forecast, opens from this.
+ * The tile itself when [hours] holds no such hour (a preview, a test).
+ */
+fun forecastHour(tile: ForecastPoint, hours: List<ForecastPoint>?): ForecastPoint =
+    hours?.firstOrNull { it.startTime == tile.startTime } ?: tile
+
 /** One calendar day's worth of hourly points, for the date labels that group
  * the hourly strip. The label formatting stays in the screen. */
 data class HourDayGroup(
