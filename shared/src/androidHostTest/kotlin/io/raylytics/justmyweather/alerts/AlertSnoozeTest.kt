@@ -68,6 +68,14 @@ class AlertSnoozeTest {
     }
 
     @Test
+    fun `settings stored with a quiet hour off the clock still give a morning`() {
+        // Hour 24 is no time of day: building one threw, in the notification
+        // action's background work, where nothing catches it.
+        val stored = AlertSettingsCodec.decode("""{"quietHoursEnabled":true,"quietStartHour":22,"quietEndHour":24}""")
+        assertEquals(Instant.parse("2026-12-12T12:00:00Z"), morningFrom("2026-12-12T04:00:00Z", stored))
+    }
+
+    @Test
     fun `quiet hours that are off do not move the morning`() {
         val off = AlertSettings(quietHoursEnabled = false, quietEndHour = 9)
         assertEquals(AlertSnooze.MORNING_HOUR, AlertSnooze.morningHour(off))

@@ -8,8 +8,12 @@
 # It still must not leak: back up BOTH files and the password in the password
 # manager right after running this (docs/PLAY_STORE.md "Signing").
 #
-# Usage:  scripts/android/gen-upload-keystore.sh
-#         KEYSTORE_PASSWORD=... scripts/android/gen-upload-keystore.sh   # non-interactive
+# Usage:  scripts/android/gen-upload-keystore.sh          # asks for the password, unechoed
+#
+# Non-interactive: KEYSTORE_PASSWORD from the environment. Never type the
+# value on the command line (it lands in shell history); let 1Password set it:
+#         op run --env-file=op.env -- scripts/android/gen-upload-keystore.sh
+# with a line `KEYSTORE_PASSWORD=op://<vault>/<item>/<field>` in op.env.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh

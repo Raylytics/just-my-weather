@@ -1,9 +1,11 @@
 #!/bin/sh
-# Fast pre-commit gate: unit tests + ktlint only. Keeps every commit honest
-# without the slow Android lint / instrumentation tiers (those run in CI).
+# Pre-commit gate: unit tests (app and shared), ktlint, and a compile of the
+# instrumented tests. Keeps every commit honest without the slow Android lint
+# and device tiers (those run in CI).
 #
 # Install once with:  scripts/hooks/install.sh
-# Bypass in an emergency with:  git commit --no-verify
+# There is no bypass: --no-verify is prohibited (CLAUDE.md "The pre-commit
+# gate"). If the gate is wrong, fix the gate.
 set -e
 
 # Skip on docs-only commits — no point compiling Kotlin for a README tweak.

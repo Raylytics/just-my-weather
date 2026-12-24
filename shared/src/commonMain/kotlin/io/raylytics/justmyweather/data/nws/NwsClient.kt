@@ -231,4 +231,13 @@ class NwsHttpException(
     val status: Int,
     val path: String,
     val body: String,
-) : Exception("nws $status on $path: $body")
+) : Exception("nws $status on $path: $body") {
+    /**
+     * NWS's own trouble, which passes: a server error, or still "too many
+     * requests" after this client's short retries. A background job should
+     * come back soon for these, as it does after a dropped connection, and
+     * not wait a whole period. A 4xx is the request's fault and will be the
+     * same next minute.
+     */
+    val isTransient: Boolean get() = status >= 500 || status == 429
+}
