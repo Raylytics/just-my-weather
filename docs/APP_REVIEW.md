@@ -138,6 +138,16 @@ or the app's Settings screen changes, those positions move; the run then
 fails by name ("the form stored a refusal", "the form stored the
 consent"), not silently.
 
+The window itself moves too, and the simulator keeps its place between
+installs. On 2026-12-23 it sat at x = 227 until step 10 took the app off
+the front and brought it back, and at 242 from then on; the Settings tap,
+ten points inside the button's left edge, then fell between two buttons
+and steps 7 and 9 failed on every build (just-my-weather-4akw). The tap
+now aims at the part of the button both places share. If those two steps
+fail on a build whose ad code did not change, look at where the window is
+in the screenshots Maestro keeps (`~/.maestro/tests`) before suspecting
+the app.
+
 ### Where no consent form applies (the United States, and everywhere outside the next table)
 
 | # | Path | ATT prompt | Banner | Checked |
