@@ -3,6 +3,7 @@ package io.raylytics.justmyweather.data.gadgetbridge
 import io.raylytics.justmyweather.data.WeatherLocation
 import io.raylytics.justmyweather.data.WeatherRepository
 import io.raylytics.justmyweather.data.WeatherSnapshot
+import io.raylytics.justmyweather.data.metno.MetNoHttpException
 import io.raylytics.justmyweather.data.nws.NwsHttpException
 import kotlinx.coroutines.CancellationException
 import kotlinx.datetime.TimeZone
@@ -79,6 +80,9 @@ class GadgetbridgeExporter(
             } catch (e: NwsHttpException) {
                 // An NWS outage passes too. Waiting a whole period for it can
                 // outlast the two hours a watch keeps its weather.
+                return if (e.isTransient) Outcome.RETRY else Outcome.DONE
+            } catch (e: MetNoHttpException) {
+                // The same abroad, where the reading is MET Norway's.
                 return if (e.isTransient) Outcome.RETRY else Outcome.DONE
             } catch (_: Exception) {
                 return Outcome.DONE // not transient: wait for the next period

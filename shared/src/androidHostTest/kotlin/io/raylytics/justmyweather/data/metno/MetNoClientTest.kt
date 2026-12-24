@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -138,6 +139,20 @@ class MetNoClientTest {
             assertEquals(1, days.size, zone)
             assertEquals(want, days.single().conditions, zone)
         }
+    }
+
+    @Test
+    fun `a failed request carries its status, and says whether it will pass`() = runTest {
+        val down = assertThrows<MetNoHttpException> { client(503, "").getDailyForecast(0.0, 0.0, louisville) }
+        assertEquals(503, down.status)
+        assertEquals("met.no returned 503", down.message, "the message is what it always was")
+        assertTrue(down.isTransient)
+        val busy = assertThrows<MetNoHttpException> { client(429, "").getDailyForecast(0.0, 0.0, louisville) }
+        assertTrue(busy.isTransient)
+        // MET refuses a request it does not like (403 for the User-Agent, 400
+        // for a coordinate): the same request fails the same way next minute.
+        val refused = assertThrows<MetNoHttpException> { client(403, "").getDailyForecast(0.0, 0.0, louisville) }
+        assertFalse(refused.isTransient)
     }
 
     @Test
