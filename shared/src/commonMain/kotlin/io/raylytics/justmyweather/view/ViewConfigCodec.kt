@@ -1,9 +1,15 @@
 package io.raylytics.justmyweather.view
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
 
 /**
  * Pure JSON (de)serialisation for [ViewConfig], split out from the DataStore
@@ -11,7 +17,9 @@ import kotlinx.serialization.json.Json
  * string [ModuleKey.key], never an ordinal, so reordering or removing one in
  * code cannot corrupt a saved config. Unknown keys (a module deleted from the
  * catalog) are dropped on read; missing keys (a module added) are filled in as
- * hidden by [ViewConfig.normalized].
+ * hidden by [ViewConfig.normalized]. An entry that cannot be read at all is
+ * skipped the same way ([ReadableSettings]), so one bad entry costs that
+ * module its place and not the whole layout.
  */
 object ViewConfigCodec {
     @Serializable
@@ -32,6 +40,35 @@ object ViewConfigCodec {
         // every tile open, which is what it always showed.
         val collapsible: Boolean = false,
     )
+
+    /**
+     * The entries of "items", read one at a time: an entry that will not
+     * decode (no "key", no "visible", a size that is not a number, not an
+     * object) is skipped and its neighbours kept. Read as a plain list, one
+     * such entry failed the whole config, and the layout came back as the
+     * default. `key` and `visible` stay without defaults on purpose: a
+     * default is not written, so giving them one would change the stored
+     * bytes. Writing is the plain list, unchanged.
+     */
+    private object ReadableSettings : KSerializer<List<StoredSetting>> {
+        private val plain = ListSerializer(StoredSetting.serializer())
+
+        override val descriptor = plain.descriptor
+
+        override fun serialize(
+            encoder: Encoder,
+            value: List<StoredSetting>,
+        ) = plain.serialize(encoder, value)
+
+        override fun deserialize(decoder: Decoder): List<StoredSetting> {
+            val input = decoder as? JsonDecoder ?: return plain.deserialize(decoder)
+            // Not a list at all: no entries, which reads as no config.
+            val entries = input.decodeJsonElement() as? JsonArray ?: return emptyList()
+            return entries.mapNotNull { entry ->
+                runCatching { input.json.decodeFromJsonElement(StoredSetting.serializer(), entry) }.getOrNull()
+            }
+        }
+    }
 
     @Serializable
     private data class StoredConfig(
@@ -82,6 +119,7 @@ object ViewConfigCodec {
         // Defaulted to Refreshed: a config written before the choice existed
         // gets the default, the same as a fresh install.
         val readingTime: String = ReadingTime.DEFAULT.key,
+        @Serializable(with = ReadableSettings::class)
         val items: List<StoredSetting> = emptyList(),
     )
 
@@ -133,7 +171,7 @@ object ViewConfigCodec {
             return build(it)
         }
         // Legacy shape: a bare array of settings, written before density existed.
-        runCatching { json.decodeFromString<List<StoredSetting>>(raw) }.getOrNull()?.let {
+        runCatching { json.decodeFromString(ReadableSettings, raw) }.getOrNull()?.let {
             return build(StoredConfig(items = it))
         }
         return null
