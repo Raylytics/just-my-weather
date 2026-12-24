@@ -315,12 +315,61 @@ class ViewConfigCodecTest {
     fun `decode drops unknown field keys and fills in missing ones`() {
         // A config saved by a future/older build: one unknown key, and only
         // wind among the known fields.
-        val raw = """[{"key":"wind","visible":true},{"key":"humidity","visible":true}]"""
+        // "moonphase" is no module of this build. (The key here used to be
+        // "humidity", which has since become a real one.)
+        val raw = """[{"key":"wind","visible":true},{"key":"moonphase","visible":true}]"""
         val config = ViewConfigCodec.decode(raw)
-        // Unknown "humidity" dropped; all real fields present.
+        // Unknown "moonphase" dropped; all real fields present.
         assertEquals(ModuleKey.catalog.size, config.items.size)
         assertEquals(reading(WeatherField.WIND), config.items.first().module)
         assertEquals(emptyList<ModuleKey>(), config.items.map { it.module } - ModuleKey.catalog.toSet())
+    }
+
+    @Test
+    fun `one unreadable module entry is skipped, and the rest of the layout is kept`() {
+        // Four entries no build of this app wrote (a restore, a damaged file):
+        // no "visible", no "key", a size that is not a number, and a bare
+        // number where an entry belongs. Around them, a layout someone tuned.
+        val stored =
+            """{"density":"compact","items":[
+                {"key":"wind","visible":true,"label":"Breeze","columns":2,"rows":1},
+                {"key":"humidity"},
+                {"visible":true},
+                {"key":"conditions","visible":true,"columns":"two"},
+                7,
+                {"key":"temperature","visible":false}
+            ]}"""
+        val config = ViewConfigCodec.decode(stored)
+        // The options and the readable entries are what was stored.
+        assertEquals(Density.COMPACT, config.density)
+        val wind = config.items.first()
+        assertEquals(reading(WeatherField.WIND), wind.module)
+        assertEquals("Breeze", wind.customLabel)
+        assertEquals(ModuleSize(2, 1), wind.size)
+        assertFalse(config.shows(reading(WeatherField.TEMPERATURE)))
+        // A module whose entry could not be read comes back as one added
+        // later does: in the catalog, hidden.
+        assertEquals(ModuleKey.catalog.size, config.items.size)
+        assertFalse(config.shows(reading(WeatherField.HUMIDITY)))
+        assertFalse(config.shows(reading(WeatherField.CONDITIONS)))
+    }
+
+    @Test
+    fun `the oldest shape keeps its readable entries too`() {
+        // A bare array, as written before density existed, with one entry
+        // missing "visible".
+        val stored = """[{"key":"wind","visible":true},{"key":"humidity"},{"key":"temperature","visible":false}]"""
+        val config = ViewConfigCodec.decode(stored)
+        assertEquals(reading(WeatherField.WIND), config.items.first().module)
+        assertTrue(config.shows(reading(WeatherField.WIND)))
+        assertFalse(config.shows(reading(WeatherField.TEMPERATURE)))
+    }
+
+    @Test
+    fun `a layout with no readable entry is still the default`() {
+        assertEquals(ViewConfig.DEFAULT, ViewConfigCodec.decode("""{"density":"compact","items":[{"key":"wind"},7]}"""))
+        assertEquals(ViewConfig.DEFAULT, ViewConfigCodec.decode("""{"density":"compact","items":"wind"}"""))
+        assertEquals(null, ViewConfigCodec.decodeOrNull("""[{"key":"wind"}]"""))
     }
 
     @Test

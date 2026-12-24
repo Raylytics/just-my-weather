@@ -222,7 +222,7 @@ class MetNoClient(
             "$baseUrl/weatherapi/locationforecast/2.0/complete" +
                 "?lat=${fixedDecimals(latitude, 4)}&lon=${fixedDecimals(longitude, 4)}"
         val result = transport.get(url, mapOf("User-Agent" to userAgent, "Accept" to "application/json"))
-        check(result.status == 200) { "met.no returned ${result.status}" }
+        if (result.status != 200) throw MetNoHttpException(result.status)
         return json.decodeFromString<Response>(result.body).properties?.timeseries.orEmpty()
     }
 
@@ -267,6 +267,23 @@ class MetNoClient(
         private fun LocalTime.plusHoursWrapping(hours: Int): LocalTime =
             LocalTime.fromSecondOfDay((toSecondOfDay() + hours * 3600) % 86_400)
     }
+}
+
+/**
+ * MET Norway answered, but not with a forecast. It is the
+ * [IllegalStateException] with the message this client has always thrown,
+ * so nothing that reads either changes; the status rides along for the
+ * background jobs.
+ */
+class MetNoHttpException(val status: Int) : IllegalStateException("met.no returned $status") {
+    /**
+     * MET's own trouble, which passes: a server error, or "too many
+     * requests". The line NwsHttpException.isTransient draws for NWS, for
+     * the same reason: a background job should come back soon, and not
+     * wait a whole period. A 4xx is the request's fault (403 is MET
+     * refusing the User-Agent) and will be the same next minute.
+     */
+    val isTransient: Boolean get() = status >= 500 || status == 429
 }
 
 /**

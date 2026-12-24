@@ -6,6 +6,7 @@ import io.raylytics.justmyweather.data.AlertSettingsRepository
 import io.raylytics.justmyweather.data.DataStoreLastLocationStore
 import io.raylytics.justmyweather.data.WeatherLocation
 import io.raylytics.justmyweather.data.WeatherRepository
+import io.raylytics.justmyweather.data.metno.MetNoClient
 import io.raylytics.justmyweather.data.nws.ActiveAlert
 import io.raylytics.justmyweather.data.nws.HttpResult
 import io.raylytics.justmyweather.data.nws.HttpTransport
@@ -299,7 +300,56 @@ class AlertCheckTest {
             assertTrue(posted.rules.isEmpty())
         }
 
+    @Test
+    fun `abroad, a server error from MET Norway asks for a retry, and a refusal does not`() =
+        runTest {
+            // A place outside NWS territory takes its whole reading from MET
+            // Norway: NWS says the point is not its own, and MET answers.
+            fun abroad(metStatus: Int) =
+                object : HttpTransport {
+                    override suspend fun get(url: String, headers: Map<String, String>) =
+                        if ("api.met.no" in url) HttpResult(metStatus, "", null) else HttpResult(404, NOT_NWS, null)
+                }
+            val oslo = WeatherLocation(59.91, 10.75, "Oslo")
+            val at = Instant.parse("2026-06-24T15:00:00Z")
+            val posted = Posted()
+
+            suspend fun check(metStatus: Int): AlertCheck {
+                val store =
+                    PreferenceDataStoreFactory.createWithPath(
+                        produceFile = { File(dir, "met-$metStatus.preferences_pb").toOkioPath() },
+                    )
+                val transport = abroad(metStatus)
+                return AlertCheck(
+                    AlertRulesRepository(store).also { it.save(listOf(warm)) },
+                    AlertSettingsRepository(store),
+                    LocationResolver(NoFix, DataStoreLastLocationStore(store), chosenPlace = {
+                        null
+                    }, fallback = { oslo }),
+                    WeatherRepository(
+                        NwsClient(transport = transport),
+                        clock = { at },
+                        metNo = MetNoClient(transport = transport),
+                    ),
+                    RegionRepository(store, Us),
+                    posted,
+                    clock = { at },
+                    zone = { TimeZone.UTC },
+                )
+            }
+
+            assertEquals(AlertCheck.Outcome.RETRY, check(503).run(), "MET's outage passes, as NWS's does")
+            assertEquals(AlertCheck.Outcome.RETRY, check(429).run())
+            // MET refusing the request is the same refusal next minute.
+            assertEquals(AlertCheck.Outcome.DONE, check(403).run())
+            assertTrue(posted.rules.isEmpty())
+        }
+
     private companion object {
+        /** NWS's answer for a point outside its territory. */
+        const val NOT_NWS =
+            """{"type":"https://api.weather.gov/problems/InvalidPoint","status":404}"""
+
         const val POINTS =
             """{"properties":{"gridId":"OKX","gridX":33,"gridY":35,
             "forecastZone":"https://api.weather.gov/zones/forecast/NYZ072",
