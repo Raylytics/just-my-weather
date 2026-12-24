@@ -17,19 +17,20 @@ No global Gradle needed — use the wrapper (`./gradlew`).
 
 ## The quality gate
 
-Run these before opening a PR; the pre-commit hook runs the first two on any
-Kotlin/resource change:
+Run the gate before opening a PR. Most of the app, and most of its tests,
+live in the `shared` module, so the `:app:` tasks alone are not the gate:
 
 ```bash
-./gradlew :app:testDebugUnitTest    # JVM unit tests (JUnit 5)
-./gradlew :app:ktlintCheck          # style gate
-./gradlew :app:ktlintFormat         # auto-fix most style issues
+scripts/verify.sh                   # the whole JVM gate: the three lines below, in one
+./gradlew :app:testDebugUnitTest :shared:testAndroidHostTest   # JVM unit tests (JUnit 5)
+./gradlew :app:ktlintCheck :shared:ktlintCheck                 # style gate
 ./gradlew :app:assembleDebug        # build the debug APK
-scripts/hooks/install.sh            # install the project gate (test + ktlint)
+./gradlew :app:ktlintFormat :shared:ktlintFormat               # auto-fix most style issues
+scripts/hooks/install.sh            # install the project gate (tests + ktlint on commit)
 pre-commit install --hook-type pre-commit --hook-type commit-msg   # once per clone
 ```
 
-The second line installs the standard hooks (`.pre-commit-config.yaml`:
+The last line installs the standard hooks (`.pre-commit-config.yaml`:
 ktlint, gitleaks, whitespace, and the commit-message checks); CI's
 `pre-commit` job runs the same set. `--no-verify` is never used: if a gate is
 wrong, fix the gate.
