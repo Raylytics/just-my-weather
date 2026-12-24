@@ -185,7 +185,19 @@ internal fun ForecastModuleContent(
                                 layout = content.layout,
                                 modifier =
                                     tileModifier
-                                        .opens(open) { Details.ofHour(hour, content.zone, conventions) }
+                                        .opens(open) {
+                                            // The sheet is the forecast's, so it
+                                            // opens from the forecast's own hour.
+                                            // A first tile showing the measured
+                                            // reading says so on its own row.
+                                            val forecast = forecastHour(hour, content.hours)
+                                            Details.ofHour(
+                                                forecast,
+                                                content.zone,
+                                                conventions,
+                                                measuredNowF = hour.temperatureF.takeIf { it != forecast.temperatureF },
+                                            )
+                                        }
                                         // A stable handle per tile for the
                                         // layout test, which asserts zones
                                         // in real dp against the tile's box.

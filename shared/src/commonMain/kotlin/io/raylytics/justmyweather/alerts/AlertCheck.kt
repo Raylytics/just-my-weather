@@ -3,6 +3,7 @@ package io.raylytics.justmyweather.alerts
 import io.raylytics.justmyweather.data.AlertRulesRepository
 import io.raylytics.justmyweather.data.AlertSettingsRepository
 import io.raylytics.justmyweather.data.WeatherRepository
+import io.raylytics.justmyweather.data.nws.NwsHttpException
 import io.raylytics.justmyweather.location.LocationResolver
 import io.raylytics.justmyweather.region.RegionRepository
 import kotlinx.coroutines.flow.first
@@ -63,6 +64,11 @@ class AlertCheck(
                 weatherRepository.load(location, remember = false)
             } catch (_: IOException) {
                 return Outcome.RETRY // transient network — try again next backoff
+            } catch (e: NwsHttpException) {
+                // An NWS outage is as transient as a dropped connection, and
+                // "done" would leave every rule unchecked until the next
+                // period, up to six hours away.
+                return if (e.isTransient) Outcome.RETRY else Outcome.DONE
             } catch (_: Exception) {
                 return Outcome.DONE // don't hammer on a non-transient failure
             }

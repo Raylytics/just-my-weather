@@ -10,8 +10,10 @@ Store copy lives in `store-assets/app-store-listing.md` (every App Store
 Connect field) and `store-assets/privacy-policy-ios.md`. Per-version notes go
 in `docs/RELEASES.md` under "iOS".
 
-Status on 2026-10-13: no iOS build has been signed, archived or uploaded.
-The steps below marked with a bd id are open human hand-offs.
+Builds have gone to TestFlight since 2026-10-13 (build 2); `docs/RELEASES.md`
+("iOS") has each one and where it stood with App Review. The steps below
+marked with a bd id were human hand-offs when this file was first written
+(2026-10-13); check the tracker before acting on one.
 
 ## Account
 
@@ -246,7 +248,7 @@ records, and it is not for uploading.
 After a real cut:
 
 ```bash
-git commit iosApp/project.yml -m "release: iOS build N to TestFlight"
+git commit iosApp/project.yml -m "chore(release): iOS build N to TestFlight"
 ```
 
 Then log the cut under "iOS" in `docs/RELEASES.md`, and set

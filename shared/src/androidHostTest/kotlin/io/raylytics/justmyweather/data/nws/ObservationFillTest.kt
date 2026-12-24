@@ -97,6 +97,22 @@ class ObservationFillTest {
     }
 
     @Test
+    fun `a wind's direction comes with its speed, never from another station`() {
+        // The nearest station reports 8 mph and no direction (a variable
+        // wind); the airport behind it has 12 mph from the north-west.
+        val variable = backyard.copy(windMph = 8.0, windDirectionDegrees = null)
+        val airport = moffett.copy(windMph = 12.0, windDirectionDegrees = 300.0)
+        val kept = ObservationFill.fill(variable, listOf(airport), now)
+        assertEquals(8.0, kept.windMph)
+        assertNull(kept.windDirectionDegrees, "8 mph from nowhere in particular is what was reported")
+
+        // No wind reported at all: both come from the one station that has it.
+        val silent = backyard.copy(windMph = null, windDirectionDegrees = null)
+        val borrowed = ObservationFill.fill(silent, listOf(airport), now)
+        assertEquals(12.0 to 300.0, borrowed.windMph to borrowed.windDirectionDegrees)
+    }
+
+    @Test
     fun `a complete reading has no gaps to fill`() {
         assertTrue(ObservationFill.hasGaps(backyard))
         assertFalse(ObservationFill.hasGaps(paloAlto.copy(precipitationIn = 0.0)))
