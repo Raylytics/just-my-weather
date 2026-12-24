@@ -29,11 +29,13 @@ import UIKit
 ///
 /// Two things can ask Apple's question, and only one does on any launch.
 /// Google Mobile Ads never asks. UMP asks by itself when an "IDFA
-/// explainer" message is published in AdMob > Privacy & messaging, which
-/// it was on 2026-12-17: its "Continue" screen and then the prompt where
-/// no consent form applies, the prompt alone after Consent on the form,
-/// neither after a refusal. The question is then answered before step 2
-/// runs, and step 2 skips it. With no explainer published, step 2 asks.
+/// explainer" message is published in AdMob > Privacy & messaging: its
+/// "Continue" screen and then the prompt where no consent form applies,
+/// the prompt alone after Consent on the form. The question is then
+/// answered before step 2 runs, and step 2 skips it. That message was
+/// published on 2026-12-17 and has been unpublished since 2026-12-18,
+/// because UMP asks by a looser rule than this app's. With none
+/// published, step 2 asks.
 /// Either way it is asked once (docs/APP_REVIEW.md, rule 3;
 /// scripts/ios/check-consent-paths.sh counts every request in the system
 /// log, whoever made it, and must be rerun when the AdMob messages
