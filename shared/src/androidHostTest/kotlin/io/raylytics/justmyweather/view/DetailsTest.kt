@@ -183,6 +183,24 @@ class DetailsTest {
     }
 
     @Test
+    fun `an hour whose tile showed the measured reading keeps the forecast's temperature and names the reading`() {
+        // The strip's first tile at 11:20 am: the station read 43 and the
+        // forecast for noon says 41. The sheet is the forecast for noon.
+        val noon = ForecastPoint(startTime = Instant.parse("2026-12-01T17:00:00Z"), temperatureF = 41.0, windMph = 6.0)
+        val detail = Details.ofHour(noon, newYork, Conventions.US, measuredNowF = 43.0)
+        assertEquals("Tuesday, December 1 · Forecast", detail.subtitle)
+        assertEquals(
+            listOf("Temperature" to "41°", "Measured now" to "43°"),
+            detail.rows.take(2).map { it.label to it.value },
+        )
+        // No reading lent to the tile: no such row.
+        assertEquals(
+            null,
+            Details.ofHour(noon, newYork, Conventions.US).rows.firstOrNull { it.label == "Measured now" },
+        )
+    }
+
+    @Test
     fun `a period opens its fields and NWS's prose`() {
         val night =
             DailyPeriod(
