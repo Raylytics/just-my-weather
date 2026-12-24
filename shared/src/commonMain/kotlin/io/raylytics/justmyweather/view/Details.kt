@@ -309,15 +309,29 @@ object Details {
                 },
         )
 
-    /** Every field an hour carries, in the place's clock. */
-    fun ofHour(hour: ForecastPoint, zone: TimeZone, conventions: Conventions): Detail {
+    /**
+     * Every field an hour of the forecast carries, in the place's clock.
+     *
+     * [measuredNowF] is the station's reading, for the one tile of the
+     * hourly strip that shows it in place of the forecast's temperature
+     * (hourlyStrip). The sheet is headed Forecast, so its Temperature stays
+     * the forecast's and the reading gets a row that says what it is: a
+     * measurement shown as the forecast for a later hour would be neither.
+     */
+    fun ofHour(
+        hour: ForecastPoint,
+        zone: TimeZone,
+        conventions: Conventions,
+        measuredNowF: Double? = null,
+    ): Detail {
         val at = hour.startTime.toLocalDateTime(zone)
         return Detail(
             title = at.format(conventions.hour).lowercase(),
             subtitle = "${at.format(conventions.longDate)} · Forecast",
             rows =
-                listOf(
+                listOfNotNull(
                     DetailRow("Temperature", conventions.degrees(hour.temperatureF)),
+                    measuredNowF?.let { DetailRow("Measured now", conventions.degrees(it)) },
                     DetailRow("Chance of precipitation", hour.precipProbabilityPercent.percent()),
                     DetailRow("Wind", conventions.wind(hour.windMph, hour.windDirection)),
                     DetailRow("Humidity", hour.relativeHumidityPercent.percent()),
