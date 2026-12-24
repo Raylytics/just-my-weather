@@ -180,6 +180,38 @@ class AlertsViewModelTest {
     }
 
     @Test
+    fun `resume and the switch both take the rule out of the firing set`() = runTest(dispatcher) {
+        val repository = AlertRulesRepository(FakePreferencesDataStore())
+        repository.save(
+            listOf(
+                AlertRule("a", temp, Comparison.BELOW, 40.0, snoozedUntil = Instant.parse("2026-12-13T12:00:00Z")),
+                AlertRule("b", temp, Comparison.BELOW, 30.0),
+                AlertRule("c", temp, Comparison.BELOW, 20.0),
+            ),
+        )
+        // All three were notified and are still in their condition.
+        repository.setFiringIds(setOf("a", "b", "c"))
+        val vm = AlertsViewModel(repository, AlertSettingsRepository(FakePreferencesDataStore()))
+
+        // Resumed: the check that follows must find it newly firing.
+        vm.resume("a")
+        advanceUntilIdle()
+        assertEquals(setOf("b", "c"), repository.firingIds())
+
+        // Switched off: reset, also when no worker is left to notice.
+        vm.toggle("b")
+        advanceUntilIdle()
+        assertEquals(setOf("c"), repository.firingIds())
+
+        // And switched on again while still cold: news to the next check.
+        repository.setFiringIds(setOf("b", "c"))
+        vm.toggle("b")
+        advanceUntilIdle()
+        assertEquals(setOf("c"), repository.firingIds())
+        assertTrue(repository.rules.first().first { it.id == "b" }.enabled)
+    }
+
+    @Test
     fun `switching a rule back on ends its snooze`() = runTest(dispatcher) {
         val repository = AlertRulesRepository(FakePreferencesDataStore())
         repository.save(
