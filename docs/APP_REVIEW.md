@@ -81,7 +81,11 @@ tested by `AdsRulesTests`); `AdsService.swift` applies them, in an order
    choice that consents to purposes 1, 3 and 4. Where no form applies,
    ATT is the one question. A refusal, a partial choice without
    personalised ads, or a US opt-out on file: no ATT, on that launch or
-   any later one.
+   any later one. That holds wherever the later launch is: a refusal given
+   on the form stays stored when Google next says no form applies (the
+   user travelled, or Google places them elsewhere), and a stored answer
+   that is not a yes closes the question there too. Nothing stored, which
+   is everyone who never saw a form, leaves it open.
 2. **Nothing is asked before Google has answered on this launch**
    (`answered` in `AdsService`). A stored answer cannot say whether a form
    is about to show; the 0.4.2 (4) rejection was a prompt that beat the
@@ -154,6 +158,7 @@ consent"), not silently.
 | E5 | After E2: Settings > Ads > Privacy choices > Consent | Yes, once, when the form closes (asked by this app) | Yes | Script 7 |
 | E6 | After E1: Privacy choices, refused | **No** (answered long ago) | Yes | Script 9 |
 | E7 | No second form or screen from anything after the first | n/a | n/a | Script (the flows assert the glance is back); by hand |
+| E8 | After E2 or E3: a launch where no form applies (a traveller; a VPN switched off) | **No**: the refusal is still stored | Yes | Script 12 (EEA then US debug geography on one install; it also checks that Google kept the refusal); unit (`AdsRulesTests`, `AdsServiceTests`) |
 
 The form has no close button and cannot be swiped away, so there is no
 "dismissed unanswered" path.
@@ -257,9 +262,11 @@ Do these on the build that will be submitted, and say so in its
   switches on); that path was walked by hand on the iPhone simulator on
   2026-12-18 and is otherwise the unit tests' (just-my-weather-9vy7).
 - A refusal on the European form followed by a launch in a region with
-  no form (a traveller, a VPN switched off): Google then reports that no
-  form applies, and this app asks. Seen 2026-12-18 with the debug
-  geography; needs a new build to close (just-my-weather-9vy7).
+  no form (E8) is closed in the code since 2026-12-23, but only by what
+  Google leaves stored: the rule reads the refusal from the TCF keys, and
+  that Google keeps them when the region changes was seen with the debug
+  geography only (script 12 fails by name if it stops). A real move
+  between regions is unchecked. Build 11 does not have the rule.
 - On the iPad the taps go by position; a real iPad is unchecked.
 - A physical iPhone, and a live (non-test) ad, are unchecked until a
   TestFlight build is on a phone.
