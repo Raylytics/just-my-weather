@@ -9,7 +9,15 @@ import io.raylytics.justmyweather.data.places.SavedPlacesCodec
 import io.raylytics.justmyweather.data.places.SavedPlacesRepository
 import io.raylytics.justmyweather.profiles.ProfilesCodec
 import io.raylytics.justmyweather.region.RegionCodec
+import io.raylytics.justmyweather.region.RegionRepository
+import io.raylytics.justmyweather.region.RegionSettings
+import io.raylytics.justmyweather.region.RegionSignals
+import io.raylytics.justmyweather.view.AccentChoice
+import io.raylytics.justmyweather.view.TemperatureUnit
+import io.raylytics.justmyweather.view.ThemeConfig
 import io.raylytics.justmyweather.view.ThemeConfigCodec
+import io.raylytics.justmyweather.view.ThemeMood
+import io.raylytics.justmyweather.view.TypeChoice
 import io.raylytics.justmyweather.view.ViewConfig
 import io.raylytics.justmyweather.view.ViewConfigCodec
 import kotlinx.coroutines.flow.first
@@ -40,8 +48,8 @@ import java.io.File
  * (01), the alerts screen's settings (02; its rule list is empty, as the
  * flow removes its rule), quiet hours (04), a saved place (08) — plus the
  * caches every launch writes. (05 was meant to hold the safety opt-in and
- * holds only those caches; no fixture holds a theme either. The last test
- * below names every coded key that no fixture holds.) The
+ * holds only those caches; none of these holds a theme either. The last
+ * test below names every coded key that no fixture holds.) The
  * `0.4.1-` fixtures came the same way from production 0.4.1 (v0.4.1, debug
  * build) for the 0.5.0 cut: the glance layout with humidity, dew point and
  * visibility in it (01), the alerts screen's settings (02), a saved place
@@ -52,6 +60,13 @@ import java.io.File
  * upgrade check wrote (docs/RELEASES.md, versionCode 25), with a saved place
  * shown, Wind and Vs. yesterday on the glance, the Vs. yesterday tile at one
  * cell, an alert rule, quiet hours and the record of each day's range.
+ * `0.5.2-look-region-alert` is production 0.5.2 (v0.5.2, debug build), for
+ * the 0.5.3 cut: the first fixture with a look (Dark, Sage, Serif) and a
+ * region chosen by hand with a unit pinned (United Kingdom, °C), beside Vs.
+ * tomorrow on the glance, an alert rule left on and a quiet window. No flow
+ * of that tag changes the look or the region, so a scratch flow did, made
+ * of 15-vs-tomorrow, 02-alerts and 04-quiet-hours plus taps on the Look
+ * chips and on Region & units; the app wrote every byte.
  *
  * If this fails, an upgrade would lose or rewrite someone's settings. Don't
  * re-capture the fixtures to make it pass: they are the old app's output, and
@@ -208,6 +223,43 @@ class PreferencesCompatibilityTest {
         )
     }
 
+    /** The look and the region, which only the 0.5.2 fixture holds. */
+    @Test
+    fun `the look and the region read what 0_5_2 wrote`(
+        @TempDir dir: File,
+    ) = runTest {
+        val file = File(dir, "settings.preferences_pb").apply { writeBytes(bytes("0.5.2-look-region-alert")) }
+        val store = PreferenceDataStoreFactory.createWithPath(produceFile = { file.toOkioPath() })
+
+        val look = ThemeConfigRepository(store).config.first()
+        val region = RegionRepository(store, NoSignals).settings.first()
+        val glance = ViewConfigRepository(store).config.first()
+        val rules = AlertRulesRepository(store).rules.first()
+        assertAll(
+            { assertEquals(ThemeConfig(ThemeMood.DARK, AccentChoice.SAGE, TypeChoice.SERIF), look, "the look") },
+            {
+                assertEquals(
+                    RegionSettings(manualRegion = "GB", temperature = TemperatureUnit.CELSIUS),
+                    region,
+                    "the region and the pinned unit",
+                )
+            },
+            { assertTrue(glance.visible.any { it.module.key == "vs_tomorrow" }, "Vs. tomorrow on the glance") },
+            { assertTrue(rules.single().enabled, "the alert rule, still on") },
+        )
+    }
+
+    /** The phone says nothing about where it is: only what is stored is read. */
+    private object NoSignals : RegionSignals {
+        override fun phoneNetwork(): String? = null
+
+        override suspend fun phoneLocation(): String? = null
+
+        override suspend fun countryOf(place: WeatherLocation): String? = null
+
+        override fun deviceSettings(): String? = null
+    }
+
     @Test
     fun `a shipped saved place opens through the shared repository`(
         @TempDir dir: File,
@@ -238,6 +290,7 @@ class PreferencesCompatibilityTest {
                 "01-customize", "02-alerts", "04-quiet-hours", "05-safety-alerts", "08-places",
                 "0.4.1-01-customize", "0.4.1-02-alerts", "0.4.1-02-alert-rule", "0.4.1-08-places",
                 "0.5.1-upgrade-check",
+                "0.5.2-look-region-alert",
             )
 
         @JvmStatic
@@ -263,10 +316,7 @@ class PreferencesCompatibilityTest {
          * Coded keys no fixture holds yet, so their codecs are checked only
          * by their own tests:
          *  - customize_profiles: first written by 0.5.3.
-         *  - theme_config, region_settings: no flow that left a fixture
-         *    changed the look or chose a region. The next fixture captured
-         *    should do both (just-my-weather-lvmj).
          */
-        val NOT_IN_ANY_FIXTURE = setOf("customize_profiles", "theme_config", "region_settings")
+        val NOT_IN_ANY_FIXTURE = setOf("customize_profiles")
     }
 }
