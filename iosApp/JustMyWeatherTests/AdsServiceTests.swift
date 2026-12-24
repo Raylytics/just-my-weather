@@ -271,6 +271,47 @@ final class AdsServiceTests: XCTestCase {
         XCTAssertEqual(told, 1)
     }
 
+    /// Refused on the EEA form on an earlier launch, and now where Google
+    /// says no form applies: the refusal is still stored, and nothing may
+    /// ask after it. [status] is UMP's: 2 nothing required, 3 obtained.
+    private func aRefusalStoredFromAnotherRegionIsNotFollowedByTheQuestion(status: Int) {
+        let service = makeService()
+        gather(service)
+        consent.status = status
+        consent.canRequestAds = true
+        consent.stored = StoredConsent(gdprApplies: 0, purposeConsents: "00000000000", vendorConsents: "0000")
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+
+        XCTAssertEqual(
+            recorder.events,
+            ["consent request", "form step", "sdk start"],
+            "5.1.1(iv): no prompt after a stored no; ads still run"
+        )
+        XCTAssertEqual(told, 1)
+    }
+
+    func testARefusalStoredFromAnotherRegionIsNotFollowedByTheQuestion() {
+        aRefusalStoredFromAnotherRegionIsNotFollowedByTheQuestion(status: 2)
+    }
+
+    func testARefusalStoredFromAnotherRegionIsNotFollowedByTheQuestionWhenTheStatusReadsObtained() {
+        aRefusalStoredFromAnotherRegionIsNotFollowedByTheQuestion(status: 3)
+    }
+
+    /// The same move by someone who consented on the form: still asked.
+    func testConsentStoredFromAnotherRegionLeavesTheQuestionOpen() {
+        let service = makeService()
+        gather(service)
+        consent.status = 2
+        consent.canRequestAds = true
+        consent.stored = StoredConsent(gdprApplies: 0, purposeConsents: "11111111111", vendorConsents: "0101")
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+
+        XCTAssertEqual(recorder.events, ["consent request", "form step", "tracking prompt"])
+    }
+
     func testWhenGoogleAskedTheQuestionItselfTheAppDoesNotAskAgain() {
         // An IDFA explainer published in AdMob: UMP shows it and Apple's
         // prompt inside the form step, so the answer is there when it ends.

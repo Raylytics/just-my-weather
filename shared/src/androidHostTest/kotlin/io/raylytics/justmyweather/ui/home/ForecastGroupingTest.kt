@@ -355,6 +355,19 @@ class ForecastGroupingTest {
     }
 
     @Test
+    fun `a tile's detail opens from the forecast's own hour, not the reading lent to the tile`() {
+        val shown = hourlyStrip(stripHours, currentTemperatureF = 43.0, now = Instant.parse("2026-12-01T15:56:00Z"))
+        // The first tile shows the measured 43; the forecast for 9 says 41.
+        val forecast = forecastHour(shown.first(), stripHours)
+        assertEquals(41.0, forecast.temperatureF)
+        assertEquals(shown.first().startTime, forecast.startTime)
+        // A tile the strip left alone is its own forecast, and so is any
+        // tile when there is no list to look in.
+        assertEquals(shown.last(), forecastHour(shown.last(), stripHours))
+        assertEquals(shown.first(), forecastHour(shown.first(), hours = null))
+    }
+
+    @Test
     fun `nothing is overwritten with no measurement, or when it already agrees`() {
         val now = Instant.parse("2026-12-01T15:56:00Z")
         // No measurement to prefer (the hero is itself a forecast): untouched.

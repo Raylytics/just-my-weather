@@ -2,6 +2,7 @@ package io.raylytics.justmyweather.data.gadgetbridge
 
 import io.raylytics.justmyweather.data.WeatherLocation
 import io.raylytics.justmyweather.data.WeatherSnapshot
+import io.raylytics.justmyweather.data.nws.NwsHttpException
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -127,6 +128,22 @@ class GadgetbridgeExporterTest {
         assertEquals(GadgetbridgeExporter.Outcome.RETRY, offline.sync())
         val broken = exporter(calls, loadReading = { throw IllegalStateException("bad json") })
         assertEquals(GadgetbridgeExporter.Outcome.DONE, broken.sync())
+        assertTrue(calls.sent.isEmpty())
+    }
+
+    @Test
+    fun `a server error from NWS asks for a retry, a refused request does not`() = runTest {
+        val calls = Calls()
+        // NWS's own trouble passes, as a dropped connection does. Waiting a
+        // whole period for it can outlast the two hours a watch keeps its
+        // weather.
+        val down = exporter(calls, loadReading = { throw NwsHttpException(500, "/points/38.25,-85.76", "") })
+        assertEquals(GadgetbridgeExporter.Outcome.RETRY, down.sync())
+        val busy = exporter(calls, loadReading = { throw NwsHttpException(429, "/points/38.25,-85.76", "") })
+        assertEquals(GadgetbridgeExporter.Outcome.RETRY, busy.sync())
+        // A request NWS will not serve is the same request next minute.
+        val refused = exporter(calls, loadReading = { throw NwsHttpException(400, "/points/0,0", "") })
+        assertEquals(GadgetbridgeExporter.Outcome.DONE, refused.sync())
         assertTrue(calls.sent.isEmpty())
     }
 

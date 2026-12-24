@@ -26,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every commit, for the gitleaks step at the end of this job.
+          fetch-depth: 0
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
@@ -48,6 +51,12 @@ jobs:
           key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: pre-commit
         run: uvx pre-commit run --all-files --show-diff-on-failure
+      # The gitleaks hook in the run above reads staged changes, and a CI
+      # checkout has none, so it passed whatever the commits held. This one
+      # reads every commit: a secret from a clone without hooks, the web
+      # editor or a fork's pull request fails here.
+      - name: gitleaks over every commit
+        run: uvx pre-commit run --hook-stage manual gitleaks-history --all-files
 
   test:
     runs-on: ubuntu-latest

@@ -30,10 +30,14 @@ data class AlertOutcome(
  * [FireLimit] reached) is treated the same way — it should already be off,
  * since reaching the limit switches it off, but the guard holds either way.
  *
- * A snoozed rule is skipped the same way until its snooze runs out. Dropping
+ * A snoozed rule is skipped the same way until its snooze runs out. Being
  * out of the firing set is what makes a snooze a reminder: if the condition
  * still holds when the snooze ends, the rule enters fired again and notifies,
- * the way "1 hour" should behave.
+ * the way "1 hour" should behave. The snooze itself takes the rule out of
+ * the set (AlertRulesRepository.update's leaveFiring), as does switching a
+ * rule off or on, because no check may run before the snooze ends or while
+ * the rule is off: a three-hour cadence, an iPhone, or no enabled rule left
+ * to keep the worker scheduled.
  *
  * A rule that fires for the last time its limit allows comes back disabled in
  * [AlertOutcome.rules] and is left out of the firing set, exactly as if the
