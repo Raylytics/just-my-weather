@@ -78,6 +78,9 @@ class AlertTransitionsTest {
 
     @Test
     fun `once a snooze has run out a rule still in its condition notifies again`() {
+        // Not in the firing set: the snooze took it out (AlertSnoozer), so
+        // this holds whether or not a check ran while it lasted. AlertCheckTest
+        // plays the whole sequence.
         val expired = cold.copy(snoozedUntil = Instant.parse("2026-06-24T18:00:00Z")) // ends exactly now
         val outcome = AlertTransitions.compute(listOf(expired), context(temp = 35.0), previouslyFiring = emptySet())
         assertEquals(listOf("cold"), outcome.toNotify.map { it.rule.id })

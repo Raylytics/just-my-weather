@@ -55,6 +55,20 @@ class AlertSettingsTest {
     }
 
     @Test
+    fun `a quiet hour off the clock falls back to the default`() {
+        // The app's own picker cannot store one; a corrupt or foreign blob
+        // can, and "Until tomorrow morning" builds a time of day from the end.
+        val decoded =
+            AlertSettingsCodec.decode("""{"quietHoursEnabled":true,"quietStartHour":-1,"quietEndHour":24}""")
+        assertEquals(AlertSettings.DEFAULT.quietStartHour, decoded.quietStartHour)
+        assertEquals(AlertSettings.DEFAULT.quietEndHour, decoded.quietEndHour)
+        assertTrue(decoded.quietHoursEnabled, "the neighbouring setting is kept")
+        // Both ends of the clock are real hours and stay as stored.
+        val edges = AlertSettingsCodec.decode("""{"quietStartHour":23,"quietEndHour":0}""")
+        assertEquals(23 to 0, edges.quietStartHour to edges.quietEndHour)
+    }
+
+    @Test
     fun `poll label reads as minutes under an hour and hours at or above`() {
         assertEquals("30m", AlertSettings.pollLabel(30))
         assertEquals("1h", AlertSettings.pollLabel(60))

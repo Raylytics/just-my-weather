@@ -130,6 +130,29 @@ final class AdsRulesTests: XCTestCase {
         XCTAssertFalse(mayAsk(consent: .noForm, usOptedOut: true))
     }
 
+    /// Refused on the EEA form, then opened where no form applies: UMP says
+    /// nothing is required and leaves the refusal stored (seen 2026-12-18).
+    /// The prompt after that would be one that follows a no (5.1.1(iv)).
+    func testARefusalStoredElsewhereClosesTheQuestionWhereNoFormApplies() {
+        XCTAssertFalse(mayAsk(consent: .noForm, purposeConsents: noPurposes), "Do not consent")
+        XCTAssertFalse(mayAsk(consent: .noForm, purposeConsents: "10000000000"), "a partial choice: purpose 1 only")
+        XCTAssertFalse(mayAsk(consent: .noForm, purposeConsents: allPurposes, vendorConsents: "0000"), "every vendor refused")
+    }
+
+    func testAYesStoredElsewhereLeavesTheQuestionOpenWhereNoFormApplies() {
+        XCTAssertTrue(mayAsk(consent: .noForm, purposeConsents: allPurposes, vendorConsents: "0101"))
+        XCTAssertTrue(mayAsk(consent: .noForm, purposeConsents: allPurposes), "vendor consents not written")
+        XCTAssertFalse(mayAsk(consent: .noForm, purposeConsents: allPurposes, usOptedOut: true), "a US opt-out still closes it")
+    }
+
+    /// Everyone who never saw a form: asked, as before. An empty string is
+    /// no answer either (App Review rejected 0.5.0 (6) for a build in which
+    /// it could not find the prompt).
+    func testNothingStoredLeavesTheQuestionOpenWhereNoFormApplies() {
+        XCTAssertTrue(mayAsk(consent: .noForm, purposeConsents: nil))
+        XCTAssertTrue(mayAsk(consent: .noForm, purposeConsents: ""))
+    }
+
     func testUnderTheTcfItsFormDecidesNotAnOldUsOptOut() {
         XCTAssertTrue(mayAsk(consent: .formAnswered, purposeConsents: allPurposes, usOptedOut: true))
     }
