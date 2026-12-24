@@ -91,25 +91,28 @@ class AlertCheck(
             } else {
                 WeatherContext(snapshot, now, forecast, zone)
             }
-        val outcome = AlertTransitions.compute(rules, context, repository.firingIds())
         // Quiet hours hush the delivery (silent channel), they don't drop alerts.
         val silent = settings.isQuietAt(now.toLocalDateTime(zone).hour)
-        outcome.toNotify.forEach { notifications.notify(it.rule, it.decision, silent) }
-        repository.setFiringIds(outcome.nowFiring)
-        // Fire counts moved on, and a rule that just reached its limit is now
-        // off. Applied as per-rule deltas inside one atomic update, never as a
-        // write-back of the list read before the fetch: that read is seconds
-        // stale by now, and saving it wholesale would resurrect a rule the user
-        // deleted meanwhile or drop one they added. A rule the user removed or
-        // switched off during the fetch is left alone. A rule switching itself
-        // off is not re-synced with WorkManager from in here (cancelling the
-        // periodic work from inside its own run is not worth the subtlety); the
-        // next launch or edit re-syncs, and until then a poll with nothing
-        // enabled returns at the top of run().
-        val fired = outcome.toNotify.map { it.rule.id }.toSet()
-        if (fired.isNotEmpty()) {
-            repository.update { current ->
-                current.map { if (it.id in fired && it.enabled && !it.isSpent) it.afterFiring() else it }
+        // Decided from the rules as they are now, not the list read at the
+        // top: that read is seconds stale after the fetch, and the user may
+        // have snoozed, switched off, deleted or added a rule meanwhile (a
+        // snooze button starts the process, and the process starts a check,
+        // so "meanwhile" is the usual case there). The decision and its
+        // saving are one edit: the firing set, the fire counts, and a rule
+        // that just reached its limit switching itself off. That rule is not
+        // re-synced with WorkManager from in here (cancelling the periodic
+        // work from inside its own run is not worth the subtlety); the next
+        // launch or edit re-syncs, and until then a poll with nothing enabled
+        // returns at the top of run().
+        //
+        // The notifications are posted from inside the edit, before it is
+        // saved, on purpose. A check stopped between the two then says a
+        // thing twice at worst. Saved first, a rule would be on record as
+        // told when nothing was posted, and one limited to once would switch
+        // itself off unheard.
+        repository.transition { current, firing ->
+            AlertTransitions.compute(current, context, firing).also { decided ->
+                decided.toNotify.forEach { notifications.notify(it.rule, it.decision, silent) }
             }
         }
         if (settings.safetyNotifications) notifySafetyAlerts()
