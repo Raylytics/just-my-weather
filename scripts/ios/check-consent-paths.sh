@@ -21,11 +21,13 @@
 # AdMob app id in iosApp/Config/AdMob.xcconfig (the consent forms belong to
 # the app id), and Maestro. Any network will do: each path picks its region
 # with Google's debug geography (`-JMWConsentGeography`, a Debug build only,
-# GoogleConsentPlatform.debugSettings), so no VPN is needed. The last two
-# steps use that switch's `unreachable` (every request of the launch fails
+# GoogleConsentPlatform.debugSettings), so no VPN is needed. Steps 10 and
+# 11 use that switch's `unreachable` (every request of the launch fails
 # without being sent) and `unreachable-us` (only the first does) to walk a
-# launch with Google out of reach, and its recovery. The first step prints
-# what this network gets with no geography set, for the record.
+# launch with Google out of reach, and its recovery. Step 12 changes the
+# geography between two launches of one install: a refusal given on the EEA
+# form, then a launch where no form applies. The first step prints what
+# this network gets with no geography set, for the record.
 #
 # Each path is a fresh install: the app is uninstalled and its privacy
 # answers reset, so nothing carries from one to the next. Run it before
@@ -261,6 +263,17 @@ fresh_install unreachable-us; flow to-consent; return_to_front
 flow answer-tracking "ANSWER=Ask App Not to Track"; judge_asked_once
 expect "the first request failed" "consent: request failed" 1
 expect "Google was asked again, once" "consent: no answer yet on this launch; asking again" 1
+
+# The refusal must outlive the region it was given in. The second check is
+# the premise the rule stands on (AdsRules.mayAskToTrack): Google says no
+# form applies here and still holds the refusal. If Google ever clears it
+# on such a launch, this step fails by name and the rule needs a marker of
+# its own.
+echo "== 12. EEA form refused, then the same install where no form applies"
+fresh_install eea; flow eea-refuse; app_log; expect_refused
+relaunch us; flow relaunched-quiet; judge_not_asked
+expect "no form applied on this launch" "consent: updated\. status=[23] .*gdprApplies=0 " 1
+expect "and the refusal was still stored" "consent: updated\. .*purposes=0+ " 1
 
 clear_alerts
 xcrun simctl terminate "$UDID" "$APP_ID" >/dev/null 2>&1 || true
