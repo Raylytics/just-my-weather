@@ -72,6 +72,11 @@ object ObservationFill {
         // gauge or clear hour says nothing about rain this one's description
         // reports.
         val sky = if (primary.conditions != null) primary else usable.firstOrNull { it.conditions != null }
+        // A wind's speed and direction are one measurement. A direction
+        // borrowed for this station's own speed would point a wind it did
+        // not report: a variable wind has a speed and no direction, a calm
+        // one has neither. So both come from the station that has the speed.
+        val wind = if (primary.windMph != null) primary else usable.firstOrNull { it.windMph != null }
         val filled =
             primary.copy(
                 temperatureF = warmth?.temperatureF,
@@ -81,8 +86,8 @@ object ObservationFill {
                 pressureInHg = primary.pressureInHg ?: first { it.pressureInHg },
                 relativeHumidityPercent = primary.relativeHumidityPercent ?: first { it.relativeHumidityPercent },
                 dewpointF = primary.dewpointF ?: first { it.dewpointF },
-                windMph = primary.windMph ?: first { it.windMph },
-                windDirectionDegrees = primary.windDirectionDegrees ?: first { it.windDirectionDegrees },
+                windMph = wind?.windMph,
+                windDirectionDegrees = wind?.windDirectionDegrees,
                 // Rain, measured or inferred, comes from the same station as
                 // the sky it sits beside, never a third one's gauge.
                 precipitationIn = primary.precipitationIn ?: sky?.precipitationIn,
