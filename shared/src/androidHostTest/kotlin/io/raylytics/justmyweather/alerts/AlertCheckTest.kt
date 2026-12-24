@@ -177,6 +177,40 @@ class AlertCheckTest {
             assertEquals(listOf(warm), rules.rules.first())
         }
 
+    @Test
+    fun `a server error from NWS asks for a retry, as a dropped connection does`() =
+        runTest {
+            // Every request answered 500: NWS's own trouble, which passes.
+            val down =
+                object : HttpTransport {
+                    override suspend fun get(url: String, headers: Map<String, String>) = HttpResult(500, "", null)
+                }
+            val store =
+                PreferenceDataStoreFactory.createWithPath(
+                    produceFile = { File(dir, "server-error.preferences_pb").toOkioPath() },
+                )
+            val rules = AlertRulesRepository(store)
+            val at = Instant.parse("2026-06-24T15:00:00Z")
+            val posted = Posted()
+            val check =
+                AlertCheck(
+                    rules,
+                    AlertSettingsRepository(store),
+                    LocationResolver(NoFix, DataStoreLastLocationStore(store), chosenPlace = {
+                        null
+                    }, fallback = { brooklyn }),
+                    WeatherRepository(NwsClient(transport = down), clock = { at }),
+                    RegionRepository(store, Us),
+                    posted,
+                    clock = { at },
+                    zone = { TimeZone.UTC },
+                )
+            rules.save(listOf(warm))
+
+            assertEquals(AlertCheck.Outcome.RETRY, check.run(), "an hour's wait for the next period is too long")
+            assertTrue(posted.rules.isEmpty())
+        }
+
     private companion object {
         const val POINTS =
             """{"properties":{"gridId":"OKX","gridX":33,"gridY":35,
