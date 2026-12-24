@@ -8,12 +8,14 @@ import io.raylytics.justmyweather.data.ProfilesState
 import io.raylytics.justmyweather.data.ThemeConfigRepository
 import io.raylytics.justmyweather.data.ViewConfigRepository
 import io.raylytics.justmyweather.view.AccentChoice
+import io.raylytics.justmyweather.view.Density
 import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ThemeConfig
 import io.raylytics.justmyweather.view.ThemeConfigCodec
 import io.raylytics.justmyweather.view.ThemeMood
 import io.raylytics.justmyweather.view.ViewConfig
 import io.raylytics.justmyweather.view.ViewConfigCodec
+import io.raylytics.justmyweather.view.WeatherField
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -171,6 +173,17 @@ class ProfilesTest {
                 """,{"id":"e","name":"Empty","view":{}},{"id":"f","name":"Wrong type","view":{"items":"x"}},""" +
                 """{"id":"g","name":"Unknown modules","view":{"items":[{"key":"radar","visible":true}]}}]"""
         assertEquals(listOf(profile("a", "Calm")), ProfilesCodec.decode(raw))
+    }
+
+    @Test
+    fun `a profile with one unreadable module entry is kept, less that entry`() {
+        val raw =
+            """[{"id":"h","name":"Mostly fine","view":{"density":"compact","items":[""" +
+                """{"key":"wind","visible":true},{"key":"humidity"}]}}]"""
+        val kept = ProfilesCodec.decode(raw).single()
+        assertEquals("Mostly fine", kept.name)
+        assertEquals(Density.COMPACT, kept.view.density)
+        assertEquals(ModuleKey.Reading(WeatherField.WIND), kept.view.items.first().module)
     }
 
     @Test

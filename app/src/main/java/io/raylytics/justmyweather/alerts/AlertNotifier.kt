@@ -3,7 +3,9 @@ package io.raylytics.justmyweather.alerts
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.net.Uri
@@ -11,6 +13,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import io.raylytics.justmyweather.MainActivity
 import io.raylytics.justmyweather.R
 import io.raylytics.justmyweather.data.nws.ActiveAlert
 
@@ -29,7 +32,8 @@ import io.raylytics.justmyweather.data.nws.ActiveAlert
  *
  * A rule's notification
  * carries the two snooze buttons ([SnoozeChoice], handled by
- * AlertSnoozeReceiver) unless this firing is its last. Honest about permissions:
+ * AlertSnoozeReceiver) unless this firing is its last. A tap on either kind
+ * of notification opens the app ([openApp]). Honest about permissions:
  * if the user hasn't granted POST_NOTIFICATIONS (Android 13+), we simply don't
  * post — the worker still updates firing state, so nothing is lost or
  * double-fired.
@@ -96,6 +100,7 @@ class AlertNotifier(
                 .setContentTitle("${rule.subject.label} alert")
                 .setContentText(decision.reason)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setContentIntent(openApp())
                 .setAutoCancel(true)
         // Android 7 has no channels, so there the sound goes on the
         // notification itself: the bundled file, or the phone's own sound.
@@ -144,11 +149,31 @@ class AlertNotifier(
                 // O+, where the channel governs instead.
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+                .setContentIntent(openApp())
                 .setAutoCancel(true)
                 .build()
         // Stable id per alert so an update replaces rather than stacks.
         post(alert.id.hashCode(), notification)
     }
+
+    /**
+     * What a tap on a notification does: bring the app forward, the way its
+     * launcher icon does (the same intent, so an app that is already open
+     * comes back where it was). iOS opens the app on a tap by itself. Android
+     * does nothing at all without a content intent, and auto-cancel only
+     * clears a notification that has one, so until this existed a tapped
+     * alert stayed in the shade and nothing opened.
+     */
+    private fun openApp(): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java)
+                .setAction(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     /**
      * Callers check [hasPermission] first, but the user can revoke

@@ -52,6 +52,17 @@ interface AdsBridge {
      * settled. */
     fun gather(host: UIViewController, done: () -> Unit)
 
+    /**
+     * The user owns Remove Ads, as of now: a purchase, a restore, or the
+     * store's answer for a reinstalled owner that came after [gather] had
+     * started. For the rest of this run nothing more is asked (no consent
+     * request tried again, no consent form, no tracking prompt) and the ad
+     * SDK does not start if it has not. What has already happened stays as
+     * it is: a form on screen is the user's to close, and nothing follows
+     * it. Safe to call more than once, and before [gather].
+     */
+    fun adsRemoved()
+
     fun canRequestAds(): Boolean
 
     fun privacyOptionsRequired(): Boolean
