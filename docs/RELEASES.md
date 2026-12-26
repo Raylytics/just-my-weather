@@ -11,7 +11,12 @@ Per-version log of what shipped where. Two audiences:
   green, a fixture from the previous production build if this release
   changes persisted state, and the upgrade check on the emulator before a
   production promote (CLAUDE.md "User settings must survive every update").
-  Say in the entry that it was done.
+  The upgrade check is one command on your own emulator,
+  `scripts/android/upgrade-check.sh <tag in production> <emulator-serial>`
+  (for example `v0.5.2 emulator-5554`): it installs that version, gives it
+  settings, installs this checkout over it, and passes only when every
+  setting is still on screen and byte-identical on disk. Say in the entry
+  that it was done, and on which commit.
 - **In-app "What's new"** (since 0.4.1) is the sheet an updating user sees
   once over the glance: `whatsnew/ReleaseNotes.kt` plus its strings. Decide
   per version whether it gets one; most patch releases should not. Write it

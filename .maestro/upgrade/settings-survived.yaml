@@ -1,0 +1,48 @@
+# Not part of the suite: scripts/android/upgrade-check.sh runs this on the
+# NEW build, installed over the old one that write-settings.yaml drove. No
+# clearState: the point is what the update left. Each setting written there
+# must still show here. The script compares the stored bytes as well; this
+# is the half a user would see.
+appId: io.raylytics.justmyweather
+---
+- launchApp
+# An update may bring its own sheets on the first launch: the consent notice
+# (the old build is made without ad ids, so the new one asks for the first
+# time), then What's new when the new version has notes. The sheet covers
+# the glance, so it is closed before anything is looked for.
+- runFlow: ../subflows/consent.yaml
+- extendedWaitUntil:
+    visible: "What's new|Customize Modules"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "What's new"
+    commands:
+      - tapOn: "Got it"
+- extendedWaitUntil:
+    visible: "Customize Modules"
+    timeout: 60000
+- assertVisible: "Vs. tomorrow"
+- tapOn: "Alerts"
+- extendedWaitUntil:
+    visible: "Add an alert"
+    timeout: 10000
+- assertVisible: "Temperature below .*"
+- scrollUntilVisible:
+    element:
+      id: "quietWindow"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Deliver silently 23:00–06:00"
+- scrollUntilVisible:
+    element:
+      text: "Done"
+    direction: UP
+- tapOn: "Done"
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "Region & units"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "United Kingdom.*"
