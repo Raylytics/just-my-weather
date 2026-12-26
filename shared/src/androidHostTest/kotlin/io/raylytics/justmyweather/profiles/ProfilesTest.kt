@@ -3,6 +3,7 @@ package io.raylytics.justmyweather.profiles
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import io.raylytics.justmyweather.data.ProfilesRepository
 import io.raylytics.justmyweather.data.ProfilesState
 import io.raylytics.justmyweather.data.ThemeConfigRepository
@@ -20,7 +21,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -244,6 +247,32 @@ class ProfilesTest {
         assertEquals(CustomizeProfiles.MAX, ProfilesCodec.decode(ProfilesCodec.encode(many)).size)
     }
 
+    @Test
+    fun `a list written entry by entry is the list written whole`() {
+        // One stored format, whichever way it was written: update is what
+        // the repository uses, encode what a fresh list is.
+        val list = listOf(profile("a", "Calm"), profile("b", "Sunny dark", sunny, dark))
+        val whole = ProfilesCodec.encode(list)
+        assertEquals(whole, ProfilesCodec.update(null, list))
+        assertEquals(whole, ProfilesCodec.update(ProfilesCodec.encode(list.take(1)), list))
+        assertEquals(whole, ProfilesCodec.update(whole, list, fresh = setOf("a", "b")))
+        assertEquals(null, ProfilesCodec.update(whole, emptyList()))
+    }
+
+    @Test
+    fun `a write keeps the profiles past the most a list shows`() {
+        // Not shown is not erased, here too: delete one that is shown and
+        // the next one stored takes its place.
+        val many = (1..CustomizeProfiles.MAX + 3).map { profile("id$it", "P$it") }
+        val raw = ProfilesCodec.encode(many)
+        val (renamed, _) = CustomizeProfiles.rename(ProfilesCodec.decode(raw), "id1", "First")
+        val written = ProfilesCodec.update(raw, renamed)
+        assertEquals(many.size, Json.parseToJsonElement(written!!).jsonArray.size)
+        assertEquals("First", ProfilesCodec.decode(written).first().name)
+        val oneFewer = ProfilesCodec.update(written, ProfilesCodec.decode(written).drop(1))
+        assertEquals("P${CustomizeProfiles.MAX + 1}", ProfilesCodec.decode(oneFewer).last().name)
+    }
+
     // ── The repository ───────────────────────────────────────────────────
 
     private class Stores(
@@ -356,5 +385,98 @@ class ProfilesTest {
             val s = stores()
             assertEquals(SaveResult.BLANK_NAME, s.profiles.saveCurrentAs("  "))
             assertTrue(s.store.data.first().asMap().isEmpty())
+        }
+
+    // ── What a write leaves as it was stored ─────────────────────────────
+
+    /** [profile] as a build from before the catalog's newest module stored
+     * it: the same entry, without that module. */
+    private fun storedByAnOlderBuild(profile: CustomizeProfile): JsonObject {
+        val newest = ViewConfig.DEFAULT.items.last().module
+        val entry = Json.parseToJsonElement(ProfilesCodec.encode(listOf(profile))).jsonArray.single().jsonObject
+        val view = entry.getValue("view").jsonObject
+        val items = view.getValue("items").jsonArray
+        val olderItems = JsonArray(items.filterNot { it.jsonObject["key"]?.jsonPrimitive?.content == newest.key })
+        return JsonObject(entry + ("view" to JsonObject(view + ("items" to olderItems))))
+    }
+
+    private suspend fun Stores.put(entries: List<JsonElement>) {
+        store.edit { it[ProfilesRepository.KEY] = JsonArray(entries).toString() }
+    }
+
+    private suspend fun Stores.stored(): String? = store.data.first()[ProfilesRepository.KEY]
+
+    @Test
+    fun `an entry this build cannot read is still stored after every kind of write`() =
+        runTest {
+            // Not shown, since its layout cannot be read; not erased either. A
+            // later build may read it, and it is the user's.
+            val s = stores()
+            val unread = Json.parseToJsonElement("""{"id":"x","name":"From elsewhere","view":{"items":"x"}}""")
+            val calm = ProfilesCodec.encode(listOf(profile("a", "Calm")))
+            val calmEntry = Json.parseToJsonElement(calm).jsonArray.single()
+            s.put(listOf(unread, calmEntry))
+            assertEquals(listOf("Calm"), s.profiles.state.first().profiles.map { it.name })
+
+            assertEquals(SaveResult.SAVED, s.profiles.saveCurrentAs("Second"))
+            assertEquals(RenameResult.RENAMED, s.profiles.rename("a", "Quiet"))
+            assertTrue(s.profiles.use("a"))
+            s.profiles.delete("p1")
+            assertEquals(listOf("Quiet"), s.profiles.state.first().profiles.map { it.name })
+            assertEquals(unread, Json.parseToJsonElement(s.stored()!!).jsonArray.first())
+
+            // Also when the last profile it can read goes: the key stays, for
+            // the one it cannot.
+            s.profiles.delete("a")
+            assertEquals(JsonArray(listOf(unread)).toString(), s.stored())
+            assertEquals(ProfilesState(), s.profiles.state.first())
+        }
+
+    @Test
+    fun `using a profile an older build stored writes its copy as it writes the live setup`() =
+        runTest {
+            // Left as the older build wrote it, the copy and the live layout
+            // would be from two builds, and could gain a later module in two
+            // different places: the profile would stop reading as showing.
+            val s = stores()
+            s.put(listOf(storedByAnOlderBuild(profile("a", "Sunny dark", sunny, dark))))
+            assertTrue(s.profiles.use("a"))
+            val prefs = s.store.data.first()
+            val copy = Json.parseToJsonElement(s.stored()!!).jsonArray.single().jsonObject
+            assertEquals(Json.parseToJsonElement(prefs[ViewConfigRepository.KEY]!!), copy["view"])
+            assertEquals(Json.parseToJsonElement(prefs[ThemeConfigRepository.KEY]!!), copy["theme"])
+            assertEquals(setOf("a"), s.profiles.state.first().showingIds)
+        }
+
+    @Test
+    fun `renaming or deleting a profile changes nothing else that is stored`() =
+        runTest {
+            // The other profiles stay as whichever build wrote them, and so
+            // does the renamed one's layout and anything in its entry this
+            // build does not know.
+            val s = stores()
+            val older = storedByAnOlderBuild(profile("a", "Sunny dark", sunny, dark))
+            val tagged = JsonObject(storedByAnOlderBuild(profile("b", "Calm")) + ("pinned" to JsonPrimitive(true)))
+            val third = storedByAnOlderBuild(profile("c", "Third"))
+            s.put(listOf(older, tagged, third))
+
+            assertEquals(RenameResult.RENAMED, s.profiles.rename("b", "Quiet"))
+            s.profiles.delete("c")
+            val renamed = JsonObject(tagged + ("name" to JsonPrimitive("Quiet")))
+            assertEquals(JsonArray(listOf(older, renamed)).toString(), s.stored())
+        }
+
+    @Test
+    fun `deleting a profile removes a hidden repeat of its id too`() =
+        runTest {
+            // Or the repeat would take its place in the list the moment the
+            // first was deleted.
+            val s = stores()
+            val twice = ProfilesCodec.encode(listOf(profile("a", "Calm"), profile("a", "Copy", sunny, dark)))
+            val other = ProfilesCodec.encode(listOf(profile("b", "Other")))
+            s.put(Json.parseToJsonElement(twice).jsonArray + Json.parseToJsonElement(other).jsonArray)
+            s.profiles.delete("a")
+            assertEquals(listOf("Other"), s.profiles.state.first().profiles.map { it.name })
+            assertEquals(1, Json.parseToJsonElement(s.stored()!!).jsonArray.size)
         }
 }

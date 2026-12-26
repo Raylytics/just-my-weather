@@ -35,6 +35,10 @@ data class ProfilesState(
  * as they are on disk at that instant. Using a profile writes the live
  * view_config and theme_config together, so the glance never draws one
  * profile's modules in another's look.
+ *
+ * A change rewrites only the profile it is about (ProfilesCodec.update).
+ * The others stay as stored, an entry this build cannot read included: it
+ * is not shown, and it is not erased by the next save either.
  */
 class ProfilesRepository(
     private val dataStore: DataStore<Preferences>,
@@ -73,7 +77,8 @@ class ProfilesRepository(
             val (next, outcome) = CustomizeProfiles.saveAs(ProfilesCodec.decode(prefs[KEY]), name, view, theme, newId)
             result = outcome
             if (outcome == SaveResult.SAVED || outcome == SaveResult.REPLACED) {
-                prefs[KEY] = ProfilesCodec.encode(next)
+                val saved = setOfNotNull(CustomizeProfiles.named(next, name)?.id)
+                ProfilesCodec.update(prefs[KEY], next, fresh = saved)?.let { prefs[KEY] = it }
                 prefs[ViewConfigRepository.KEY] = ViewConfigCodec.encode(view)
                 prefs[ThemeConfigRepository.KEY] = ThemeConfigCodec.encode(theme)
             }
@@ -81,11 +86,20 @@ class ProfilesRepository(
         return result
     }
 
-    /** Make profile [id] the setup showing now. False if it is gone. */
+    /**
+     * Make profile [id] the setup showing now. False if it is gone.
+     *
+     * Its stored copy is written again in the same edit, as this build
+     * encodes it, for the reason [saveCurrentAs] gives: a copy left as an
+     * older build stored it and a live setup written by this one would be
+     * two encodings of one setup, free to drift apart on a later update.
+     */
     suspend fun use(id: String): Boolean {
         var found = false
         dataStore.edit { prefs ->
-            val profile = ProfilesCodec.decode(prefs[KEY]).firstOrNull { it.id == id } ?: return@edit
+            val profiles = ProfilesCodec.decode(prefs[KEY])
+            val profile = profiles.firstOrNull { it.id == id } ?: return@edit
+            ProfilesCodec.update(prefs[KEY], profiles, fresh = setOf(id))?.let { prefs[KEY] = it }
             prefs[ViewConfigRepository.KEY] = ViewConfigCodec.encode(profile.view)
             prefs[ThemeConfigRepository.KEY] = ThemeConfigCodec.encode(profile.theme)
             found = true
@@ -101,7 +115,7 @@ class ProfilesRepository(
         dataStore.edit { prefs ->
             val (next, outcome) = CustomizeProfiles.rename(ProfilesCodec.decode(prefs[KEY]), id, name)
             result = outcome
-            if (outcome == RenameResult.RENAMED) prefs[KEY] = ProfilesCodec.encode(next)
+            if (outcome == RenameResult.RENAMED) ProfilesCodec.update(prefs[KEY], next)?.let { prefs[KEY] = it }
         }
         return result
     }
@@ -111,9 +125,10 @@ class ProfilesRepository(
         dataStore.edit { prefs ->
             val profiles = ProfilesCodec.decode(prefs[KEY])
             if (profiles.none { it.id == id }) return@edit
-            val rest = profiles.filterNot { it.id == id }
-            // The last one gone leaves the key absent, as on a fresh install.
-            if (rest.isEmpty()) prefs.remove(KEY) else prefs[KEY] = ProfilesCodec.encode(rest)
+            val rest = ProfilesCodec.update(prefs[KEY], profiles.filterNot { it.id == id })
+            // Nothing left to store leaves the key absent, as on a fresh
+            // install. An entry this build cannot read is something left.
+            if (rest == null) prefs.remove(KEY) else prefs[KEY] = rest
         }
     }
 
