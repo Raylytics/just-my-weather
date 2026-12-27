@@ -17,7 +17,7 @@ import io.raylytics.justmyweather.alerts.AlertSubject
 import io.raylytics.justmyweather.alerts.Comparison
 import io.raylytics.justmyweather.view.WeatherField
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Clock
@@ -80,7 +80,12 @@ class SnoozedRuleResumeTest {
             ?.invoke(layouts)
         val resume = layouts.single()
         assertEquals("lines Resume is drawn on", 1, resume.lineCount)
-        assertFalse("Resume is cut off", resume.hasVisualOverflow)
+        // The width the word was given against the width its one line needs.
+        // Not hasVisualOverflow: read through semantics, that flag compares
+        // the text with the room it was offered, and is true for any text
+        // narrower than that.
+        val needs = resume.multiParagraph.maxIntrinsicWidth
+        assertTrue("Resume is cut off: ${resume.size.width} px wide, needs $needs", resume.size.width >= needs)
         // The words gave way, they did not go: when the snooze ends is the
         // other half of the line.
         compose.onNodeWithTag("ruleSnoozed").assertIsDisplayed()
