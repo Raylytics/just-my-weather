@@ -2,7 +2,10 @@ package io.raylytics.justmyweather
 
 import android.app.Application
 import android.content.Context
-import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
 import io.raylytics.justmyweather.ads.AdsConsent
 import io.raylytics.justmyweather.ads.AdsRules
 import io.raylytics.justmyweather.ads.AppodealAds
@@ -21,6 +24,7 @@ import io.raylytics.justmyweather.data.gadgetbridge.GadgetbridgeWorker
 import io.raylytics.justmyweather.data.gadgetbridge.watchForecast
 import io.raylytics.justmyweather.data.nws.OkHttpTransport
 import io.raylytics.justmyweather.data.places.AssetPlaceSource
+import io.raylytics.justmyweather.data.setAsideUnreadable
 import io.raylytics.justmyweather.location.LocationProvider
 import io.raylytics.justmyweather.region.AndroidRegionSignals
 import kotlinx.coroutines.CoroutineScope
@@ -32,10 +36,34 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Cache
+import okio.Path.Companion.toOkioPath
 import java.io.File
 
-/** App-wide DataStore for user settings (view config, alert rules). */
-private val Context.dataStore by preferencesDataStore(name = "settings")
+/**
+ * App-wide DataStore for user settings (view config, alert rules), in
+ * `files/datastore/settings.preferences_pb`: the file the
+ * `preferencesDataStore("settings")` delegate named through 0.5.2. Built here
+ * and not by that delegate so the store can be told its file's path, which
+ * [setAsideUnreadable] needs. One per process, as the delegate kept it:
+ * DataStore refuses a second store on a file.
+ */
+private val Context.dataStore: DataStore<Preferences>
+    get() =
+        settingsStore ?: synchronized(settingsLock) {
+            settingsStore ?: run {
+                val file = applicationContext.preferencesDataStoreFile("settings")
+                PreferenceDataStoreFactory
+                    .create(
+                        corruptionHandler = setAsideUnreadable { file.toOkioPath() },
+                        produceFile = { file },
+                    ).also { settingsStore = it }
+            }
+        }
+
+private val settingsLock = Any()
+
+@Volatile
+private var settingsStore: DataStore<Preferences>? = null
 
 /**
  * The Android app's dependencies: the shared [AppGraph], built from Android's
