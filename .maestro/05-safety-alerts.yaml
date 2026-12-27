@@ -70,6 +70,12 @@ appId: io.raylytics.justmyweather
     direction: DOWN
     timeout: 20000
     centerElement: true
+# Let the centring scroll come to rest before the tap. On the iPhone the row
+# is on screen before the scroll and the scroll moves it; a tap sent at once
+# went where the row had been and opened nothing, so the chips below were
+# never found (every run, 2026-12-27).
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: "section_banner"
 - scrollUntilVisible:
@@ -101,6 +107,8 @@ appId: io.raylytics.justmyweather
     direction: DOWN
     timeout: 20000
     centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn:
     id: "section_banner"
 - scrollUntilVisible:
