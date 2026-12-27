@@ -23,7 +23,7 @@ device to serve that ad (see "Ads and purchases"). A one-time $0.99
 purchase removes the ad. In the United Kingdom, the European Economic Area
 and Switzerland the app asks first, using a consent form from **Google's
 consent platform**, and shows no ad until you have chosen; you can change
-your choice any time in App settings → Privacy choices. The app may also
+your choice any time in Settings → Ads → Privacy choices. The app may also
 show Apple's "Allow to track" prompt, but never after you have declined on
 the consent form; Google receives your device's advertising identifier
 only if you allow it.
@@ -64,7 +64,7 @@ format, the app works out which country you are in. It reads the country of
 your App Store account, or the country of your approximate location or of the
 place you are viewing, matched against the bundled place list, or the Region
 in your iPhone's settings, or your iPhone's time zone, matched against the
-same list; you can also set your region yourself in App settings. Whether an
+same list; you can also set your region yourself in Settings. Whether an
 ad may be shown does not depend on any of this: the consent platform
 decides that (see "Ads and purchases"). All of this happens on your iPhone,
 and the country is not sent to the developer or to any weather or ad service.
@@ -103,7 +103,7 @@ the United Kingdom, the European Economic Area and Switzerland — the app
 shows Google's consent form and starts the ad SDK only after you have
 chosen. If you consent, ads may be personalized. If you do not, Google
 serves a limited ad that uses no advertising identifier and no profile of
-you. You can change your choice any time in App settings → Privacy choices.
+you. You can change your choice any time in Settings → Ads → Privacy choices.
 Elsewhere no consent form applies, and Apple's tracking prompt below is
 the choice you are given.
 
@@ -115,9 +115,9 @@ consent form, and never after you have declined there. If you allow it,
 Google and its ad partners can use your device's advertising identifier to
 personalize ads; if you don't, they never receive that identifier. You can
 change this at any time in iOS Settings → Privacy & Security → Tracking.
-Ads may be personalized only where you have allowed tracking and, where
-consent is required, consented; otherwise the ads are non-personalized. To
-serve, measure and — where allowed — personalize that ad, the Google
+Without that identifier Google still shows ads, and may choose them using
+the other information below; where consent is required, only as far as you
+consented. To serve, measure and — where allowed — personalize that ad, the Google
 Mobile Ads SDK built into the app may collect:
 
 - your device's **advertising identifier**, only if you allow tracking;
@@ -182,7 +182,7 @@ your iPhone. No notification service outside your device is involved.
 
 ## Bug reports and ideas you send
 
-App settings has "Report a bug", and the foot of Customize offers to submit an
+Settings has "Report a bug", and the foot of Customize offers to submit an
 idea. Either one opens a form in the app. Nothing leaves your iPhone until you
 tap "Email bug report" or "Email idea", and even then the app only hands a
 drafted email to your own email app, addressed to evan@raylytics.io, for you to

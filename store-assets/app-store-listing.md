@@ -135,7 +135,7 @@ NO ACCOUNT, YOUR DATA STAYS PUT
 
 • No sign-up and no analytics of our own. Your view, places, and alert rules stay on your iPhone.
 • Location is approximate and optional. The weather services receive only the coordinates of the place you are looking at.
-• Ads come through Google AdMob, which measures its own ads. Ads are personalized only if you allow tracking and, where the law asks, consent.
+• Ads come through Google AdMob, which measures its own ads. Your iPhone's advertising identifier is used only if you allow tracking, and where the law asks, only if you also consent.
 
 If you have been looking for a customizable weather app that shows only what you ask for, this is it.
 
@@ -282,7 +282,7 @@ Apple reviews the app without it.
 | Contact email | `evan@raylytics.io` |
 | Contact phone | (provide at submission) |
 | Sign-in required | **No**. The app has no accounts. |
-| Demo video | None attached; the notes say a recording is available on request. See `docs/APP_STORE.md` "Demo video for review". |
+| Demo video | None attached, and the notes do not offer one. See `docs/APP_STORE.md` "Demo video for review". |
 
 ### Notes for Reviewer (paste into the textarea)
 
