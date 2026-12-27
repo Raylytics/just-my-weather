@@ -1,0 +1,117 @@
+# Not part of the suite: scripts/android/upgrade-check.sh runs this on the
+# OLD build (the production version an update starts from), to leave behind
+# the kinds of setting a user has: a look, a module put on the glance, an
+# alert rule, a quiet window, a unit pinned and a region chosen by hand.
+# settings-survived.yaml then looks for each of them in the new build.
+#
+# It drives the old build, so it may only use what that build's screens
+# have. When a release adds a kind of setting, add it here in a block that
+# an older build skips (`runFlow: when: visible:`), and to the other flow.
+appId: io.raylytics.justmyweather
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- runFlow: ../subflows/consent.yaml
+- extendedWaitUntil:
+    visible: "Customize Modules"
+    timeout: 60000
+
+# The look, then Vs. tomorrow onto the glance.
+- tapOn: "Customize Modules"
+- assertVisible: "Customize modules"
+- runFlow:
+    when:
+      notVisible: "Dark"
+    commands:
+      - tapOn: "Look"
+- tapOn: "Dark"
+- tapOn: "Sage"
+- tapOn: "Serif"
+- scrollUntilVisible:
+    element:
+      id: "toggle_vs_tomorrow"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "toggle_vs_tomorrow"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Vs. tomorrow"
+    timeout: 10000
+
+# An alert rule, left in place and on, and a quiet window. Below 1 degree
+# so that it does not fire on the emulator: a firing rewrites the rule (its
+# count), and the script then could not tell that from an update doing it.
+- tapOn: "Alerts"
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: "Add an alert"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "addRule"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "thresholdValue"
+- inputText: "1"
+- hideKeyboard
+- tapOn:
+    id: "addRule"
+- assertVisible: "Alert created"
+- scrollUntilVisible:
+    element:
+      id: "quietWindow"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "quietWindow"
+- tapOn:
+    id: "start_hour_23"
+- tapOn:
+    id: "end_hour_6"
+- tapOn:
+    id: "saveQuietWindow"
+- assertVisible: "Deliver silently 23:00–06:00"
+- scrollUntilVisible:
+    element:
+      text: "Done"
+    direction: UP
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Refresh"
+    timeout: 10000
+
+# A unit pinned and a region chosen by hand. The unit is °F, which the
+# United Kingdom does not use by itself: the Region & units line reads °F
+# only while the pin holds. A pin to the region's own unit would read the
+# same whether it had survived or not.
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      text: "Region & units"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Region & units"
+- tapOn:
+    id: "unit-Temperature-°F"
+- scrollUntilVisible:
+    element:
+      id: "region-GB"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "region-GB"
+- scrollUntilVisible:
+    element:
+      text: "Done"
+    direction: UP
+- tapOn: "Done"
