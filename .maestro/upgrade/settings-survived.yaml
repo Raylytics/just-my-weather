@@ -23,6 +23,17 @@ appId: io.raylytics.justmyweather
     visible: "Customize Modules"
     timeout: 60000
 - assertVisible: "Vs. tomorrow"
+# The look, in words: the Look line in Customize Modules names what is in
+# force ("Dark · Sage · Serif · Comfortable"). The chips cannot be asked
+# which of them is selected (05-safety-alerts.yaml says why), and a look
+# that had gone back to the default would still leave the chips on screen.
+- tapOn: "Customize Modules"
+- assertVisible: "Customize modules"
+- assertVisible: ".*Dark · Sage · Serif.*"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Vs. tomorrow"
+    timeout: 10000
 - tapOn: "Alerts"
 - extendedWaitUntil:
     visible: "Add an alert"
@@ -45,4 +56,6 @@ appId: io.raylytics.justmyweather
       text: "Region & units"
     direction: DOWN
     centerElement: true
-- assertVisible: "United Kingdom.*"
+# The region and the pin together: the United Kingdom by itself reads °C,
+# so °F on this line is the unit write-settings.yaml pinned.
+- assertVisible: "United Kingdom · °F.*"
