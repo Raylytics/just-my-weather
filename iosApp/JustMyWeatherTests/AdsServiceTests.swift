@@ -91,6 +91,12 @@ final class AdsServiceTests: XCTestCase {
 
     private struct NoNetwork: Error {}
 
+    /// A host with something presented over it, without a window to present in.
+    private final class CoveredHost: UIViewController {
+        var cover: UIViewController?
+        override var presentedViewController: UIViewController? { cover }
+    }
+
     // MARK: Fixture
 
     private var recorder: Recorder!
@@ -368,11 +374,74 @@ final class AdsServiceTests: XCTestCase {
         fireTimers(60)
         XCTAssertEqual(told, 1)
         XCTAssertEqual(recorder.events, ["consent request", "form step"], "no answer on the form: no prompt, no SDK")
+        XCTAssertTrue(service.consentUnreachable(), "Settings says why there are no ads")
 
         // The form does arrive, late, and is answered with a yes.
         userConsentsOnTheForm()
         consent.formDone?(nil)
         XCTAssertEqual(recorder.events, ["consent request", "form step", "tracking prompt"])
+    }
+
+    func testAFormThatNeverShowsIsAskedForAgainWhenTheAppComesBackToTheFront() {
+        let service = makeService()
+        gather(service)
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+        fireTimers(60)
+        XCTAssertTrue(service.consentUnreachable())
+
+        // Settings says "It tries again each time you come back to the app".
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request", "form step", "consent request"])
+
+        consent.updateDone?(nil)
+        userRefusesOnTheForm()
+        consent.formDone?(nil)
+        XCTAssertEqual(
+            recorder.events,
+            ["consent request", "form step", "consent request", "form step", "sdk start"],
+            "the second form's answer follows the launch's own rules"
+        )
+        XCTAssertFalse(service.consentUnreachable())
+    }
+
+    func testAFormThatFailsIsNotAnAnswerAndIsTriedAgain() {
+        let service = makeService()
+        gather(service)
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+
+        // The form was due and could not load: nobody answered anything.
+        consent.formDone?(NoNetwork())
+        XCTAssertEqual(recorder.events, ["consent request", "form step"])
+        XCTAssertEqual(told, 1, "the caller is not left waiting")
+        XCTAssertTrue(service.consentUnreachable(), "not the plain 'No ads for now': there is something to retry")
+        XCTAssertFalse(service.canRequestAds())
+
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request", "form step", "consent request"])
+
+        consent.updateDone?(nil)
+        userConsentsOnTheForm()
+        consent.formDone?(nil)
+        XCTAssertEqual(recorder.events.suffix(2), ["form step", "tracking prompt"])
+        userAnswersTheTrackingPrompt(allowed: true)
+        XCTAssertEqual(recorder.events.last, "sdk start")
+        XCTAssertFalse(service.consentUnreachable())
+    }
+
+    func testAnErrorFromTheFormStepWhereNoFormIsDueLeavesGooglesAnswerStanding() {
+        let service = makeService()
+        gather(service)
+        googleSaysNoFormApplies()
+        consent.updateDone?(nil)
+
+        consent.formDone?(NoNetwork())
+
+        XCTAssertEqual(recorder.events, ["consent request", "form step", "tracking prompt"])
+        XCTAssertFalse(service.consentUnreachable())
+        activity.activate()
+        XCTAssertEqual(recorder.events.filter { $0 == "consent request" }.count, 1, "answered: nothing to try again")
     }
 
     // MARK: No answer from Google
@@ -388,6 +457,32 @@ final class AdsServiceTests: XCTestCase {
 
         XCTAssertEqual(recorder.events, ["consent request"])
         XCTAssertEqual(told, 1, "the caller is not left waiting")
+    }
+
+    func testALaunchWithNoAnswerGivesUpTheBannerSlotUntilARetryIsAnswered() {
+        // An earlier launch stored a yes, so Google's own gate is open
+        // before this launch's request returns: the slot is sized for it.
+        userConsentsOnTheForm()
+        tracking.answered = true
+        let service = makeService()
+        gather(service)
+        XCTAssertTrue(service.canRequestAds())
+        XCTAssertEqual(service.bannerHeight(widthPoints: 393), 50)
+
+        // No answer on this launch: no ad will load, so no empty strip.
+        consent.updateDone?(NoNetwork())
+        XCTAssertFalse(service.canRequestAds())
+        XCTAssertEqual(service.bannerHeight(widthPoints: 393), 0)
+        XCTAssertEqual(told, 1, "the caller is told, and reads that")
+
+        // The user comes back with a network: the slot and the banner return.
+        activity.activate()
+        consent.updateDone?(nil)
+        consent.formDone?(nil)
+        XCTAssertTrue(service.canRequestAds())
+        XCTAssertEqual(service.bannerHeight(widthPoints: 393), 50)
+        XCTAssertEqual(recorder.events.last, "sdk start")
+        XCTAssertEqual(told, 2)
     }
 
     func testTheOfflineTimeoutSettlesWithoutAsking() {
@@ -492,33 +587,84 @@ final class AdsServiceTests: XCTestCase {
     }
 
     func testOnceGoogleHasAnsweredNothingAsksItAgain() {
+        // A retry is armed (the form did not show for a minute) and then
+        // the answer arrives before the app is next in front. Without a
+        // retry armed this would prove nothing: it is the armed one that
+        // has to find the answer there and stand down.
         let service = makeService()
         gather(service)
-        googleSaysNoFormApplies()
-        tracking.answered = true
+        googleSaysAFormIsDue()
         consent.updateDone?(nil)
-        consent.formDone?(nil)
-
-        activity.activate()
-
-        XCTAssertEqual(recorder.events.filter { $0 == "consent request" }.count, 1)
-        XCTAssertFalse(service.consentUnreachable())
-    }
-
-    func testAfterARetryIsAnsweredNothingAsksAgain() {
-        let service = makeService()
-        gather(service)
-        consent.updateDone?(NoNetwork())
-        activity.activate()
-        googleSaysNoFormApplies()
-        tracking.answered = true
-        consent.updateDone?(nil)
+        fireTimers(60)
+        userRefusesOnTheForm()
         consent.formDone?(nil)
         let before = recorder.events
+        XCTAssertEqual(before, ["consent request", "form step", "sdk start"])
 
         activity.activate()
 
         XCTAssertEqual(recorder.events, before)
+        XCTAssertFalse(service.consentUnreachable())
+    }
+
+    func testAfterARetryIsAnsweredNothingAsksAgain() {
+        // The same on the retried request: its form does not show for a
+        // minute either, which arms another retry, and then it is answered.
+        let service = makeService()
+        gather(service)
+        consent.updateDone?(NoNetwork())
+        activity.activate()
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+        fireTimers(60)
+        userRefusesOnTheForm()
+        consent.formDone?(nil)
+        let before = recorder.events
+        XCTAssertEqual(before, ["consent request", "consent request", "form step", "sdk start"])
+
+        activity.activate()
+
+        XCTAssertEqual(recorder.events, before)
+    }
+
+    func testARetryWaitsWhileSomethingIsOnScreenOverTheHost() {
+        let covered = CoveredHost()
+        host = covered
+        let service = makeService()
+        gather(service)
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+        fireTimers(60)
+
+        // The form arrives late and is being read when the app comes back
+        // to the front: no second request beside it.
+        covered.cover = UIViewController()
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request", "form step"])
+
+        // It closed without an answer: the next activation asks.
+        covered.cover = nil
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request", "form step", "consent request"])
+    }
+
+    func testARetryWithNoHostLeftWaitsForOneAndThenAsks() {
+        let service = makeService()
+        gather(service)
+        consent.updateDone?(NoNetwork())
+        // The controller `gather` was given goes away (the service holds
+        // it weakly; the fake's stored callback was the other holder).
+        consent.updateDone = nil
+        host = nil
+
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request"], "no form could be shown: not asked now")
+
+        // A later `gather` brings a new one, and the next activation asks.
+        host = UIViewController()
+        gather(service)
+        activity.activate()
+        XCTAssertEqual(recorder.events, ["consent request", "consent request"])
     }
 
     func testTheOfflineTimeoutAloneIsUnreachableAndDoesNotAskTwice() {
@@ -752,6 +898,30 @@ final class AdsServiceTests: XCTestCase {
     }
 
     func testARefusalInPrivacyChoicesAsksNothing() {
+        // Apple's question is still open here (a refusal at launch means it
+        // was never asked), so the form closing on another refusal is the
+        // case that could wrongly ask. With the question answered already
+        // nothing could ask whatever the rule said.
+        let service = makeService()
+        gather(service)
+        googleSaysAFormIsDue()
+        consent.updateDone?(nil)
+        userRefusesOnTheForm()
+        consent.formDone?(nil)
+        XCTAssertFalse(tracking.answered)
+        let before = recorder.events
+        XCTAssertEqual(before, ["consent request", "form step", "sdk start"])
+
+        var closed = 0
+        service.showPrivacyOptions(host: host) { closed += 1 }
+        userRefusesOnTheForm()
+        consent.privacyOptionsDone?(nil)
+
+        XCTAssertEqual(recorder.events, before + ["privacy options"], "5.1.1(iv): no prompt after a no")
+        XCTAssertEqual(closed, 1)
+    }
+
+    func testConsentWithdrawnInPrivacyChoicesAsksNothingMore() {
         let service = makeService()
         gather(service)
         googleSaysAFormIsDue()

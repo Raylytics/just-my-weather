@@ -87,8 +87,10 @@ final class AdsService: NSObject, AdsBridge {
     /// Apple's prompt was requested and came back with the question still
     /// open (iOS could not show it); the next activation tries again.
     private var askCameBackOpen = false
-    /// The host `gather` was given. A request tried again after a failure
-    /// shows its form over the same one.
+    /// The host the latest `gather` was given. A request tried again after
+    /// a failure shows its form over it. Weak: if it has gone by then, the
+    /// retry waits for an activation that finds one (see
+    /// retryRequestOnNextActivation).
     private weak var gatherHost: UIViewController?
     /// A failed request is waiting for the app's next activation to try
     /// again (retryRequestOnNextActivation).
@@ -158,6 +160,7 @@ final class AdsService: NSObject, AdsBridge {
     func gatherOnMain(host: UIViewController, done: @escaping () -> Void) {
         log.info("gather: phase=\(String(describing: self.phase), privacy: .public) configured=\(self.configured)")
         listeners.append(done)
+        gatherHost = host
         switch phase {
         case .settled:
             done()
@@ -170,7 +173,6 @@ final class AdsService: NSObject, AdsBridge {
                 return
             }
             phase = .inFlight
-            gatherHost = host
             // No network on a first launch: Google cannot answer, and the
             // `gather` callers must not wait forever. Before an answer there
             // are no ads and no tracking prompt, so settling early is safe;
@@ -211,7 +213,14 @@ final class AdsService: NSObject, AdsBridge {
     /// launches (so the slot is sized before this launch's request returns).
     /// True for someone who refused consent or opted out: they get ads
     /// without the advertising id, and no tracking prompt.
-    func canRequestAds() -> Bool { consentAllowsAds() }
+    ///
+    /// False once this launch has settled with no answer from Google
+    /// (`consentUnreachable`), whatever an earlier launch stored. No ad
+    /// loads on such a launch, and the slot used to stay reserved for one:
+    /// someone who had answered on an earlier launch and opened the app
+    /// offline saw an empty strip where the banner goes
+    /// (just-my-weather-d60r). It comes back when a retry gets its answer.
+    func canRequestAds() -> Bool { consentAllowsAds() && !consentUnreachable() }
 
     private func consentAllowsAds() -> Bool {
         configured && !removed && consent.canRequestAds
@@ -329,6 +338,11 @@ final class AdsService: NSObject, AdsBridge {
             let item = DispatchWorkItem { [weak self, weak host] in
                 guard let self, host?.presentedViewController == nil else { return }
                 self.log.info("consent: the form has not shown after 60 s; settling without it")
+                // Still no answer, so Settings says the app tries again on
+                // each return to it: arm that, as for a request that failed.
+                // (If the form does show after all, its answer comes first
+                // and the retry finds nothing left to ask.)
+                self.retryRequestOnNextActivation()
                 self.settle()
             }
             timeout = item
@@ -340,12 +354,24 @@ final class AdsService: NSObject, AdsBridge {
                 self.log.error("consent: form failed: \(formError.localizedDescription, privacy: .public)")
             }
             self.log.info("consent: form step done. \(self.consentSummary(), privacy: .public)")
+            // A form that was due and could not load or show has no answer
+            // in it. Taking that for one left the launch with no ads, no
+            // retry and nothing in Settings to say why (canRequestAds was
+            // still false, and only a request that failed armed the retry;
+            // just-my-weather-d60r). It is a launch Google did not answer
+            // on: no prompt, no SDK, and the request runs again on the next
+            // activation, form included.
+            if formError != nil, self.consentState() == .formDue {
+                self.retryRequestOnNextActivation()
+                return self.formDone(answeredNow: false)
+            }
             self.formDone(answeredNow: true)
         }
     }
 
     /// Google did not answer: no network, or its service out of reach
-    /// (seen on a phone behind a VPN, 2026-11-29). Nothing asked again
+    /// (seen on a phone behind a VPN, 2026-11-29), or a form that was due
+    /// and never showed. Nothing asked again
     /// until the next cold launch, so that whole session had no ads and no
     /// way to get them. Now the request runs again the next time the app
     /// comes to the front, once per activation for as long as there is no
@@ -353,13 +379,24 @@ final class AdsService: NSObject, AdsBridge {
     /// offline timeout (formDone): the form if one is due, then Apple's
     /// question where the answer allows it, then the SDK. So the order is
     /// the launch's own, only later.
+    ///
+    /// An activation that cannot ask passes the turn to the next one
+    /// rather than ending the retries for the life of the process: with no
+    /// host left to show a form over, or with something already on screen
+    /// over the host. That something may be the consent form itself,
+    /// arriving late, and a second request beside it would be two answers
+    /// racing for one form.
     private func retryRequestOnNextActivation() {
         guard !retryArmed else { return }
         retryArmed = true
         activity.onNextActivation { [weak self] in
             guard let self else { return }
             self.retryArmed = false
-            guard !self.removed, !self.answered, let host = self.gatherHost else { return }
+            guard !self.removed, !self.answered else { return }
+            guard let host = self.gatherHost, host.presentedViewController == nil else {
+                self.log.info("consent: no answer yet, and nowhere to show a form now; waiting for the next activation")
+                return self.retryRequestOnNextActivation()
+            }
             self.log.info("consent: no answer yet on this launch; asking again")
             self.consent.requestUpdate { [weak self] error in
                 self?.consentInfoUpdated(error: error, host: host)

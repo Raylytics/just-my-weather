@@ -8,17 +8,22 @@
 appId: io.raylytics.justmyweather
 ---
 - runFlow: cancel-sign-in.yaml
-- runFlow:
-    when:
-      visible: 'Do not consent'
-    commands:
-      - tapOn: 'Do not consent'
+# The form without that button comes first, and only where the button is
+# missing: a form that is closing is still on screen for a moment, so with
+# the two the other way round "Manage options" was tapped on its way out,
+# and the tap went through to the app behind it.
 - runFlow:
     when:
       visible: 'Manage options'
+      notVisible: 'Do not consent'
     commands:
       - tapOn: 'Manage options'
       - extendedWaitUntil:
           visible: 'Confirm choices'
           timeout: 10000
       - tapOn: 'Confirm choices'
+- runFlow:
+    when:
+      visible: 'Do not consent'
+    commands:
+      - tapOn: 'Do not consent'
