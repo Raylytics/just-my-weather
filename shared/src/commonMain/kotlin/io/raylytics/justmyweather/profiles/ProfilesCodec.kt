@@ -72,9 +72,9 @@ object ProfilesCodec {
      * [CustomizeProfiles.MAX]) and any field of an entry it does not know.
      *
      * A profile named in [fresh] has its layout and look written as this
-     * build encodes them even when they read the same. That is for the one
-     * whose setup is written to the live keys in the same edit, so the two
-     * are the same JSON and age alike (ProfilesRepository.saveCurrentAs
+     * build encodes them even when they read the same. That is for each one
+     * holding the setup written to the live keys in the same edit, so they
+     * are all the same JSON and age alike (ProfilesRepository.saveCurrentAs
      * says what goes wrong otherwise).
      */
     fun update(

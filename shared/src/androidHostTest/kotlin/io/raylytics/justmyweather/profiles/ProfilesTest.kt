@@ -448,6 +448,60 @@ class ProfilesTest {
             assertEquals(setOf("a"), s.profiles.state.first().showingIds)
         }
 
+    /** Whether the stored entry [copy] holds the live setup as the same JSON. */
+    private fun assertSameJsonAsLive(
+        prefs: Preferences,
+        copy: JsonElement,
+    ) {
+        assertEquals(Json.parseToJsonElement(prefs[ViewConfigRepository.KEY]!!), copy.jsonObject["view"])
+        assertEquals(Json.parseToJsonElement(prefs[ThemeConfigRepository.KEY]!!), copy.jsonObject["theme"])
+    }
+
+    @Test
+    fun `using a profile writes every copy of its setup as it writes the live one`() =
+        runTest {
+            // Two names for one setup, both as an older build stored them.
+            // Using one writes the live keys; its twin holds that setup too,
+            // and left as stored it would be the copy that drifts.
+            val s = stores()
+            val calmAsStored = storedByAnOlderBuild(profile("c", "Calm"))
+            s.put(
+                listOf(
+                    storedByAnOlderBuild(profile("a", "Sunny dark", sunny, dark)),
+                    storedByAnOlderBuild(profile("b", "Its twin", sunny, dark)),
+                    calmAsStored,
+                ),
+            )
+            assertTrue(s.profiles.use("a"))
+            val prefs = s.store.data.first()
+            val copies = Json.parseToJsonElement(s.stored()!!).jsonArray
+            assertSameJsonAsLive(prefs, copies[0])
+            assertSameJsonAsLive(prefs, copies[1])
+            // A profile holding another setup is still as it was stored.
+            assertEquals(calmAsStored, copies[2])
+            assertEquals(setOf("a", "b"), s.profiles.state.first().showingIds)
+        }
+
+    @Test
+    fun `saving what is showing under a second name writes its first copy too`() =
+        runTest {
+            // "Save current as" writes the live keys as this build encodes
+            // them. A profile an older build stored that holds the same setup
+            // is written with them, or it and the live setup are two builds'.
+            val s = stores()
+            s.view.save(sunny)
+            s.theme.save(dark)
+            val calmAsStored = storedByAnOlderBuild(profile("c", "Calm"))
+            s.put(listOf(storedByAnOlderBuild(profile("a", "Sunny dark", sunny, dark)), calmAsStored))
+            assertEquals(SaveResult.SAVED, s.profiles.saveCurrentAs("Second"))
+            val prefs = s.store.data.first()
+            val copies = Json.parseToJsonElement(s.stored()!!).jsonArray
+            assertSameJsonAsLive(prefs, copies[0])
+            assertEquals(calmAsStored, copies[1])
+            assertSameJsonAsLive(prefs, copies[2])
+            assertEquals(setOf("a", "p1"), s.profiles.state.first().showingIds)
+        }
+
     @Test
     fun `renaming or deleting a profile changes nothing else that is stored`() =
         runTest {
