@@ -16,6 +16,10 @@ import io.raylytics.justmyweather.location.LocationSource
 import io.raylytics.justmyweather.region.RegionRepository
 import io.raylytics.justmyweather.region.RegionSignals
 import io.raylytics.justmyweather.view.WeatherField
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
@@ -26,6 +30,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
@@ -42,12 +49,17 @@ class AlertCheckTest {
         val rules = mutableListOf<Pair<String, Boolean>>()
         val safety = mutableListOf<String>()
 
+        /** Runs as each safety alert is posted: the instant between a check
+         * deciding an alert is new and the check being over. */
+        var onSafety: (() -> Unit)? = null
+
         override fun notify(rule: AlertRule, decision: FireDecision, silent: Boolean) {
             rules += rule.id to silent
         }
 
         override fun notifySafety(alert: ActiveAlert) {
-            safety += alert.id
+            synchronized(safety) { safety += alert.id }
+            onSafety?.invoke()
         }
     }
 
@@ -173,6 +185,35 @@ class AlertCheckTest {
             settings.save(settings.current().copy(safetyNotifications = true))
             check.run()
             check.run()
+            assertEquals(listOf("urn:1"), posted.safety)
+        }
+
+    @Test
+    fun `two checks that overlap post a new safety alert once`() =
+        runTest {
+            val posted = Posted()
+            val (check, _, settings) = check(Nws(), posted)
+            settings.save(settings.current().copy(safetyNotifications = true))
+
+            // The periodic check and the one the app starts with, both
+            // finding the same new warning. The second starts while the
+            // first is posting, and the first then waits to see whether the
+            // second posts too. It waits a second and no longer: a second
+            // check that is rightly held until the first has saved never
+            // will, and posts nothing once it is let through.
+            val firstIsPosting = AtomicBoolean(false)
+            val secondPosted = CountDownLatch(1)
+            var second: Deferred<AlertCheck.Outcome>? = null
+            posted.onSafety = {
+                if (firstIsPosting.compareAndSet(false, true)) {
+                    second = CoroutineScope(Dispatchers.Default).async { check.run() }
+                    secondPosted.await(1, TimeUnit.SECONDS)
+                } else {
+                    secondPosted.countDown()
+                }
+            }
+            check.run()
+            second?.await()
             assertEquals(listOf("urn:1"), posted.safety)
         }
 

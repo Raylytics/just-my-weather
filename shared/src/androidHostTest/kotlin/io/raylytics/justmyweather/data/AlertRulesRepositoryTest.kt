@@ -144,4 +144,19 @@ class AlertRulesRepositoryTest {
         assertEquals(listOf(once), result)
         assertEquals(result, repository.rules.first())
     }
+
+    @Test
+    fun `a safety alert is new once, and again only after it has cleared`() = runTest {
+        val repo = AlertRulesRepository(FakePreferencesDataStore())
+        val told = mutableListOf<Set<String>>()
+
+        repo.noteSafetyAlerts(setOf("tornado", "flood")) { told += it }
+        repo.noteSafetyAlerts(setOf("flood", "wind")) { told += it }
+        repo.noteSafetyAlerts(setOf("wind")) { told += it }
+        // Cleared two checks ago and out again: a new warning.
+        repo.noteSafetyAlerts(setOf("wind", "tornado")) { told += it }
+
+        assertEquals(listOf(setOf("tornado", "flood"), setOf("wind"), emptySet(), setOf("tornado")), told)
+        assertEquals(setOf("wind", "tornado"), repo.notifiedSafetyIds())
+    }
 }
