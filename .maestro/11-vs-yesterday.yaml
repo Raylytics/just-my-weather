@@ -35,6 +35,8 @@ appId: io.raylytics.justmyweather
     visible: "Vs. yesterday"
     timeout: 10000
 # Today's high and low, each with its change (or a dash, see above).
+# "High" and then a value, never a word: a safety banner that starts with
+# High ("High Wind Watch") would otherwise pass for the module's line.
 - extendedWaitUntil:
-    visible: "High .*"
+    visible: "High [^A-Za-z].*"
     timeout: 20000
