@@ -91,8 +91,26 @@ class AlertRulesRepository(
      */
     suspend fun notifiedSafetyIds(): Set<String> = dataStore.data.first()[SAFETY_NOTIFIED].orEmpty()
 
-    suspend fun setNotifiedSafetyIds(ids: Set<String>) {
-        dataStore.edit { prefs -> prefs[SAFETY_NOTIFIED] = ids }
+    /**
+     * One check's safety-alert bookkeeping, in a single edit: [active] is
+     * what is out now, [tell] gets the ids in it the user has not been told
+     * about, and [active] is then what is stored. The same shape as
+     * [transition], for the same reason. Read, post and save as three steps
+     * let two checks that overlap (the periodic one and the one the app
+     * starts with) both find a new warning new and post it twice.
+     *
+     * [tell] runs once, before the write, so the check posts from inside it.
+     * A check stopped between the two then says a warning twice at worst;
+     * saved first, a warning could be on record as told and never posted.
+     */
+    suspend fun noteSafetyAlerts(
+        active: Set<String>,
+        tell: (fresh: Set<String>) -> Unit,
+    ) {
+        dataStore.edit { prefs ->
+            tell(active - prefs[SAFETY_NOTIFIED].orEmpty())
+            prefs[SAFETY_NOTIFIED] = active
+        }
     }
 
     suspend fun setFiringIds(ids: Set<String>) {

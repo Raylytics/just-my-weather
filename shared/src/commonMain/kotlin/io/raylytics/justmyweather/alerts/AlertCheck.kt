@@ -148,8 +148,11 @@ class AlertCheck(
         val active =
             runCatching { SafetyAlerts.filter(weatherRepository.loadActiveAlerts(location)) }
                 .getOrNull() ?: return
-        val previously = repository.notifiedSafetyIds()
-        active.filter { it.id !in previously }.forEach { notifications.notifySafety(it) }
-        repository.setNotifiedSafetyIds(active.map { it.id }.toSet())
+        // Which are new is decided, posted and saved in one edit, as a rule's
+        // firing is in run(): two checks that overlap cannot then both find
+        // the same warning new.
+        repository.noteSafetyAlerts(active.map { it.id }.toSet()) { fresh ->
+            active.filter { it.id in fresh }.forEach { notifications.notifySafety(it) }
+        }
     }
 }
