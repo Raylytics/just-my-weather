@@ -35,8 +35,11 @@ appId: io.raylytics.justmyweather
     visible: "Vs. tomorrow"
     timeout: 10000
 # Tomorrow's high and low, each with its change (or a dash, see above).
+# "High" and then a value, never a word: a safety banner over the glance can
+# start with High too ("High Wind Watch", live for New York on 2026-12-26),
+# and a plain "High .*" then found the banner, tapped it, and no sheet opened.
 - extendedWaitUntil:
-    visible: "High .*"
+    visible: "High [^A-Za-z].*"
     timeout: 20000
 
 # With the default tiles above it the module is the last one on the glance,
@@ -52,7 +55,7 @@ appId: io.raylytics.justmyweather
     timeout: 3000
 
 # The sheet: tomorrow's forecast beside the today it is compared with.
-- tapOn: "High .*"
+- tapOn: "High [^A-Za-z].*"
 - extendedWaitUntil:
     visible: "High tomorrow.*"
     timeout: 10000
