@@ -617,6 +617,10 @@ private fun SnoozedLine(
     val time = LocalConventions.current.clock(until, zone)
     val tomorrow = until.toLocalDateTime(zone).date > now.toLocalDateTime(zone).date
     Row(verticalAlignment = Alignment.CenterVertically) {
+        // The text takes what Resume leaves, and wraps there. Measured first,
+        // as it used to be, "Snoozed until tomorrow, 7:00 AM" filled a
+        // phone-width row and left the button no width at all: the one way
+        // out of a snooze was not on the screen.
         Text(
             text =
                 stringResource(
@@ -625,12 +629,12 @@ private fun SnoozedLine(
                 ),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("ruleSnoozed"),
+            modifier = Modifier.weight(1f, fill = false).testTag("ruleSnoozed"),
         )
         TextButton(
             onClick = onResume,
             modifier = Modifier.testTag("resumeRule"),
-        ) { Text(stringResource(Res.string.alerts_resume)) }
+        ) { Text(stringResource(Res.string.alerts_resume), maxLines = 1, softWrap = false) }
     }
 }
 
