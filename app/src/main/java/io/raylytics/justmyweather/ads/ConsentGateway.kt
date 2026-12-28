@@ -6,10 +6,8 @@ import android.app.Activity
  * The seam between the app and the consent management platform (CMP), the
  * same shape as billing/BillingGateway: a few plain answers, so the decisions
  * around them (AdsConsent) test on the JVM against a fake, and the CMP's
- * gateway is the only file that imports its SDK. Google's UMP gateway was
- * removed in the google-ads-exit epic (Stage A); the InMobi CMP's gateway
- * replaced it (Stage B, InMobiConsentGateway). NoConsentGateway stands in
- * for a build without ad ids and never allows ads.
+ * gateway (UmpConsentGateway) is the only file that imports its SDK.
+ * NoConsentGateway stands in for a build without ad ids and never allows ads.
  */
 interface ConsentGateway {
     /** Whether ads may be requested now, from what the platform last said —
@@ -28,7 +26,12 @@ interface ConsentGateway {
      * "Privacy choices" entry): true where a consent form applies. */
     fun privacyOptionsRequired(): Boolean
 
-    /** Ask the platform, once per launch, whether consent is needed where
+    /** Whether this launch asked and got no answer (offline, or a form that
+     * never showed). There are no ads until one comes; AdsConsent asks again
+     * when the app returns to the front. */
+    fun unreachable(): Boolean = false
+
+    /** Ask the platform whether consent is needed where
      * the user is, and show its form if it is. [onDone] runs when that
      * settles — a choice made, no form needed, or an error — never more than
      * once. */

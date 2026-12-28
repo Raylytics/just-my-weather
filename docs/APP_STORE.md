@@ -74,7 +74,7 @@ The iPhone app serves its banner through Google Mobile Ads (AdMob) and
 takes its consent forms from Google's User Messaging Platform (UMP). It
 did in 0.4.0, ran Appodeal behind the InMobi CMP from 0.4.2 to 0.5.0 (10),
 and went back on 2026-12-17, the AdMob account reinstated (the story is
-in "Gotchas" below). Android stays on Appodeal.
+in "Gotchas" below). Android followed on 2026-12-28.
 
 `iosApp/Config/AdMob.xcconfig` (gitignored, example committed) carries
 `ADMOB_APP_ID` and `ADMOB_BANNER_UNIT_ID`; Info.plist reads them as

@@ -3,6 +3,8 @@ package io.raylytics.justmyweather.ads
 import android.app.Activity
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.mock
@@ -16,6 +18,7 @@ class AdsConsentTest {
         var can: Boolean = false,
         var options: Boolean = false,
         var stored: Boolean? = null,
+        var unreachable: Boolean = false,
     ) : ConsentGateway {
         var settleWith: (() -> Unit)? = null
         var pending: (() -> Unit)? = null
@@ -25,6 +28,8 @@ class AdsConsentTest {
         override fun storedAnswerAllowsAds() = stored ?: can
 
         override fun privacyOptionsRequired() = options
+
+        override fun unreachable() = unreachable
 
         override fun update(activity: Activity, onDone: () -> Unit) {
             pending = {
@@ -113,7 +118,7 @@ class AdsConsentTest {
 
     @Test
     fun `the slot follows the stored answer before the platform has answered, the SDK does not`() {
-        // InMobi before it loads: no answer this launch, a stored yes on file.
+        // The platform before it answers: no answer this launch, a stored yes on file.
         val gateway = FakeGateway(can = false, stored = true)
         var starts = 0
         val consent = AdsConsent(gateway) { starts++ }
@@ -124,7 +129,7 @@ class AdsConsentTest {
         assertTrue(consent.canShowAds.value, "the slot does not collapse on a timeout settle")
         assertEquals(0, starts, "a timeout settle starts nothing")
         gateway.can = true
-        gateway.changed() // the CMP loads late and allows ads
+        gateway.changed() // the answer comes late and allows ads
         assertTrue(consent.canShowAds.value)
         assertEquals(1, starts)
     }
@@ -257,5 +262,43 @@ class AdsConsentTest {
         gateway.pending!!()
         assertEquals(2, thens)
         assertTrue(consent.canShowAds.value)
+    }
+
+    @Test
+    fun `a launch with no answer asks again when the app comes back, until one comes`() {
+        val gateway = FakeGateway(can = false, unreachable = true)
+        var starts = 0
+        val consent = AdsConsent(gateway) { starts++ }
+        var thens = 0
+        consent.gather(activity) { thens++ }
+        val first = gateway.pending!!
+        consent.retryIfUnreachable(activity)
+        assertSame(first, gateway.pending, "one request at a time")
+        first()
+        assertTrue(consent.consentUnreachable.value, "Settings says why there is no ad")
+        assertEquals(1, thens, "the launch goes on")
+
+        consent.retryIfUnreachable(activity)
+        gateway.settleWith = {
+            gateway.can = true
+            gateway.unreachable = false
+        }
+        gateway.pending!!()
+        assertFalse(consent.consentUnreachable.value)
+        assertTrue(consent.canShowAds.value)
+        assertEquals(1, starts)
+        assertEquals(1, thens, "the launch's follow-up does not run twice")
+
+        val answered = gateway.pending
+        consent.retryIfUnreachable(activity)
+        assertSame(answered, gateway.pending, "answered: nothing left to ask")
+    }
+
+    @Test
+    fun `coming to the front before the launch has asked makes no request`() {
+        // An owner of Remove Ads never gathers, so there is nothing to retry.
+        val gateway = FakeGateway(unreachable = true)
+        AdsConsent(gateway) {}.retryIfUnreachable(activity)
+        assertNull(gateway.pending)
     }
 }

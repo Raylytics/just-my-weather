@@ -431,9 +431,7 @@ private fun NoAdsNote(privacyOptionsRequired: Boolean) {
         Text(
             // Consent wording only where a form applies; a first launch
             // offline, anywhere, just hasn't reached the consent platform yet
-            // (roborev 5436). No store or ad company named: the consent
-            // platform differs per store (InMobi's on Android, Google's on
-            // the iPhone).
+            // (roborev 5436). No store or ad company named.
             text =
                 if (privacyOptionsRequired) {
                     stringResource(Res.string.settings_where_law_asks_first)

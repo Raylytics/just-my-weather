@@ -19,13 +19,10 @@ INTERNET
   it for the banner. No other hosts are contacted by the app itself.
 
 com.google.android.gms.permission.AD_ID
-  Was merged in by the Google Mobile Ads SDK for the banner ad
-  (ads/AdBanner.kt). google-ads-exit Stage A removed that SDK; the Android
-  half of Stage B's Appodeal SDK and its network adapters declare the same
-  permission again (they need the advertising ID). Keep the Play
-  "Advertising ID" form at Yes. Ads are personalized only with consent, or
-  where none is required; the SDKs apply the choice made in the consent
-  platform's form (ads/ConsentGateway.kt).
+  Merged in by the Google Mobile Ads SDK for the banner ad
+  (ads/AdBanner.kt). Keep the Play "Advertising ID" form at Yes. Where
+  consent is required, ads are personalized only with it: the SDK applies
+  the choice made in Google's consent form (ads/UmpConsentGateway.kt).
 
 android.permission.ACCESS_ADSERVICES_ATTRIBUTION / _AD_ID / _TOPICS
   Merged in by the same SDK for Android 13+'s Privacy Sandbox APIs; the app
@@ -55,6 +52,8 @@ Merged in by androidx.work (WorkManager), not declared by the app
 WAKE_LOCK, RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE
   WorkManager's standard set so the periodic alert-poll survives a
   reboot and can finish a check the device would otherwise doze through.
+  RECEIVE_BOOT_COMPLETED is also declared by the app itself, because the
+  Google Mobile Ads SDK strips it from every library's manifest.
   The app never starts a foreground service of its own and never shows
   a foreground-service notification.
 

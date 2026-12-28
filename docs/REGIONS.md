@@ -204,15 +204,13 @@ non-personalized ads. The app keeps that behind one seam on each platform:
 `ads/ConsentGateway` + `ads/AdsConsent` on Android, `AdsService.swift` on
 iOS. The shared UI sees only `canShowAds` and `privacyOptionsRequired`.
 
-**google-ads-exit (2026-11):** Google's UMP and the Google Mobile Ads SDK
-were removed in Stage A. Stage B puts the **InMobi CMP** (IAB CMP 10,
-`raylytics-763`) and **Appodeal mediation** (`raylytics-0cz`) behind the
-seams on Android, in `ads/InMobiConsentGateway` and `ads/AppodealAds` (a
-build without ids falls back to `NoConsentGateway`, which answers "no").
-The iPhone app ran the same stack from 0.4.2 to 0.5.0 (10) and went back
-to **Google Mobile Ads behind Google's UMP** on 2026-12-17
-(`AdsService.swift`; docs/APP_STORE.md "Gotchas" has why). "The CMP" below
-is InMobi's on Android and Google's on the iPhone. The rules the
+Both platforms use **Google Mobile Ads behind Google's User Messaging
+Platform** (UMP): `ads/UmpConsentGateway` and `ads/GoogleAds` on Android (a
+build without ids falls back to `NoConsentGateway`, which answers "no"),
+`AdsService.swift` on the iPhone. Each spent some versions on Appodeal
+behind the InMobi CMP and left it for the same reason: Appodeal asks for
+consent a second time by itself (docs/APP_STORE.md "Gotchas",
+just-my-weather-5j95). "The CMP" below is Google's. The rules the
 integration keeps:
 
 - Every launch, MainActivity (on iOS, `AdsService.swift`) asks the CMP
@@ -220,11 +218,13 @@ integration keeps:
   owns Remove Ads — an owner never meets the consent flow. Where consent is
   needed, the CMP shows its form.
 - The ad SDK starts, and the banner loads, only once the CMP allows ads.
-  Before an answer there are no ads.
+  Before an answer there are no ads. A request that failed, or a form that
+  never showed, is not an answer; the app asks again the next time it comes
+  to the front. A refusal is one: Google then serves a limited ad.
 - Where a form applies, App settings shows **Privacy choices**, which
-  reopens the CMP's form (the TCF form in the EEA, UK and Switzerland; on
-  Android also the US opt-out notice in states with a privacy law, which
-  the iPhone's AdMob account has no message for as of 2026-12-17). Remove Ads is offered
+  reopens the CMP's form (the TCF form in the EEA, UK and Switzerland; a US
+  opt-out notice only once one is published in the AdMob account, which
+  has none as of 2026-12-28). Remove Ads is offered
   until it is bought, also while no banner can show: App Review has to
   find the purchase whatever it chose in the form (docs/APP_STORE.md, the
   0.5.0 (6) rejection).
@@ -299,7 +299,7 @@ first. The detail is in `localization/PLAN.md`.
 ## Files at a glance
 
 - `region/Region.kt`: what a region is (`Region`, `PlayStatus`).
-- `ads/AdsConsent.kt`, `ads/ConsentGateway.kt` (app): whether ads may run (the InMobi CMP through `InMobiConsentGateway`; `NoConsentGateway` in a build without ad ids). iOS: `iosApp/JustMyWeather/Platform/AdsService.swift` (Google's UMP, then ATT where a yes allows it, then Google Mobile Ads).
+- `ads/AdsConsent.kt`, `ads/ConsentGateway.kt` (app): whether ads may run (Google's UMP through `UmpConsentGateway`; `NoConsentGateway` in a build without ad ids). iOS: `iosApp/JustMyWeather/Platform/AdsService.swift` (Google's UMP, then ATT where a yes allows it, then Google Mobile Ads).
 - `region/Regions.kt`: **the registry**, plus derived conventions for every country.
 - `region/RegionResolver.kt`: the decision order, the user's settings, and the clues.
 - `region/RegionRepository.kt`, `AndroidRegionSignals.kt` (app), `IosRegionSignals.kt` (iosMain): gathering and remembering clues.
