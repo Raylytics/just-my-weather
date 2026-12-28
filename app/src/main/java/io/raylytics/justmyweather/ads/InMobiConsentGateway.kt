@@ -376,11 +376,13 @@ class InMobiConsentGateway(
 
     override fun onCCPAConsentGiven(consentString: String) {}
 
-    /** An error is an answer too: no form will come. Ads stay off unless a
-     * stored choice allows them (canRequestAds reads the IAB keys the CMP
-     * persisted on an earlier launch). */
+    /** An error is an answer too, unless a form is up or only its logo is
+     * missing (AdsRules.errorIsAnswer): no form will come. Ads stay off
+     * unless a stored choice allows them (canRequestAds reads the IAB keys
+     * the CMP persisted on an earlier launch). */
     override fun onCmpError(error: ChoiceError) {
         Log.w(TAG, "cmp error: $error")
+        if (!AdsRules.errorIsAnswer(formVisible, error == ChoiceError.FAILED_LOGO_DOWNLOAD)) return
         val first = !answered
         answered = true
         formVisible = false

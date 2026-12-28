@@ -122,6 +122,18 @@ object AdsRules {
             else -> HiddenStatus.WAIT
         }
 
+    /**
+     * Whether an error from the CMP ends the wait for its form. Not while a
+     * form is on screen: the user is still answering it, and its closing is
+     * the answer. And never a logo that failed to download ([logoOnly]): the
+     * form shows without it. Taking that for an answer opened the location
+     * prompt on top of the form (just-my-weather-08u5).
+     */
+    fun errorIsAnswer(
+        formVisible: Boolean,
+        logoOnly: Boolean,
+    ): Boolean = !formVisible && !logoOnly
+
     /** A "Privacy choices" entry is owed wherever a form applies: the TCF
      * regions and the US states with an opt-out notice. */
     fun privacyOptionsRequired(

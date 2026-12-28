@@ -134,4 +134,12 @@ class AdsRulesTest {
             "first US launch: a status naming the regulation may come just before the notice",
         )
     }
+
+    @Test
+    fun `an error under an open form or about its logo is not an answer`() {
+        assertFalse(AdsRules.errorIsAnswer(formVisible = true, logoOnly = true), "seen in the EEA")
+        assertFalse(AdsRules.errorIsAnswer(formVisible = true, logoOnly = false), "its closing is the answer")
+        assertFalse(AdsRules.errorIsAnswer(formVisible = false, logoOnly = true), "the form still comes")
+        assertTrue(AdsRules.errorIsAnswer(formVisible = false, logoOnly = false), "no form will come")
+    }
 }
