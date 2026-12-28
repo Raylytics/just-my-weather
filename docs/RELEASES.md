@@ -332,6 +332,35 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.3 — versionCode 30, Play internal 2026-12-28
+
+Cut with Evan's go-ahead for this upload. Built from 448e8eb, the commit
+tagged v0.5.3 (versionCode 29 there; the upload script raised it to 30, and
+29 was never uploaded). CI, Maestro included, was green on that commit.
+verify.sh passed in the cut (825 tests). Uploaded bundle 12,023,393 bytes,
+down from 33.6 MB for build 28.
+
+The first Android build back on Google Mobile Ads, behind Google's UMP
+(#102). AdMob has an Android-only European message with "Do not consent" on
+its first page, and a US opt-out message for Connecticut only, reached from
+Settings, Privacy choices. The full list of changes is CHANGELOG.md's 0.5.3
+section.
+
+Settings survive the update: `scripts/android/upgrade-check.sh v0.5.2`
+passed on Pixel_7_API_35 on 2026-12-28, on 49b93c6. Only release scripts,
+docs and the versionCode changed between that and this build.
+`PreferencesCompatibilityTest` is green, with the 0.5.2 fixture among its
+files.
+
+What's new sheet: snooze, a sound for each alert, profiles.
+
+Tester notes: "0.5.3 test build. New: snooze an alert from its
+notification, give each alert its own sound, and save your setup as a
+profile (in Settings). Ads now come from Google. In Europe and the UK
+you'll be asked for consent again, and "Do not consent" is on the first
+page. Please check that your layout, alerts and widgets are just as you
+left them after updating."
+
 ## 0.5.2 — versionCode 28, Play production 2026-12-11 (internal the same day)
 
 Cut with Evan's go-ahead ("go. cut build 28 also approved if 1 and 2 +
