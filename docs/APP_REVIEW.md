@@ -248,6 +248,9 @@ Do these on the build that will be submitted, and say so in its
 15. The Maestro suite on the simulator on the commit being cut, and the
     first-run walk by hand from a deleted app: location, consent, ATT,
     the first-run guide, a glance with weather on it.
+16. The Swift tests pass on the commit being cut (`xcodebuild test`, the
+    command is in CLAUDE.md "iOS app"; boot the simulator first). No
+    script, hook or CI job runs them, and the path tables above cite them.
 
 ## What is not covered
 

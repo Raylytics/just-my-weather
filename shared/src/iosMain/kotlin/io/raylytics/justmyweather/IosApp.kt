@@ -23,6 +23,7 @@ import io.raylytics.justmyweather.billing.PurchaseHost
 import io.raylytics.justmyweather.billing.PurchaseRecord
 import io.raylytics.justmyweather.data.nws.UrlSessionTransport
 import io.raylytics.justmyweather.data.places.BundlePlaceSource
+import io.raylytics.justmyweather.data.setAsideUnreadable
 import io.raylytics.justmyweather.region.IosRegionSignals
 import io.raylytics.justmyweather.ui.AppRoot
 import io.raylytics.justmyweather.ui.AppViewModels
@@ -64,7 +65,11 @@ class IosApp(private val platform: IosPlatform) {
 
     val graph: AppGraph =
         AppGraph(
-            dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { settingsFile().toPath() }),
+            dataStore =
+                PreferenceDataStoreFactory.createWithPath(
+                    corruptionHandler = setAsideUnreadable { settingsFile().toPath() },
+                    produceFile = { settingsFile().toPath() },
+                ),
             nwsTransport = UrlSessionTransport.uncached(),
             metNoTransport = UrlSessionTransport.cached(),
             loadPlaces = BundlePlaceSource::load,

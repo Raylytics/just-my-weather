@@ -25,9 +25,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
 . "$SCRIPT_DIR/common.sh"
 
-load_team_properties
-require_vars IOS_ASC_KEY_ID IOS_ASC_ISSUER_ID
-
 # Find the IPA. Prefer an explicit arg; otherwise discover under build/ios/export.
 IPA_PATH="${1:-}"
 if [ -z "$IPA_PATH" ]; then
@@ -36,6 +33,21 @@ fi
 if [ -z "$IPA_PATH" ] || [ ! -f "$IPA_PATH" ]; then
   die "no IPA found. Pass a path or run scripts/ios/export-ipa.sh --method app-store-connect first."
 fi
+
+# The IPA must carry the build number project.yml records. One that does not
+# was made by a rehearsal (which archives with the NEXT number and writes it
+# nowhere) or before a later bump: a build no commit describes.
+expected_build=$(read_build_number)
+ipa_plist=$(mktemp -t justmyweather-ipa.XXXXXX)
+unzip -p "$IPA_PATH" 'Payload/*.app/Info.plist' > "$ipa_plist" 2>/dev/null || true
+ipa_build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$ipa_plist" 2>/dev/null) || ipa_build=""
+rm -f "$ipa_plist"
+[ -n "$ipa_build" ] || die "could not read CFBundleVersion from $IPA_PATH"
+[ "$ipa_build" = "$expected_build" ] \
+  || die "$IPA_PATH is build $ipa_build, but iosApp/project.yml says $expected_build. Not uploading a build no commit records; cut one with release-testflight.sh."
+
+load_team_properties
+require_vars IOS_ASC_KEY_ID IOS_ASC_ISSUER_ID
 
 # If ascKeyPath is set, copy the .p8 into a place altool will find.
 # We can't pass a path directly to altool's --apiKey; it always looks
@@ -57,7 +69,6 @@ if [ -n "${IOS_ASC_KEY_PATH:-}" ]; then
 fi
 
 echo "==> Uploading $IPA_PATH to App Store Connect" >&2
-echo "    keyId=$IOS_ASC_KEY_ID issuerId=$IOS_ASC_ISSUER_ID" >&2
 
 # altool has a charming habit of exiting 0 even on validation errors
 # — printing "UPLOAD FAILED with N errors" and then ending with a
