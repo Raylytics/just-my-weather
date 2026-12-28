@@ -12,9 +12,8 @@
 # Afterwards: commit the versionCode bump and log the cut in docs/RELEASES.md.
 # Only --notes and --status are accepted; anything else (a different track,
 # an explicit AAB) contradicts the intent of this script — run upload-play.sh
-# directly. It refuses blank or placeholder Appodeal and InMobi CMP ids
-# (require_ads_configured; google-ads-exit Stage B, replacing the AdMob id
-# check Stage A removed). Before the app's first production release Play accepts only
+# directly. It refuses missing, placeholder or sample AdMob ids
+# (require_ads_configured). Before the app's first production release Play accepts only
 # draft releases, so until launch run this with `--status draft` and roll
 # the draft out from the console (docs/PLAY_STORE.md).
 #

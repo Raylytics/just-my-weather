@@ -19,7 +19,7 @@ captures/
 *.keystore
 !debug.keystore
 keystore.properties
-# Android: Appodeal app key + InMobi p-code (google-ads-exit Stage B); example committed
+# Android's ids of the Appodeal + InMobi builds (0.5.1, 0.5.2); a clone may still hold one
 app/ads.properties
 play.properties
 **/play-service-account.json
@@ -80,5 +80,5 @@ build/
 
 # AdMob ids for the iOS app (copy AdMob.xcconfig.example); not secrets, kept per machine
 iosApp/Config/AdMob.xcconfig
-# AdMob ids for Android from before the Google ads exit; a clone may still hold one
+# AdMob ids for the Android app (copy app/admob.properties.example); not secrets, kept per machine
 app/admob.properties

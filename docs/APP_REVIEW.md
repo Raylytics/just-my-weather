@@ -43,8 +43,8 @@ Evan's decision that day, with the AdMob account reinstated: the iPhone
 app goes back to **Google Mobile Ads behind Google's consent platform
 (UMP)**, the stack 0.4.0 shipped with (that review's only finding was the
 Restore purchases row). Everything below describes that stack. Android
-stays on Appodeal behind the InMobi CMP (just-my-weather-5j95 tracks its
-own second-form check).
+followed on 2026-12-28, after the same second form was seen there in the EEA
+(just-my-weather-5j95).
 
 ### 2026-12-16 in detail: two things asked the question (the Appodeal builds)
 

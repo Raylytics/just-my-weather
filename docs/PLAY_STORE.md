@@ -66,24 +66,25 @@ touches the listing, that constant, and this line.
 
 ### 4b. Ad network ids
 
-- **google-ads-exit (2026-11):** AdMob is gone (Stage A); Appodeal
-  mediation behind the InMobi CMP replaced it (Stage B). The ids live in
-  gitignored `app/ads.properties` (copy `app/ads.properties.example`):
-  `appodealAppKey` is the Appodeal app for Google Play (Appodeal → Apps →
-  Just My Weather, the Google Play row, not the iOS one) and `inmobiPcode`
-  the InMobi account's p-code. `release-internal.sh` and
-  `bundle-release.sh` refuse blank or placeholder ids. Debug builds serve
-  Appodeal's test ads. Nothing is cut before Stage C passes
-  (`raylytics/docs/ad-migration/RUNBOOK.md`).
-- The ad SDKs merge permissions into the manifest that the app's own does
-  not declare: `AD_ID`, Unity's `ACCESS_ADSERVICES_ATTRIBUTION` and
-  `_TOPICS`, AppLovin's `ACCESS_WIFI_STATE`, `VIBRATE` and `CHECK_LICENSE`,
-  Vungle and BidMachine's `com.amazon.privacypass.ATTEST`. Vungle's external
-  storage pair (maxSdkVersion 18, inert at minSdk 24) is removed in the
-  manifest. Stage D reconciles these with the Data safety form.
+- **AdMob, since 2026-12-28** (Evan's decision, just-my-weather-5j95), as
+  before 0.5.1 and as on the iPhone. The app id and the banner unit live in
+  gitignored `app/admob.properties` (copy `app/admob.properties.example`);
+  `release-internal.sh` and `bundle-release.sh` refuse missing, placeholder
+  or sample ids. Debug builds use the real app id, because the consent
+  messages belong to it, and always Google's sample banner unit.
+- The consent messages are published in the AdMob console (Privacy &
+  messaging), per app. The one for the EEA, the UK and Switzerland is live
+  for the Android app (seen 2026-12-28). Where consent is required and no
+  message is published, there are no ads.
+- To walk a region's path on an emulator without a VPN (debug build):
+  `adb shell am start -n io.raylytics.justmyweather/.MainActivity --es
+  consentGeography eea` (or `us`, `other`, `unreachable`,
+  `unreachable-eea`); `adb logcat -s ads` shows the sequence.
+- 0.5.1 and 0.5.2 ran Appodeal mediation behind the InMobi CMP
+  (google-ads-exit). Appodeal's core asked for consent again with a form of
+  its own, over the answer already given.
 - Keep the Play Console's **Advertising ID** declaration and the Data
-  safety form in step with the ad SDK (`store-assets/play-store-listing.md`);
-  Stage D of the epic drafts the Appodeal, ad network and CMP rows.
+  safety form in step with the ad SDK (`store-assets/play-store-listing.md`).
 
 ### 5. First upload is manual — done 2026-10-02 (versionCode 2)
 
@@ -176,8 +177,7 @@ cut bumps to 3.
 - Data safety and the Advertising ID declaration are separate forms. Since
   2026-10-03 the app carries a banner ad (just-my-weather-zi8.3), so both
   apply: Advertising ID **Yes**, and Data safety carries the ad SDK's rows
-  in `store-assets/play-store-listing.md` (AdMob's today; Appodeal's, its
-  networks' and the CMP's after google-ads-exit Stage D). Re-check both
+  in `store-assets/play-store-listing.md`. Re-check both
   whenever the ad SDK changes.
 
 ## Raising a staged rollout

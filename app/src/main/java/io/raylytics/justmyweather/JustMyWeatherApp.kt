@@ -8,9 +8,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import io.raylytics.justmyweather.ads.AdsConsent
 import io.raylytics.justmyweather.ads.AdsRules
-import io.raylytics.justmyweather.ads.AppodealAds
-import io.raylytics.justmyweather.ads.InMobiConsentGateway
+import io.raylytics.justmyweather.ads.GoogleAds
 import io.raylytics.justmyweather.ads.NoConsentGateway
+import io.raylytics.justmyweather.ads.UmpConsentGateway
 import io.raylytics.justmyweather.alerts.AlertNotifier
 import io.raylytics.justmyweather.alerts.AlertScheduling
 import io.raylytics.justmyweather.alerts.AlertWorker
@@ -138,32 +138,41 @@ class AppContainer private constructor(
      * so when the switch is on and nothing can receive. */
     fun gadgetbridgeInstalled(): Boolean = gadgetbridgeBroadcaster.hasReceiver()
 
-    // The ad and consent ids from app/ads.properties (via BuildConfig); blank
-    // or placeholder in a clone without the file, which then runs ad-free.
-    private val appodealAppKey = AdsRules.id(BuildConfig.APPODEAL_APP_KEY)
-    private val inmobiPcode = AdsRules.id(BuildConfig.INMOBI_PCODE)
-
-    // Appodeal mediation, started by the consent gate below (google-ads-exit
-    // Stage B). AdBanner draws from it.
-    val appodealAds = AppodealAds(appContext, appodealAppKey)
+    // Google Mobile Ads, started by the consent gate below. AdBanner draws
+    // from it.
+    val googleAds =
+        GoogleAds(
+            appContext,
+            AdsRules.bannerUnitId(BuildConfig.DEBUG, BuildConfig.ADMOB_BANNER_UNIT_ID),
+            scope,
+        )
 
     // Whether ads may run at all is the consent platform's call (ads/ConsentGateway):
-    // the InMobi CMP asks the user where the law requires it (the TCF regions'
-    // form, the US states' opt-out notice) and says "not required" elsewhere.
+    // Google's asks the user where the law requires it and says "not required"
+    // elsewhere.
     // The ads SDK starts once, only after that — and never for an owner of
-    // Remove Ads, who has nothing to show. Without ids there is no CMP and no
-    // SDK (NoConsentGateway never allows ads).
+    // Remove Ads, who has nothing to show. Without ids (a clone with
+    // no app/admob.properties) there is no consent request and no SDK
+    // (NoConsentGateway never allows ads).
     val adsConsent =
         AdsConsent(
-            if (AdsRules.configured(appodealAppKey, inmobiPcode)) {
-                InMobiConsentGateway(appContext, inmobiPcode)
+            if (AdsRules.configured(BuildConfig.ADMOB_APP_ID, BuildConfig.ADMOB_BANNER_UNIT_ID)) {
+                UmpConsentGateway(
+                    appContext,
+                    debugGeography =
+                        if (BuildConfig.DEBUG) {
+                            { it.intent?.getStringExtra("consentGeography") }
+                        } else {
+                            null
+                        },
+                )
             } else {
                 NoConsentGateway()
             },
         ) {
             scope.launch {
                 if (!removeAdsManager.ownsRemoveAdsNow()) {
-                    withContext(Dispatchers.Main) { appodealAds.start() }
+                    withContext(Dispatchers.Main) { googleAds.start() }
                 }
             }
         }

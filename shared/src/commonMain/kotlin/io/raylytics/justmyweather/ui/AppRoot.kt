@@ -86,8 +86,7 @@ fun AppRoot(
      * button (a platform twin: docs/PARITY.md). */
     onPreviewAlertSound: ((AlertSound) -> Unit)? = null,
     /** Whether this launch could not reach the consent platform, so ads are
-     * waiting for it. The iPhone host reports it; Android does not yet
-     * (just-my-weather-m3ba), and Settings there keeps its general note. */
+     * waiting for it. Settings then says so instead of its general note. */
     consentUnreachable: StateFlow<Boolean> = ConsentReached,
 ) {
     val alertsReliability by backgroundAlerts.collectAsStateWithLifecycle()

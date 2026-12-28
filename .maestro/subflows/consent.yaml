@@ -1,11 +1,10 @@
 # Answer the consent platform on a fresh install. Every flow runs this right
-# after its clearState launchApp. The two platforms run different ad stacks
-# (CLAUDE.md "ads/"), so they meet different screens.
+# after its clearState launchApp. Both platforms use Google's consent platform
+# (CLAUDE.md "ads/"), but the iPhone adds Apple's tracking question.
 #
-# ANDROID, a build with ad ids (app/ads.properties): the InMobi CMP shows
-# its notice on the first launch wherever a regulation applies. From a US
-# IP that is the opt-out notice ("ACCEPT ALL", then a "choices saved" alert
-# with "OK"); in the EEA/UK the TCF form.
+# ANDROID, a build with the AdMob ids (app/admob.properties): Google's
+# consent form in the EEA, the UK and Switzerland ("Consent"), and nothing
+# where no form applies.
 #
 # IPHONE, a build with the AdMob app id (iosApp/Config/AdMob.xcconfig):
 # where no consent form applies, Google's explainer ("Our app wants to stay
@@ -24,29 +23,17 @@ appId: io.raylytics.justmyweather
     when:
       platform: Android
     commands:
-      # Waits for the notice itself, not "whichever comes first": the app
-      # renders first and the CMP sheet arrives a moment later.
+      # Waits for the form itself, not "whichever comes first": the app
+      # renders first and the form arrives a moment later.
       - extendedWaitUntil:
-          visible: 'ACCEPT ALL|Accept all'
-          timeout: 15000
+          visible: 'Consent'
+          timeout: 8000
           optional: true
-      # Only when the notice is up: an optional tap still searches before
-      # it skips, so a build without ids (CI) would pay for each one on
-      # every flow.
       - runFlow:
           when:
-            visible: 'ACCEPT ALL|Accept all'
+            visible: 'Consent'
           commands:
-            - tapOn: 'ACCEPT ALL|Accept all'
-            # The "choices saved" alert can arrive after an immediate OK tap
-            # has already given up (open-frame 1.5.4 gate, 2026-11-10).
-            - extendedWaitUntil:
-                visible: 'Your privacy choices have been saved.*'
-                timeout: 15000
-                optional: true
-            - tapOn:
-                text: 'OK'
-                optional: true
+            - tapOn: 'Consent'
 - runFlow:
     when:
       platform: iOS

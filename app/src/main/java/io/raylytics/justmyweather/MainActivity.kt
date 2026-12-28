@@ -35,6 +35,7 @@ import io.raylytics.justmyweather.ui.settings.AppSettingsViewModel
 import io.raylytics.justmyweather.ui.settings.RegionViewModel
 import io.raylytics.justmyweather.ui.theme.ThemeViewModel
 import io.raylytics.justmyweather.widget.WidgetRefreshWorker
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.minutes
 
@@ -185,6 +186,7 @@ class MainActivity : ComponentActivity() {
                 viewModels = viewModels,
                 canShowAds = container.adsConsent.canShowAds,
                 privacyOptionsRequired = container.adsConsent.privacyOptionsRequired,
+                consentUnreachable = container.adsConsent.consentUnreachable,
                 onEnterAlerts = ::requestNotificationsIfNeeded,
                 onPrivacyChoices = { container.adsConsent.showPrivacyOptions(this@MainActivity) },
                 onBuyRemoveAds = { appSettingsViewModel.buyRemoveAds(this@MainActivity) },
@@ -200,7 +202,7 @@ class MainActivity : ComponentActivity() {
                     },
                 onPreviewAlertSound = soundPreview::play,
                 version = "${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
-                adBanner = { AdBanner(container.appodealAds) },
+                adBanner = { AdBanner(container.googleAds) },
                 support = supportHost,
                 // The bars sit on the app-painted background, and the user can
                 // force a mood against the system setting — so bar icon contrast
@@ -219,6 +221,17 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 },
             )
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A launch that could not reach the consent platform asks it again
+        // now, unless Remove Ads was bought in the meantime.
+        lifecycleScope.launch {
+            if (!container.adsEntitlementRepository.adsRemoved.first()) {
+                container.adsConsent.retryIfUnreachable(this@MainActivity)
+            }
         }
     }
 

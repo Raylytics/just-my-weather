@@ -1,0 +1,6 @@
+# AdMob ids for the Android app. Copy to app/admob.properties (gitignored)
+# and fill in from the AdMob console (Apps > Just My Weather, Android). A
+# build without them shows no ads. A debug build uses the app id (the consent
+# forms belong to it) and always Google's sample banner unit.
+appId=ca-app-pub-XXXXXXXXXXXXXXXX~NNNNNNNNNN
+bannerUnitId=ca-app-pub-XXXXXXXXXXXXXXXX/NNNNNNNNNN

@@ -50,7 +50,7 @@ checklist are in `store-assets/ASO_NOTES.md`.
 | Category | Weather |
 | Tags | Pick from Play's fixed list, up to five: Weather, Forecast, and whichever of its entries read closest to Modular / Custom / Customization (the list is only visible in the console; record the exact picks here once chosen). See `ASO_NOTES.md`. |
 | Free or paid | Free |
-| Contains ads | **Yes** — one banner at the bottom of the glance (decided 2026-10-03), served through Appodeal mediation from 0.5.1 (AdMob before) |
+| Contains ads | **Yes** — one banner at the bottom of the glance (decided 2026-10-03), served by Google AdMob (0.5.1 and 0.5.2 used Appodeal mediation) |
 | In-app purchases | **Yes** — `remove_ads`, one-time non-consumable, **USD 0.99** (Monetize with Play → Products → One-time products; just-my-weather-6ii) |
 
 ## Contact details
@@ -112,7 +112,7 @@ Re-capture when a listed screen changes visibly.
 | Declaration | Answer |
 |---|---|
 | Privacy policy | URL above |
-| Ads | **Yes**, the app contains ads (Appodeal-mediated banner from 0.5.1, removable with the $0.99 purchase) |
+| Ads | **Yes**, the app contains ads (one Google AdMob banner, removable with the $0.99 purchase) |
 | App access | All functionality is available without special access (no login) |
 | Content rating | IARC questionnaire → Utility / Productivity / Communication / Other; no violence, sexuality, language, controlled substances, gambling, or user interaction → **Everyone** |
 | Target audience | 13 and older (not directed at children). With ads this matters: choosing any under-13 band pulls the app into the Families policy (certified ad SDKs, no ad ID) — keep it 13+. |
@@ -122,7 +122,7 @@ Re-capture when a listed screen changes visibly.
 | Government app | No |
 | Financial features | None |
 | Health | No health features |
-| Advertising ID | **Yes** — used by the ad SDKs (Appodeal and its networks from 0.5.1). Purposes: Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Analytics added 2026-12-03 to match the Data safety form). The SDKs merge the `com.google.android.gms.permission.AD_ID` permission; leave it in. |
+| Advertising ID | **Yes** — used by the Google Mobile Ads SDK. Purposes: Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Analytics added 2026-12-03 to match the Data safety form). The SDK merges the `com.google.android.gms.permission.AD_ID` permission; leave it in. |
 
 ## Data safety form
 
@@ -134,7 +134,9 @@ Re-capture when a listed screen changes visibly.
 | Independent security review | No |
 
 Data types, as live in the console (read back 2026-12-03; current since the
-2026-11-12 resubmission for Appodeal, just-my-weather-761):
+2026-11-12 resubmission for Appodeal, just-my-weather-761). Checked against
+Google's disclosure page for its ad SDK on 2026-12-28: the same rows hold for
+AdMob, so the move back needs no change to the form:
 
 | Type | Collected | Shared | Required / optional | Purpose |
 |---|---|---|---|---|
@@ -172,8 +174,7 @@ Notes for the form:
   the privacy policy's "Bug reports and ideas you send" section. (Decided by
   the agent 2026-10-02 as a recommendation; Evan confirms when filling the
   form.)
-- **The ad rows** (written for AdMob, carried over to Appodeal in 0.5.1,
-  which added Crash logs and Other app performance data) follow Google's own
+- **The ad rows** follow Google's own
   disclosure guidance for the Google Mobile Ads SDK (https://developers.google.com/admob/android/privacy/play-data-disclosure):
   IP-derived approximate location, the advertising ID / device identifiers,
   ad interactions, and SDK diagnostics, all **shared** with Google, used for
@@ -222,6 +223,7 @@ cover elsewhere, but the current-conditions, hourly, and alert paths would not.
   (just-my-weather-t1e, resolved 2026-10-03).
 - Play allows free → paid but not paid → free; the app stays Free and
   monetises through ads + the purchase.
-- app-ads.txt: raylytics.io/app-ads.txt carries Appodeal's seller list
-  (publisher-level, covers every Raylytics app). The listing's Website must be
+- app-ads.txt: raylytics.io/app-ads.txt must carry Raylytics' own AdMob
+  seller line (`google.com, pub-..., DIRECT, f08c47fec0942fa0`); it also holds
+  Appodeal's seller list (publisher-level, covers every Raylytics app). The listing's Website must be
   on raylytics.io for the ad networks to find it.
