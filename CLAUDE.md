@@ -703,26 +703,16 @@ platform difference:
   `AdBanner` is the only composable that draws an ad (one, at the foot of the
   glance); `ConsentGateway` is the seam to the consent platform and
   `AdsConsent` the gate that starts the ad SDK once consent allows.
-  **google-ads-exit:** Google Mobile Ads and UMP were removed in Stage A
-  (`raylytics/docs/ad-migration/RUNBOOK.md`); Stage B puts Appodeal
-  mediation (on Appodeal's own network accounts) behind the InMobi CMP
-  **on Android**: `InMobiConsentGateway` (the CMP), `AppodealAds` (the
-  SDK, started by `AdsConsent` only once the CMP allows ads) and
-  `AdBanner` (Appodeal's one banner view, shown from the init callback).
-  A build without ids (`app/ads.properties`) runs ad-free
-  (`NoConsentGateway`), and the release scripts refuse it.
-  **The iPhone app went back to Google on 2026-12-17** (Evan's decision,
-  with the AdMob account reinstated): Google Mobile Ads behind Google's
-  User Messaging Platform, in `AdsService.swift`, after four App Review
-  rejections, the last two caused by Appodeal's bundled consent manager
-  asking Apple's tracking question and showing a second consent form by
-  itself. `AdsRules` holds the pure decisions on each platform.
-  `scripts/check-no-google-ads.sh` (pre-commit and CI) keeps the two
-  apart: outside `iosApp/` and `scripts/ios/` it refuses anything that
-  needs the AdMob account, and any direct use of Google's User Messaging
-  Platform or Appodeal's own consent manager (Appodeal pulls both in
-  transitively); inside them it refuses Appodeal and the InMobi CMP
-  coming back.
+  Both apps use **Google Mobile Ads behind Google's User Messaging
+  Platform (UMP)**, with no mediation: `UmpConsentGateway` and `GoogleAds`
+  on Android (since 2026-12-28), `AdsService.swift` on the iPhone (since
+  2026-12-17). Both left Appodeal behind the InMobi CMP because Appodeal
+  asks for consent a second time by itself (docs/APP_REVIEW.md,
+  just-my-weather-5j95). A build without ids (`app/admob.properties`) runs
+  ad-free (`NoConsentGateway`), and the release scripts refuse it.
+  `AdsRules` holds the pure decisions on each platform.
+  `scripts/check-ad-stack.sh` (pre-commit and CI) refuses Appodeal, the
+  InMobi CMP and any mediation adapter coming back.
   `RemoveAdsManager` keeps the on-device entitlement in step with Play behind
   the `BillingGateway` seam.
   See `docs/architecture.md`.
@@ -831,7 +821,7 @@ on iOS": check `scripts/release-drift.sh`.
 | `IOS_ASC_KEY_ID`, `IOS_ASC_ISSUER_ID`, `IOS_ASC_KEY_PATH` (`ascKeyId` / `ascIssuerId` / `ascKeyPath`) | `scripts/ios/*`: TestFlight upload, profile creation (ASC API) | gitignored `iosApp/team.properties`, literal values; `.p8` in `~/.appstoreconnect/private_keys/` outside the repo (migrate) | `jmw-asc` (to create; if it is open-frame's key, share `open-frame-asc`) |
 | `PLAY_SERVICE_ACCOUNT` (`serviceAccountJsonPath`) | `scripts/android/upload-play.sh`, `promote-play.sh`, `preflight-play.sh`, `play-countries.sh` | path in gitignored repo-root `play.properties`; JSON key at repo-root `play-service-account.json`, gitignored (migrate) | `jmw-play` (to create; if it is open-frame's service account, share `open-frame-play`) |
 
-Not secrets, stay where they are: `IOS_TEAM_ID` (`teamID`), Play `track` / `packageName`, `local.properties` (SDK path). Ad network and CMP ids ship in the binary: on iOS the AdMob app id and banner unit live in a gitignored xcconfig (`iosApp/Config/AdMob.xcconfig`, example committed), on Android the Appodeal app key and the InMobi CMP p-code in `app/ads.properties` (`appodealAppKey`, `inmobiPcode`; example committed). NWS and MET Norway need no key.
+Not secrets, stay where they are: `IOS_TEAM_ID` (`teamID`), Play `track` / `packageName`, `local.properties` (SDK path). Ad network and CMP ids ship in the binary: on iOS the AdMob app id and banner unit live in a gitignored xcconfig (`iosApp/Config/AdMob.xcconfig`, example committed), on Android the same two in `app/admob.properties` (`appId`, `bannerUnitId`; example committed). NWS and MET Norway need no key.
 
 <!-- BEGIN WYK CONVENTIONS v:1 -->
 ## wyk — planning & handoff over bd
@@ -873,5 +863,5 @@ This repo follows the Raylytics Version Control Standard, tier 1, stack android.
 - Commits follow Conventional Commits 1.0: `type(scope): subject`, subject at most 72 characters, imperative, no trailing period, then a body that says why. Types: feat, fix, perf, refactor, style, docs, test, build, ci, chore, revert. Scopes here: android, ios, shared, ui, alerts, glance, forecast, gazetteer, whatsnew, store, ci, deps, release, docs, vc. Release-script commits use `chore(release): ...` (the old `release: ...` form is not a Conventional Commit type).
 - Never add `Co-Authored-By`, `Generated with`, or any AI byline; the commit-msg hook refuses them. Never use `--no-verify`. Never force-push `main`.
 - Secrets never enter the tree; `.env.example` lists the variables; gitleaks runs in pre-commit and CI.
-- Commands: `pre-commit install --hook-type pre-commit --hook-type commit-msg` once; lint `./gradlew :app:ktlintCheck :shared:ktlintCheck`; test `./gradlew :app:testDebugUnitTest :shared:testAndroidHostTest` (`scripts/verify.sh` is the whole JVM gate); release `scripts/release.sh X.Y.Z` (opens the PR `chore(release): vX.Y.Z`: bumps `VERSION`, which `scripts/sync-version.sh` copies into `versionName` and iOS `MARKETING_VERSION`, bumps `versionCode`, adds the release to CHANGELOG.md with git-cliff), then after the merge `scripts/release.sh --tag X.Y.Z` (tags the merged commit and pushes only the tag; store uploads stay with `scripts/android/release-internal.sh` and `scripts/ios/release-testflight.sh`, after the tag).
+- Commands: `pre-commit install --hook-type pre-commit --hook-type commit-msg` once; lint `./gradlew :app:ktlintCheck :shared:ktlintCheck`; test `./gradlew :app:testDebugUnitTest :shared:testAndroidHostTest` (`scripts/verify.sh` is the whole JVM gate); release `scripts/release.sh X.Y.Z` (bumps `VERSION`, which `scripts/sync-version.sh` copies into `versionName` and iOS `MARKETING_VERSION`, bumps `versionCode`, regenerates CHANGELOG.md with git-cliff, tags `vX.Y.Z`; store uploads stay with `scripts/android/release-internal.sh` and `scripts/ios/release-testflight.sh`, after the tag).
 - Do not commit `.claude/settings.local.json`, `QUEUE.md`, `HANDOFF*`, `.beads/`, scratch notes or session logs.
