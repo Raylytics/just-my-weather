@@ -215,15 +215,17 @@ later in iOS Settings → Just My Weather.
 - **Notifications** — to deliver the alerts you set up. Asked when you first
   open Alerts.
 - **Tracking** — optional; asked through Apple's "Allow to track" prompt,
-  lets ads be personalized as described under "Ads and purchases".
+  lets Google and its ad partners use your device's advertising identifier,
+  as described under "Ads and purchases".
 - **Background App Refresh** — on by default in iOS; lets the app check your
   alert rules while it is closed. Turning it off stops background checks.
 
 ## What the app does NOT do
 
 - No accounts or sign-in.
-- No personalized ads without a choice: ads are personalized only where you
-  allowed tracking and, where required, consented (see "Ads and purchases").
+- No use of your advertising identifier without your choice: Google receives
+  it only if you allow tracking and, where consent is required, also consent
+  (see "Ads and purchases").
 - No analytics, telemetry, or automatic crash reporting run by the developer.
   The ad SDKs' own ad measurement and diagnostics are described under
   "Ads and purchases".
