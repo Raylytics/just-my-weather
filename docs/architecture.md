@@ -93,6 +93,15 @@ the same file format. `PreferencesCompatibilityTest` holds the settings
 shipped builds wrote to byte-for-byte compatibility. That is a release gate:
 see CLAUDE.md "User settings must survive every update".
 
+A settings file that cannot be read at all (a damaged disk, a restore that
+hands over half a file) does not stop the app from opening. Both platforms'
+stores take `data/UnreadableSettings.kt`'s handler: the file is moved aside,
+to `settings.preferences_pb.unreadable` beside it, and the app starts from
+empty settings. Without it DataStore throws on every read and the app
+closes at launch until its data is cleared. Only a file DataStore calls
+corrupt is handled this way; a read that fails for another reason still
+throws and leaves the file where it is.
+
 ## Strings
 
 Every word a screen draws is in one catalog,
