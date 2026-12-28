@@ -9,7 +9,8 @@
 #     before the commit puts the checkout back as it was.
 #
 #   scripts/release.sh --tag X.Y.Z  (after that pull request is merged)
-#     Finds the release commit on main and refuses unless ci is green on it.
+#     Finds the release commit on main and refuses unless ci is green on it
+#     and CHANGELOG.md names every change that is in it.
 #     Signs the tag and pushes the tag only; release.yml then creates the
 #     GitHub Release. Run it again if the push failed.
 #
@@ -32,6 +33,7 @@ SUBJECT="chore(release): $TAG"
 # ---- 1. preconditions -------------------------------------------------------
 # Every tool and every refusal comes before the first change.
 command -v gh >/dev/null || die "gh is not on PATH"
+command -v git-cliff >/dev/null || die "git-cliff is not on PATH"
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || die "not on main"
 [ -z "$(git status --porcelain)" ] || die "working tree not clean"
 git fetch -q origin main
@@ -61,6 +63,18 @@ if [ "$MODE" = tag ]; then
   [ -n "$commits" ] || die "no '$SUBJECT' commit on main: is the release pull request merged?"
   [ "$(printf '%s\n' "$commits" | wc -l)" -eq 1 ] || die "more than one '$SUBJECT' commit on main; tag by hand"
   require_green "$commits"
+  # The changelog was written when the release branch was cut. A change merged
+  # while its pull request was open is in the release but not in that section,
+  # and the next release would not list it either: it starts at this tag.
+  # Main's file is read, not the release commit's, so adding the line there
+  # is the way out.
+  previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' "$commits^" 2>/dev/null || true)"
+  entries="$(git cliff --tag "$TAG" -- "${previous:+$previous..}$commits^")" || die "git-cliff could not list the changes in $TAG"
+  missing=""
+  for id in $(printf '%s\n' "$entries" | grep -oE '/commit/[0-9a-f]{40}' | cut -d/ -f3 | sort -u); do
+    grep -q "$id" CHANGELOG.md || missing="$missing"$'\n'"  $(git log -1 --format='%h %s' "$id")"
+  done
+  [ -z "$missing" ] || die "$TAG contains changes that CHANGELOG.md does not name; add them to its $TAG section through a pull request, then run this again:$missing"
   if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
     [ "$(git rev-parse "$TAG^{commit}")" = "$commits" ] || die "a local tag $TAG points at another commit"
     echo "$TAG exists here on the release commit; pushing it"
@@ -72,7 +86,6 @@ if [ "$MODE" = tag ]; then
   exit 0
 fi
 
-command -v git-cliff >/dev/null || die "git-cliff is not on PATH"
 if [ -x scripts/sync-version.sh ] && [[ "$VERSION" == *-* ]]; then
   die "scripts/sync-version.sh takes X.Y.Z only, not $VERSION"
 fi
