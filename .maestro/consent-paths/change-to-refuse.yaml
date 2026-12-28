@@ -1,5 +1,6 @@
-# After a consent: Privacy choices, refused. Apple's question was answered
-# long ago; nothing may ask it again.
+# Privacy choices, refused: after a consent (Apple's question was answered
+# long ago) or after an earlier refusal (it was never asked). Either way
+# nothing may ask it now.
 appId: io.raylytics.justmyweather
 ---
 - runFlow: privacy-choices.yaml

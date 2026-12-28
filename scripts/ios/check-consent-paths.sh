@@ -38,7 +38,7 @@
 # read Google's forms or the app's own screens there, so the flows in
 # .maestro/consent-paths/ipad tap by position on "JMW iPad (iOS 27)", and
 # the script checks on the log what the iPhone flows check on the screen.
-# Steps 7 and 9 go through the app's Settings, whose button moves when the
+# Steps 6b, 7 and 9 go through the app's Settings, whose button moves when the
 # banner arrives, so there the script first waits for the banner
 # (wait_for_banner).
 
@@ -163,7 +163,8 @@ judge_not_asked() {
 # ad SDK started only after the answer. Who asks depends on the AdMob
 # account: Google's SDK, when an IDFA explainer message is published (the
 # answer then shows as "ads: trackingAnswered=true"), or else this app
-# ("att: answered"). Either is right; two requests, or none, is not.
+# ("att: answered", with a status other than 0: 0 is iOS coming back with
+# the question still open). Either is right; two requests, or none, is not.
 judge_asked_once() {
   local asked started
   app_log
@@ -172,7 +173,7 @@ judge_asked_once() {
   asked=$(line_of "requestTrackingAuthorization")
   started=$(line_of "admob: starting")
   if [ -n "$asked" ] && [ -n "$started" ] && [ "$asked" -lt "$started" ] \
-    && sed -n "${asked},${started}p" "$TMP/log" | grep -q -E "ads: trackingAnswered=true|att: answered"; then
+    && sed -n "${asked},${started}p" "$TMP/log" | grep -q -E "ads: trackingAnswered=true|att: answered, status=[1-3]"; then
     echo "    ok    the ad SDK started after the answer, not before"
   else
     echo "    FAIL  the ad SDK started before ATT was answered"; FAILED=1
@@ -227,7 +228,16 @@ fresh_install eea; flow eea-refuse; judge_not_asked; expect_refused
 echo "== 6. the same install relaunched cold"
 relaunch eea; flow relaunched-quiet; judge_not_asked
 expect "no form was due again" "consent: updated\. status=3 " 1
-echo "== 7. then Privacy choices > Consent: now the prompt is owed"
+echo "== 6b. then Privacy choices, refused again: still no prompt, with the question never answered"
+wait_for_banner
+# On the iPad this form has other buttons than step 9's (refuse-again.yaml).
+if [ "$IPAD" = 1 ]; then flow refuse-again; else flow change-to-refuse; fi
+judge_not_asked
+expect "the form stored the refusal" "privacy options: closed.* purposes=0+ " 1
+echo "== 7. relaunched, then Privacy choices > Consent: now the prompt is owed"
+# A new launch, so the form is opened for the first time in it again: the
+# iPad flow taps by position, and a reopened form can have other buttons.
+relaunch eea; flow relaunched-quiet
 wait_for_banner
 flow change-to-consent "ANSWER=Allow"
 app_log

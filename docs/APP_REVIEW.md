@@ -166,6 +166,7 @@ the app.
 | E3 | Manage options, personalised ads (3 or 4) left off, Confirm | **No** | Yes | Unit; by hand 2026-12-18 with only purpose 1 on (no request in the log, banner loaded). With the IDFA explainer published this path DID ask (rule 3) |
 | E4 | Cold relaunch after E2 or E3 | **No**, and no form | Yes | Script 6 |
 | E5 | After E2: Settings > Ads > Privacy choices > Consent | Yes, once, when the form closes (asked by this app) | Yes | Script 7 |
+| E9 | After E2: Privacy choices, refused again, with Apple's question never answered | **No** | Yes | Script 6b; unit (`AdsServiceTests`) |
 | E6 | After E1: Privacy choices, refused | **No** (answered long ago) | Yes | Script 9 |
 | E7 | No second form or screen from anything after the first | n/a | n/a | Script (the flows assert the glance is back); by hand |
 | E8 | After E2 or E3: a launch where no form applies (a traveller; a VPN switched off) | **No**: the refusal is still stored | Yes | Script 12 (EEA then US debug geography on one install; it also checks that Google kept the refusal); unit (`AdsRulesTests`, `AdsServiceTests`) |
@@ -185,6 +186,7 @@ The form has no close button and cannot be swiped away, so there is no
 | A5 | iOS returns from the ATT request with the question still open | Asked again on the next activation | Starts meanwhile, without the id | Unit (`AdsServiceTests`); not reproduced on a device |
 | A6 | The prompt order on first launch: location, consent form, ATT. Never two at once | | | Script, on the iPhone and the iPad |
 | A7 | After A2, the app becomes active again (a return from another app, or a system alert closing) | Google is asked again, once per activation while there is no answer; then by its region's rules, as on a launch | After the answer | Script 11 (`unreachable-us`: the first request fails, the next is sent); unit (`AdsServiceTests`). Settings > Ads says "Couldn't reach the consent service" meanwhile (script 10, on the iPhone) |
+| A9 | A consent form that is due and fails to load, or has not shown after 60 s | **No**: nobody answered. Google is asked again on the next activation, form included, as in A7. If the late form is on screen by then, that activation asks nothing | No, until the form is answered | Unit (`AdsServiceTests`); not reproduced on a device |
 
 ## Before every submission
 

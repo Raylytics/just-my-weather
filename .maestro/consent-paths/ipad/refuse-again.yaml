@@ -1,0 +1,11 @@
+# After a refusal and a cold relaunch: Privacy choices, refused again, by
+# position on "JMW iPad (iOS 27)". Apple's question was never answered, and
+# a second no must not raise it. Opened in a new launch the form has three
+# buttons (Consent, Do not consent, Manage options), so change-to-refuse's
+# taps do not fit it. The iPhone flow reads the buttons and needs no twin.
+appId: io.raylytics.justmyweather
+---
+- runFlow: privacy-choices.yaml
+- tapOn:
+    point: '447,844' # Do not consent
+- runFlow: after-no.yaml
