@@ -93,7 +93,7 @@ if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then die "tag $TAG alr
 if git rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null; then die "branch $BRANCH already exists here"; fi
 if on_origin "refs/heads/$BRANCH"; then die "branch $BRANCH is already on origin"; fi
 if [ -f CHANGELOG.md ] && grep -q "^## \[$VERSION\]" CHANGELOG.md; then die "CHANGELOG.md already has an entry for $VERSION"; fi
-require_green HEAD
+require_green "$(git rev-parse HEAD)" # GitHub matches a full commit id only
 
 # ---- 2. bump ----------------------------------------------------------------
 detect_stack() {
