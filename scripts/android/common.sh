@@ -91,6 +91,17 @@ read_version_name() {
   sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' "$BUILD_GRADLE" | head -1
 }
 
+# Gate: the upload keystore and its properties file exist. Only the store
+# file's path is read here; the passwords are Gradle's business.
+require_keystore() {
+  local props="$PROJECT_ROOT/app/keystore.properties" store_file path
+  [ -f "$props" ] || die "$props not found. Run scripts/android/gen-upload-keystore.sh (docs/PLAY_STORE.md 'Signing')."
+  store_file="$(sed -nE 's/^[[:space:]]*storeFile[[:space:]]*=[[:space:]]*(.*)$/\1/p' "$props" | head -1)"
+  store_file="${store_file:-release.keystore}"
+  case "$store_file" in /*) path="$store_file" ;; *) path="$PROJECT_ROOT/app/$store_file" ;; esac
+  [ -f "$path" ] || die "upload keystore not found at $path (storeFile in keystore.properties is relative to app/)."
+}
+
 # BSD/GNU sed wrapper.
 sedi() {
   if [ "$(uname)" = "Darwin" ]; then
