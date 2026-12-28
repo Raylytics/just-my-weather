@@ -13,6 +13,12 @@
 #   scripts/android/promote-play.sh [--version-code N] [--from internal] [--to production]
 #                                   [--rollout 1.0] [--notes "user-facing text"]
 #   --version-code defaults to app/build.gradle.kts; --rollout < 1.0 stages the rollout.
+#   Without --notes the release keeps the "What's new" text it has: the target
+#   track's own, if this versionCode is already there, else the source track's.
+#
+# Raising a staged rollout is the same command with a larger --rollout
+# (docs/PLAY_STORE.md "Raising a staged rollout"). It is a production change
+# and needs its own go-ahead.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
@@ -71,9 +77,22 @@ VERSION_CODE="$VERSION_CODE" FROM_TRACK="$FROM_TRACK" TO_TRACK="$TO_TRACK" ROLLO
       if (!DISTRIBUTED.has(match.status)) { console.error(`versionCode ${versionCode} is on ${fromTrack} only as status=${match.status} (never rolled out); refusing.`); process.exit(1); }
       console.log(`verified: versionCode ${versionCode} is on ${fromTrack} (status=${match.status})`);
 
+      // The update replaces the release, notes included, so notes left out are
+      // notes removed. Keep the ones already in front of users when this build
+      // is on the target track (a rollout being raised); otherwise carry the
+      // source release text along, as the console does.
+      const targetRes = await api(token, "GET", `${base}/edits/${editId}/tracks/${encodeURIComponent(toTrack)}`);
+      if (targetRes.status !== 200 && targetRes.status !== 404) { console.error(`read track ${toTrack} failed`, targetRes.status, targetRes.body); process.exit(1); }
+      const onTarget = targetRes.status === 200
+        ? (JSON.parse(targetRes.body).releases || []).find(r => (r.versionCodes || []).includes(String(versionCode)))
+        : undefined;
+      const keptNotes = [onTarget, match].map(r => r && r.releaseNotes).find(n => n && n.length);
+
       const release = {versionCodes: [String(versionCode)], status: rollout < 1 ? "inProgress" : "completed"};
       if (rollout < 1) release.userFraction = rollout;
       if (notes) release.releaseNotes = [{language: "en-US", text: notes}];
+      else if (keptNotes) release.releaseNotes = keptNotes;
+      console.log("release notes: " + (release.releaseNotes ? JSON.stringify(release.releaseNotes) : "NONE"));
       const toRes = await api(token, "PUT", `${base}/edits/${editId}/tracks/${encodeURIComponent(toTrack)}`, {track: toTrack, releases: [release]});
       if (toRes.status !== 200) { console.error(`update track ${toTrack} failed`, toRes.status, toRes.body); process.exit(1); }
       const commitRes = await api(token, "POST", `${base}/edits/${editId}:commit`);

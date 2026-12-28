@@ -180,6 +180,15 @@ cut bumps to 3.
   networks' and the CMP's after google-ads-exit Stage D). Re-check both
   whenever the ad SDK changes.
 
+## Raising a staged rollout
+
+`scripts/android/promote-play.sh --version-code N --rollout 0.5` again, with
+the larger share (leave `--rollout` out for everyone). It needs the build to
+still be on the internal track; if a newer build has replaced it there, raise
+the rollout in the console. Without `--notes` the release keeps the "What's
+new" text it already has on production, and the script prints the text it
+sends. This changes production, so it needs its own go-ahead.
+
 ## Store listing assets
 
 See `store-assets/README.md`. Play enforces a **2:1 maximum aspect ratio** on

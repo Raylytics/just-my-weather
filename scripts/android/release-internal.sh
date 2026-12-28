@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Orchestrator: cut a Play "internal testing" build in one command.
 #
-#   1. refuse a dirty working tree    — the build must be a committed state
+#   1. refuse a dirty working tree    — the build must be a committed state;
+#      and anything the later steps would refuse (--status, the Play and
+#      signing files, VERSION out of step), before the gate and the bump
 #   2. scripts/verify.sh              — the JVM gate (tests, ktlint, APKs)
 #   3. bump-version-code              — Play's monotonic-int rule
 #   4. bundle-release                 — signed AAB
@@ -24,21 +26,44 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/common.sh"
 
 forwarded_args=()
+status=completed
 while [ $# -gt 0 ]; do
   case "$1" in
     --notes) shift; [ $# -gt 0 ] || die "--notes requires a value"; forwarded_args+=(--notes "$1"); shift ;;
     --notes=*) forwarded_args+=("$1"); shift ;;
-    --status) shift; [ $# -gt 0 ] || die "--status requires draft or completed"; forwarded_args+=(--status "$1"); shift ;;
-    --status=*) forwarded_args+=("$1"); shift ;;
+    --status) shift; [ $# -gt 0 ] || die "--status requires draft or completed"; status="$1"; forwarded_args+=(--status "$1"); shift ;;
+    --status=*) status="${1#--status=}"; forwarded_args+=("$1"); shift ;;
     *) die "release-internal.sh only accepts --notes <text> and --status draft|completed. For other tracks or AAB paths, run upload-play.sh directly." ;;
   esac
 done
+
+# upload-play.sh checks this too, but only after the gate, the bump and the
+# bundle: a typo would cost all three.
+case "$status" in
+  draft|completed) ;;
+  *) die "invalid --status '$status': must be draft or completed" ;;
+esac
 
 cd "$PROJECT_ROOT"
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   die "working tree has uncommitted changes; commit (or stash) first so the cut is a known commit."
 fi
+# Untracked scratch elsewhere doesn't reach the build; in the source folders
+# Gradle compiles it. (Ignored files are not listed.)
+untracked=$(git ls-files --others --exclude-standard -- app/src shared/src)
+if [ -n "$untracked" ]; then
+  die "untracked files in the source folders would ship in a build no commit describes; commit or move them:
+$untracked"
+fi
 require_ads_configured
+# What bundle-release.sh and upload-play.sh need, looked for now rather than
+# after the bump.
+require_keystore
+load_play_properties
+require_play_vars PLAY_SERVICE_ACCOUNT PLAY_PACKAGE_NAME
+[ -f "${PLAY_SERVICE_ACCOUNT/#\~/$HOME}" ] || die "service-account JSON not found at $PLAY_SERVICE_ACCOUNT"
+# VERSION edited without a sync would ship the old versionName.
+bash "$PROJECT_ROOT/scripts/sync-version.sh" --check
 # The Maestro flows are not run here (they need an emulator); CI's ui job
 # covers the commit being released. Check it is green before cutting.
 scripts/verify.sh

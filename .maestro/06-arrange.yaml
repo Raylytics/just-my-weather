@@ -37,6 +37,81 @@ appId: io.raylytics.justmyweather
     id: "module_temperature"
 - assertNotVisible: "Done arranging"
 
+# Three steps below act on a point of the screen, not on an element: the
+# corner drag (Maestro can start a swipe at an element's centre, never at
+# its corner) and the two presses on empty ground. So the grid has to stand
+# in the same place on every run, and as shipped it does not. The glance is
+# centred in the room it has, and an official warning for the test's place
+# adds a banner above the grid: the temperature tile's corner sat at 34% of
+# the emulator's height on a calm day and far lower under the warnings New
+# York had for most of December 2026. Two settings fix the grid's place:
+#
+#  - the safety banner goes to the foot of the glance, under the grid;
+#  - Sun is switched on. With its two rows the glance is taller than the
+#    screen, so it starts at the top of its room and scrolls, with or
+#    without a banner under it, on both platforms.
+#
+# Checked 2026-12-27 with a warning out for New York and, for the calm day,
+# with a place outside the US, which never has a banner: the temperature
+# tile's corner was at 31.1% and 31.3% of the emulator's height. Once that
+# tile gives up a row the glance fits the emulator's screen again on a calm
+# day and sits 20 px lower; the two ground presses near the end have room
+# for that.
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Glance"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "section_banner"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+# Without this wait the tap goes where the row was before the centring
+# scroll: on the iPhone it opened nothing, twice out of two runs
+# (2026-12-27).
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "section_banner"
+- scrollUntilVisible:
+    element:
+      id: "banner_bottom"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    id: "banner_bottom"
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Customize Modules"
+    timeout: 20000
+- tapOn: "Customize Modules"
+- assertVisible: "Customize modules"
+- scrollUntilVisible:
+    element:
+      id: "toggle_sun"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "toggle_sun"
+- scrollUntilVisible:
+    element: "Done"
+    direction: UP
+    timeout: 20000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible:
+      id: "module_sun"
+    timeout: 20000
+# As shipped, Conditions sits under the temperature tile, which is as wide as
+# the grid. The assertions after the drags are the other way round.
+- assertVisible:
+    id: "module_conditions"
+    below:
+      id: "module_temperature"
+
 # Long-press any tile to enter arrange mode. The tiles wiggle and take the
 # accent border (neither is assertable here); the Done affordance is the part
 # that must be discoverable, and its appearance is the assertion.
@@ -61,31 +136,37 @@ appId: io.raylytics.justmyweather
 - assertVisible: "Done arranging"
 
 # Resize by dragging a corner. The temperature tile ships 4×2 across the top
-# of the glance; its bottom-right handle is near the right edge of the grid,
-# roughly a third of the way down the screen. Dragging it up and left shrinks
-# the hero; the tile must remain, at whatever size the drag landed on, and the
-# mode must still be live. (Exact cell counts are asserted by ModuleGridTest;
-# this flow only proves the corner path works on real touch events.)
-- swipe:
-    start: "90%, 40%"
-    end: "45%, 30%"
-    duration: 800
-- assertVisible:
-    id: "module_temperature"
-- assertVisible:
-    id: "module_conditions"
-- assertVisible: "Done arranging"
-
-# Drag a tile with a PLAIN swipe — no second long-press, because the tiles are
-# already wiggling. Both must still be on the grid afterwards and the mode
-# still live: a drop that froze mid-air (the bug this gesture path shipped with
-# once) leaves the grid looking intact in a screenshot while a tile sits
-# outside its slot, so the flow keeps acting on them rather than stopping at a
-# visibility check.
-- swipe:
-    start: "50%, 32%"
-    end: "50%, 46%"
-    duration: 800
+# of the glance, and its handle is the dot on its bottom-right corner. The
+# drag starts on that dot and ends two columns to the left, so the tile
+# becomes two columns wide. (Exact cell counts are asserted by
+# ModuleGridTest; this flow proves the corner path works on real touch
+# events.)
+#
+# The start point is measured, per platform: with the grid where the steps
+# at the top put it, the dot is at 91.5%, 30.8% of the API 35 emulator's
+# screen (1080 x 2400) and at 91.1%, 32.9% of the iPhone 16's. A press
+# within 20 dp of the dot takes the handle, about 2% of the height either
+# way. Until 2026-12-27 the drag started at 90%, 40% on both, which is off
+# the handle; it moved nothing and the flow passed all the same, because
+# nothing here looked at what the drag had done (just-my-weather-l2l1). If
+# the glance's layout changes and a point is off the dot again, the
+# assertion after Done fails: measure again.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe:
+          start: "91%, 31%"
+          end: "49%, 31%"
+          duration: 800
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: "91%, 33%"
+          end: "49%, 33%"
+          duration: 800
 - assertVisible:
     id: "module_temperature"
 - assertVisible:
@@ -100,64 +181,83 @@ appId: io.raylytics.justmyweather
     id: "module_temperature"
 - assertVisible: "Refresh"
 
-# A still hold on a tile while arranging is the other way out. The hold that
-# ENTERS the mode never counts, so it takes two: one in, one out. Maestro's
-# long-press runs well past the one-second exit hold.
+# The resize happened: the grid packs its tiles in order, so Conditions has
+# moved up into the room the temperature tile gave up, beside it and no
+# longer under it. A tile as wide as the grid has nothing beside it. Checked
+# out of arrange mode on purpose: the wiggle moves a tile's edges by a pixel
+# or two, and these compare edges.
+- assertVisible:
+    id: "module_conditions"
+    rightOf:
+      id: "module_temperature"
+- assertNotVisible:
+    id: "module_conditions"
+    below:
+      id: "module_temperature"
+
+# A still hold on a tile enters the mode again, and a second one leaves it.
+# The hold that ENTERS never counts as the one that leaves, so it takes two.
+# Maestro's long-press runs well past the one-second exit hold.
 - longPressOn:
     id: "module_temperature"
 - assertVisible: "Done arranging"
+
+# Between the two holds, drag a tile with a PLAIN swipe: no hold first,
+# because the tiles are already wiggling. Conditions is dragged left onto
+# the temperature tile and takes its place. Both must still be on the grid
+# afterwards and the mode still live: a drop that froze mid-air (the bug
+# this gesture path shipped with once) leaves the grid looking intact in a
+# screenshot while a tile sits outside its slot, so the flow keeps acting on
+# them.
+- swipe:
+    from:
+      id: "module_conditions"
+    direction: LEFT
+    duration: 800
+- assertVisible:
+    id: "module_temperature"
+- assertVisible:
+    id: "module_conditions"
+- assertVisible: "Done arranging"
+
 - longPressOn:
     id: "module_temperature"
 - assertNotVisible: "Done arranging"
 - assertVisible:
     id: "module_temperature"
 
+# The move happened: the two have changed places.
+- assertVisible:
+    id: "module_temperature"
+    rightOf:
+      id: "module_conditions"
+
 # A long press on empty ground also enters the mode, as on a launcher, and a
-# tap there leaves it. On Android, whose CI build shows no banner, 50%, 13%
-# is above the place name: inside the glance's canvas, outside every tile
-# and chip. On the iPhone with Google's banner up the glance no longer fits,
-# so it starts at the place name and there is no ground above it: 13% is the
-# name's top edge (the press opened Places, 2026-12-17) and anything higher
-# is outside the canvas. The space beside the place name (85%, 15%) is
-# ground with the banner, and above the name's row without it, so the
-# iPhone uses that. The margins beside the grid are no good: a hold there
+# tap there leaves it. The glance starts at the place name, or a few pixels
+# above it (see the top of this flow), so there is no ground to aim at
+# above the name: a press there is on the name's top edge (it opened Places
+# on the iPhone, 2026-12-17) or outside the glance's canvas. The space
+# beside the name is ground: 85%, 14% is level with it and right of it on
+# both platforms. The margins beside the grid are no good: a hold there
 # does nothing.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - longPressOn:
-          point: "50%, 13%"
-      - assertVisible: "Done arranging"
-      - tapOn:
-          point: "50%, 13%"
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - longPressOn:
-          point: "85%, 15%"
-      - assertVisible: "Done arranging"
-      - tapOn:
-          point: "85%, 15%"
+- longPressOn:
+    point: "85%, 14%"
+- assertVisible: "Done arranging"
+- tapOn:
+    point: "85%, 14%"
 - assertNotVisible: "Done arranging"
 
 # An empty cell inside the grid is ground too: a hold there enters the mode
 # and a tap there leaves it (the tap used to be swallowed by the grid;
-# just-my-weather-eneh). iPhone only: 75%, 22% is an empty cell on its
-# glance at this point of the flow, with the banner up. Android's glance
-# sits elsewhere without a banner; ModuleGridTest covers the same tap there
-# at a measured position.
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - longPressOn:
-          point: "75%, 22%"
-      - assertVisible: "Done arranging"
-      - tapOn:
-          point: "75%, 22%"
-      - assertNotVisible: "Done arranging"
+# just-my-weather-eneh). After the two drags Conditions is one row high
+# beside a temperature tile two rows high, so the two cells under
+# Conditions are empty: 28%, 28% is inside them on both platforms.
+- longPressOn:
+    point: "28%, 28%"
+- assertVisible: "Done arranging"
+- tapOn:
+    point: "28%, 28%"
+- assertNotVisible: "Done arranging"
 
 # The arrangement persisted: it went through the same ViewConfig/DataStore path
 # as every other customization, so it must survive the app being killed.
@@ -172,3 +272,9 @@ appId: io.raylytics.justmyweather
     id: "module_temperature"
 - assertVisible:
     id: "module_conditions"
+# Both drags are in it: the temperature tile still narrow, Conditions still
+# first.
+- assertVisible:
+    id: "module_temperature"
+    rightOf:
+      id: "module_conditions"

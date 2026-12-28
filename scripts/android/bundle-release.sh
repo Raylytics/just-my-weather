@@ -11,12 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=common.sh
 . "$SCRIPT_DIR/common.sh"
 
-KEYSTORE_PROPS="$PROJECT_ROOT/app/keystore.properties"
-[ -f "$KEYSTORE_PROPS" ] || die "$KEYSTORE_PROPS not found. Run scripts/android/gen-upload-keystore.sh (docs/PLAY_STORE.md 'Signing')."
-store_file="$(sed -nE 's/^[[:space:]]*storeFile[[:space:]]*=[[:space:]]*(.*)$/\1/p' "$KEYSTORE_PROPS" | head -1)"
-store_file="${store_file:-release.keystore}"
-case "$store_file" in /*) KEYSTORE_PATH="$store_file" ;; *) KEYSTORE_PATH="$PROJECT_ROOT/app/$store_file" ;; esac
-[ -f "$KEYSTORE_PATH" ] || die "upload keystore not found at $KEYSTORE_PATH (storeFile in keystore.properties is relative to app/)."
+require_keystore
 
 # A store bundle without the ad ids would run ad-free; refuse it here too, so
 # a direct bundle-release.sh + upload-play.sh path can't skip the check.

@@ -24,9 +24,16 @@
 # not written to project.yml: with the current number, validation fails on
 # "bundle version must be higher" as soon as that number has been uploaded,
 # and that one error hides whether anything else would be rejected (seen
-# 2026-12-17). The rehearsal's IPA is moved to build/ios/rehearsal/, out of
-# upload-testflight.sh's reach: it carries a number no commit records, and
-# it is not for uploading.
+# 2026-12-17). The rehearsal's IPA and archive are moved to
+# build/ios/rehearsal/, out of reach of upload-testflight.sh and
+# export-ipa.sh: they carry a number no commit records, and are not for
+# uploading. upload-testflight.sh also refuses an IPA whose build number is
+# not project.yml's.
+#
+# After an upload the archive is kept as
+# build/ios/archives/<version>-<build>.xcarchive: archive.sh clears its own
+# output on the next run, and the privacy report of the submitted archive
+# (docs/APP_REVIEW.md) has to come from that archive, not from a rebuild.
 #
 # Agents: CLAUDE.md "Release confirmation gate" — uploading ANY build, the
 # TestFlight internal group included, needs Evan's explicit go-ahead for
@@ -85,10 +92,16 @@ echo >&2
 
 # 1. A cut must be a known commit: the archive records nothing about
 #    uncommitted edits, so a dirty tree makes the build unreproducible.
-#    Tracked files only (as release-internal.sh does): untracked scratch
-#    doesn't reach the build.
+#    Untracked scratch elsewhere doesn't reach the build, but inside the
+#    source folders it does: Gradle compiles every file there and XcodeGen
+#    globs iosApp/JustMyWeather. (Ignored files are not listed.)
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   die "working tree has uncommitted changes; commit (or stash) first so the cut is a known commit."
+fi
+untracked=$(git ls-files --others --exclude-standard -- app/src shared/src iosApp/JustMyWeather)
+if [ -n "$untracked" ]; then
+  die "untracked files in the source folders would ship in a build no commit describes; commit or move them:
+$untracked"
 fi
 
 # 2. AdMob ids: archive.sh runs require_ads_configured (common.sh), which
@@ -119,12 +132,14 @@ if [ "$confirm_upload" = 0 ]; then
   EXPORTED_IPA=$(bash "$SCRIPT_DIR/export-ipa.sh" --method app-store-connect | tail -n 1)
   # Out of build/ios/export before anything else: upload-testflight.sh with
   # no argument uploads the IPA it finds there, and this one carries a build
-  # number that no commit records.
+  # number that no commit records. The archive goes with it, or export-ipa.sh
+  # would make the same IPA again.
   REHEARSAL_DIR="$BUILD_DIR/rehearsal"
   rm -rf "$REHEARSAL_DIR"
   mkdir -p "$REHEARSAL_DIR"
   IPA_PATH="$REHEARSAL_DIR/$(basename "$EXPORTED_IPA")"
   mv "$EXPORTED_IPA" "$IPA_PATH"
+  mv "$BUILD_DIR/JustMyWeather.xcarchive" "$REHEARSAL_DIR/"
   # Validate with App Store Connect (no upload): a rejection here costs
   # nothing; one at upload may burn the build number (build 4, 2026-11-04).
   bash "$SCRIPT_DIR/validate-ipa.sh" "$IPA_PATH"
@@ -173,11 +188,21 @@ bash "$SCRIPT_DIR/upload-testflight.sh" "$IPA_PATH"
 uploaded=1
 trap - EXIT
 
+# Keep the uploaded build's archive (see the header). The upload is done, so
+# a failure here is a warning, not a failed release.
+KEPT_ARCHIVE="$BUILD_DIR/archives/$VERSION_NAME-$NEW_BUILD.xcarchive"
+if ! { mkdir -p "$BUILD_DIR/archives" && [ ! -e "$KEPT_ARCHIVE" ] \
+  && mv "$BUILD_DIR/JustMyWeather.xcarchive" "$KEPT_ARCHIVE"; }; then
+  KEPT_ARCHIVE="$BUILD_DIR/JustMyWeather.xcarchive"
+  echo "warning: could not move the archive to build/ios/archives; copy $KEPT_ARCHIVE before the next archive.sh run clears it." >&2
+fi
+
 cat >&2 <<EOF
 
 ==> Release pipeline complete.
     Build $NEW_BUILD ($VERSION_NAME) uploaded. Once Apple finishes processing
     (~5-15 min), it's available to TestFlight testers.
+    Its archive: $KEPT_ARCHIVE
 
     Now:
       git commit iosApp/project.yml -m "chore(release): iOS build $NEW_BUILD to TestFlight"
