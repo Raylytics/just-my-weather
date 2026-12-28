@@ -4,7 +4,7 @@ import android.app.Activity
 
 /**
  * The [ConsentGateway] for a build without ad ids (a clone with no
- * app/ads.properties, or one still carrying the example's placeholders): no
+ * app/admob.properties, or one still carrying the example's placeholders): no
  * consent platform runs, so it never allows ads, needs no privacy options
  * and settles every request at once, and the launch sequence that waits on
  * consent (the location prompt) runs unchanged. A store build never uses

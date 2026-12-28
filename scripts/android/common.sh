@@ -207,22 +207,23 @@ play_node() {
   '
 }
 
-# google-ads-exit Stage B: a store build must carry the real Appodeal app key
-# and InMobi CMP p-code. Without them the app builds and runs ad-free (blank
-# ids mean no consent request, no SDK and no banner), which is right for a
-# contributor's clone and wrong for Play. Mirrors scripts/ios/common.sh
-# require_ads_configured and app/.../ads/AdsRules.configured.
-ADS_PROPERTIES="$PROJECT_ROOT/app/ads.properties"
-read_ads_property() {
-  sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*(.*)$/\1/p" "$ADS_PROPERTIES" | head -1 | tr -d '[:space:]'
+# A store build must carry the real AdMob app id and banner unit. Without them
+# the app builds and runs ad-free, which is right for a contributor's clone
+# and wrong for Play. Mirrors scripts/ios/common.sh require_ads_configured
+# and app/.../ads/AdsRules.configured, and also refuses Google's sample ids.
+# Never prints a value.
+ADMOB_PROPERTIES="$PROJECT_ROOT/app/admob.properties"
+read_admob_property() {
+  sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*(.*)$/\1/p" "$ADMOB_PROPERTIES" | head -1 | tr -d '[:space:]'
 }
 require_ads_configured() {
-  local key pcode
-  [ -f "$ADS_PROPERTIES" ] || die "no $ADS_PROPERTIES. Copy app/ads.properties.example to app/ads.properties and fill in the Appodeal app key (Google Play app) and the InMobi CMP p-code."
-  key="$(read_ads_property appodealAppKey)"
-  pcode="$(read_ads_property inmobiPcode)"
-  case "$key" in ''|REPLACE_WITH_*) die "appodealAppKey in $ADS_PROPERTIES is blank or a placeholder; a store build must carry the real Appodeal app key." ;; esac
-  case "$pcode" in ''|REPLACE_WITH_*) die "inmobiPcode in $ADS_PROPERTIES is blank or a placeholder; a store build must carry the real InMobi CMP p-code." ;; esac
-  [[ "$pcode" == p-* ]] || die "inmobiPcode in $ADS_PROPERTIES does not look like an InMobi p-code (expected p-...)."
-  echo "    ads: Appodeal app key and InMobi p-code set" >&2
+  local app unit
+  [ -f "$ADMOB_PROPERTIES" ] || die "no $ADMOB_PROPERTIES. Copy app/admob.properties.example to app/admob.properties and fill in the Android app's AdMob ids."
+  app="$(read_admob_property appId)"
+  unit="$(read_admob_property bannerUnitId)"
+  [[ "$app" =~ ^ca-app-pub-[0-9]+~[0-9]+$ ]] || die "appId in $ADMOB_PROPERTIES is not an AdMob app id (expected ca-app-pub-...~...)."
+  [[ "$unit" =~ ^ca-app-pub-[0-9]+/[0-9]+$ ]] || die "bannerUnitId in $ADMOB_PROPERTIES is not an AdMob ad unit id (expected ca-app-pub-.../...)."
+  case "$app$unit" in *ca-app-pub-3940256099942544*) die "$ADMOB_PROPERTIES carries Google's sample ids; a store build must carry the real ones." ;; esac
+  [ "${app%%~*}" = "${unit%%/*}" ] || die "appId and bannerUnitId in $ADMOB_PROPERTIES belong to different AdMob accounts."
+  echo "    ads: AdMob app id and banner unit set" >&2
 }

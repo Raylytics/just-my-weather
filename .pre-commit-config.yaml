@@ -72,9 +72,9 @@ repos:
     types:
     - kotlin
     pass_filenames: false
-  - id: no-google-ads
-    name: one ad stack per platform (Google only in the iPhone app)
-    entry: scripts/check-no-google-ads.sh
+  - id: ad-stack
+    name: one ad stack (Google Mobile Ads behind UMP)
+    entry: scripts/check-ad-stack.sh
     language: script
     pass_filenames: false
     always_run: true

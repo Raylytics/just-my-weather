@@ -19,27 +19,30 @@ val keystoreProperties =
         }
     }
 
-// Ad and consent ids (google-ads-exit Stage B): the Appodeal app key and the
-// InMobi CMP p-code, from app/ads.properties (gitignored; copy
-// ads.properties.example). Both ship in the binary, so they are not secrets,
-// but they stay out of git so a clone without them builds an app that shows
-// no ads (blank ids mean no consent request, no SDK and no banner — see
-// ads/AdsRules), and so scripts/android/release-internal.sh can refuse a cut
-// that still carries a blank or a placeholder. Debug builds serve Appodeal's
-// test ads whatever the key (Appodeal.setTesting).
-val adsPropertiesFile = rootProject.file("app/ads.properties")
-val adsProperties =
+// AdMob ids: the app id and the banner unit, from app/admob.properties
+// (gitignored; copy admob.properties.example). Both ship in the binary, so
+// they are not secrets, but they stay out of git so a clone without them
+// builds an app that shows no ads (ads/AdsRules.configured), and so
+// scripts/android/release-internal.sh can refuse a cut without real ones. A
+// debug build uses the real app id, because the consent forms belong to it,
+// and always Google's sample banner unit (AdsRules.bannerUnitId).
+val admobPropertiesFile = rootProject.file("app/admob.properties")
+val admobProperties =
     Properties().apply {
-        if (adsPropertiesFile.exists()) {
-            load(FileInputStream(adsPropertiesFile))
+        if (admobPropertiesFile.exists()) {
+            load(FileInputStream(admobPropertiesFile))
         }
     }
 
-/** A Kotlin string literal for BuildConfig: the value, escaped, or "". */
-fun adsId(name: String): String {
-    val v = adsProperties.getProperty(name).orEmpty().trim()
-    return "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-}
+/** The value if it is shaped like an AdMob id, or "": the example's
+ * placeholders are not. */
+fun admobId(name: String): String =
+    admobProperties
+        .getProperty(name)
+        .orEmpty()
+        .trim()
+        .takeIf { it.matches(Regex("""ca-app-pub-\d+[~/]\d+""")) }
+        .orEmpty()
 
 android {
     namespace = "io.raylytics.justmyweather"
@@ -67,10 +70,13 @@ android {
         // (values-en-rUS); without it listed, "en" alone strips it.
         resourceConfigurations += listOf("en", "en-rUS")
 
-        // Read by JustMyWeatherApp, which picks the InMobi gateway and starts
-        // Appodeal only when both are present (ads/AdsRules.configured).
-        buildConfigField("String", "APPODEAL_APP_KEY", adsId("appodealAppKey"))
-        buildConfigField("String", "INMOBI_PCODE", adsId("inmobiPcode"))
+        // Google Mobile Ads crashes at launch on a missing or malformed app
+        // id, so a build without one carries Google's sample id and, with the
+        // BuildConfig fields blank, never starts the SDK (JustMyWeatherApp).
+        manifestPlaceholders["admobAppId"] =
+            admobId("appId").ifEmpty { "ca-app-pub-3940256099942544~3347511713" }
+        buildConfigField("String", "ADMOB_APP_ID", "\"${admobId("appId")}\"")
+        buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"${admobId("bannerUnitId")}\"")
     }
 
     signingConfigs {
@@ -123,8 +129,8 @@ android {
     }
 }
 
-// Kotlin 2.3 (bumped 2026-10-03 for the Play Billing SDK and the since-removed
-// Google Mobile Ads SDK, whose metadata 2.1 could not read) retired the
+// Kotlin 2.3 (bumped 2026-10-03 for the Google Mobile Ads and Play Billing
+// SDKs, whose metadata 2.1 could not read) retired the
 // kotlinOptions DSL.
 kotlin {
     compilerOptions {
@@ -176,59 +182,20 @@ dependencies {
     // The purchase that removes the one banner ad (Evan, 2026-10-03). It stays
     // behind billing/ so a build without it (F-Droid, say) would drop one
     // package and one call site. Play requires Billing Library 8+ for new apps
-    // since 2026-08-31. The ad SDK itself lives behind ads/: Google Mobile Ads
-    // and its consent platform (UMP) were removed in the google-ads-exit epic
-    // (Stage A); Appodeal behind the InMobi CMP replaced them (Stage B, below).
+    // since 2026-08-31.
     implementation("com.android.billingclient:billing-ktx:9.1.0")
 
-    // google-ads-exit Stage B (raylytics/docs/ad-migration/RUNBOOK.md):
-    // Appodeal mediation on Appodeal's own network accounts, behind the
-    // InMobi CMP. Appodeal's Maven repository is in settings.gradle.kts. Every
-    // version is an exact pin at least two weeks old (runbook hard rule): core
-    // 4.4.0 (2026-09-22) and, for each network, the adapter current when
-    // 4.4.0 shipped — the same rule the iOS packages in project.yml follow, so
-    // bump them together. Left out on purpose: AdMob and Google Ad Manager
-    // (the suspended account), Meta and Yandex (own-account networks we do not
-    // hold), Notsy, the other mediators' stacks, and the service adapters
-    // (Adjust, AppsFlyer, Firebase, Facebook analytics); the guardrail
-    // (scripts/check-no-google-ads.sh) refuses the first group. Core brings
-    // Appodeal's own consent manager and, through it, Google's UMP along
-    // transitively; nothing here names either and nothing in the app calls
-    // them (the guardrail enforces both) — the InMobi CMP governs.
-    implementation("com.appodeal.ads.sdk:core:4.4.0")
-    implementation("com.appodeal.ads.sdk.adapters:iab:1.8.1.1")
-    implementation("com.appodeal.ads.sdk.adapters:applovin:13.6.4.0")
-    implementation("com.appodeal.ads.sdk.adapters:bidmachine:3.8.0.0")
-    implementation("com.appodeal.ads.sdk.adapters:dt_exchange:8.4.7.0")
-    implementation("com.appodeal.ads.sdk.adapters:inmobi:11.4.1.0")
-    implementation("com.appodeal.ads.sdk.adapters:mintegral:17.1.81.0")
-    implementation("com.appodeal.ads.sdk.adapters:my_target:5.51.2.0")
-    implementation("com.appodeal.ads.sdk.adapters:unity_ads:4.20.1.0")
-    implementation("com.appodeal.ads.sdk.adapters:vungle:7.7.8.0")
-
-    // The InMobi CMP (Choice; Maven Central), driven by ads/InMobiConsentGateway.
-    // Its POM declares no dependencies, so the libraries its classes use
-    // (read from the 2.4.3 AAR: AppCompat and Material for its bottom-sheet
-    // UI, RecyclerView, CardView, ConstraintLayout, LiveData, AndroidX
-    // Preference for its storage, Gson, and the IAB GPP encoder) are declared
-    // here; a Compose-only app carries none of them. A missing one is not a
-    // build error: startChoice dies with NoClassDefFoundError at launch (seen
-    // on the emulator with Preference left out), so re-read the AAR's class
-    // references when bumping the CMP.
-    implementation("com.inmobi:inmobicmp:2.4.3")
-    implementation("com.iabgpp:iabgpp-encoder:3.2.3")
-    implementation("androidx.appcompat:appcompat:1.7.1")
-    implementation("com.google.android.material:material:1.13.0")
-    implementation("androidx.recyclerview:recyclerview:1.4.0")
-    implementation("androidx.cardview:cardview:1.0.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.2.1")
-    implementation("androidx.lifecycle:lifecycle-livedata-ktx:2.8.7")
-    implementation("androidx.preference:preference:1.2.1")
-    implementation("com.google.code.gson:gson:2.13.2")
-    // Google's ads SDK pulled in a pre-1.3 androidx.fragment, and release lint
+    // The banner and the consent platform that gates it (ads/). No mediation:
+    // Google Mobile Ads alone, behind Google's User Messaging Platform, as on
+    // the iPhone. From 0.5.1 to 0.5.2 this was Appodeal behind the InMobi CMP;
+    // Appodeal's core asked for consent a second time with a form of its own
+    // (just-my-weather-5j95). scripts/check-ad-stack.sh keeps it out.
+    implementation("com.google.android.gms:play-services-ads:25.5.0")
+    implementation("com.google.android.ump:user-messaging-platform:4.0.0")
+    // Google's ads SDK pulls in a pre-1.3 androidx.fragment, and release lint
     // (lintVitalRelease) refuses an app that registers for activity results
-    // on one (InvalidFragmentVersionForActivityResult). The pin stays so the
-    // next ad SDK cannot drag the floor back down.
+    // on one (InvalidFragmentVersionForActivityResult). Pinned so the
+    // resolved version is a current one.
     implementation("androidx.fragment:fragment:1.9.1")
 
     testImplementation("org.junit.jupiter:junit-jupiter-api:6.1.3")

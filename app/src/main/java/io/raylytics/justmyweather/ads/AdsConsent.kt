@@ -22,6 +22,7 @@ class AdsConsent(
 ) {
     private val canShow = MutableStateFlow(false)
     private val privacyOptions = MutableStateFlow(false)
+    private val outOfReach = MutableStateFlow(false)
     private var started = false
 
     /** Where this process's one consent request stands. */
@@ -44,6 +45,10 @@ class AdsConsent(
 
     /** True where the user must be able to change their choice. */
     val privacyOptionsRequired: StateFlow<Boolean> = privacyOptions.asStateFlow()
+
+    /** True while this launch has no answer from the platform, so ads are
+     * waiting for one: Settings says so. */
+    val consentUnreachable: StateFlow<Boolean> = outOfReach.asStateFlow()
 
     init {
         // A form that closes after its request settled (the user took longer
@@ -106,6 +111,16 @@ class AdsConsent(
         }
     }
 
+    /**
+     * The app is back in front: ask again if this launch still has no answer
+     * (no network, or a service out of reach behind a VPN). Before this the
+     * whole session had no ads and no way to get them. Not for an owner of
+     * Remove Ads, who may have bought it since; the caller checks.
+     */
+    fun retryIfUnreachable(activity: Activity) {
+        if (request == Request.DONE && gateway.unreachable()) ask(activity)
+    }
+
     fun showPrivacyOptions(activity: Activity) {
         gateway.showPrivacyOptions(activity) { settle() }
     }
@@ -116,18 +131,20 @@ class AdsConsent(
      * answer ([ConsentGateway.storedAnswerAllowsAds]) shows the banner's slot
      * at once, but the ads SDK starts only
      * once the platform has answered on this launch (the runbook rule: no
-     * Appodeal before the CMP resolves), since what applies can have
+     * ad SDK before the consent platform resolves), since what applies can have
      * changed since the stored choice (consent expired, a new vendor list,
      * the user moved into another regulation's territory).
      */
     private fun settle(startIfAllowed: Boolean = true) {
         // The slot follows the stored answer throughout, so it neither waits
         // for this launch's answer nor collapses when a request settles on
-        // the offline timeout (roborev 6999); once the platform has answered,
+        // the offline timeout (roborev 6999), unless the gateway says no ad can
+        // come on this launch; once the platform has answered,
         // the two reads agree, so a real "no" still removes it. Only the SDK
         // start waits for this launch's answer.
         canShow.value = runCatching { gateway.storedAnswerAllowsAds() }.getOrDefault(false)
         privacyOptions.value = runCatching { gateway.privacyOptionsRequired() }.getOrDefault(false)
+        outOfReach.value = runCatching { gateway.unreachable() }.getOrDefault(false)
         val can = startIfAllowed && runCatching { gateway.canRequestAds() }.getOrDefault(false)
         if (can && !started) {
             started = true

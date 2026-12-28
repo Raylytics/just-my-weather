@@ -28,7 +28,7 @@ NO ACCOUNT, YOUR DATA STAYS PUT
 
 • No sign-up and no analytics of our own. Your view, places, and alert rules stay on your phone.
 • Location is coarse and optional. The weather services receive only the coordinates of the place you are looking at.
-• Ads are served by Google AdMob, which measures its own ads; ads are personalized only with your consent, through Google's consent form. Privacy policy: https://raylytics.io/justmyweather/privacy
+• Ads are served by Google AdMob, which measures its own ads; where the law asks for your consent, ads are personalized only if you give it, on Google's consent form. Privacy policy: https://raylytics.io/justmyweather/privacy
 
 If you have been looking for a customizable weather app that shows only what you ask for, this is it.
 
