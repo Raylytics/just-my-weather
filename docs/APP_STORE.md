@@ -216,7 +216,9 @@ The orchestrator runs, and stops at the first failure:
 
 0. `scripts/release-drift.sh`: an advisory report of the `shared/` commits
    iOS has not shipped. It never blocks.
-1. Refuses a tree with uncommitted changes to tracked files.
+1. Refuses a tree with uncommitted changes to tracked files, or with
+   untracked files under `app/src`, `shared/src` or `iosApp/JustMyWeather`
+   (they would be built in).
 2. Refuses a build that would carry Google's sample AdMob ids, the
    example's placeholders, or no `iosApp/Config/AdMob.xcconfig`
    (`require_ads_configured`).
@@ -232,7 +234,11 @@ The orchestrator runs, and stops at the first failure:
    Release archive is slow (Kotlin/Native release linking), not stuck.
 7. `export-ipa.sh --method app-store-connect`: the IPA, signed manually.
 8. `upload-testflight.sh`: `xcrun altool`. It greps altool's output,
-   because altool can exit 0 on a validation failure. Real cut only.
+   because altool can exit 0 on a validation failure. It refuses an IPA
+   whose build number is not the one in `iosApp/project.yml`. Real cut only.
+   The uploaded build's archive is then kept as
+   `build/ios/archives/<version>-<build>.xcarchive`; that is the one to
+   make the privacy report from.
 
 The rehearsal leaves the tree clean. It archives with the *next* build
 number, the one the cut will bump to (`archive.sh --build-number`, an
@@ -241,9 +247,9 @@ Store Connect to validate the IPA. So a rehearsal that passes has shown
 that the cut's upload would be accepted. With the current number the
 validation failed on "bundle version must be higher" once that number was
 on App Store Connect, and that error hid any other (seen 2026-12-17). The
-rehearsal's IPA is moved to `build/ios/rehearsal/`, where
-`upload-testflight.sh` does not look: it carries a number no commit
-records, and it is not for uploading.
+rehearsal's IPA and archive are moved to `build/ios/rehearsal/`, where
+`upload-testflight.sh` and `export-ipa.sh` do not look: they carry a number
+no commit records, and are not for uploading.
 
 After a real cut:
 

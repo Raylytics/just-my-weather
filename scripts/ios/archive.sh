@@ -30,8 +30,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 build_number=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --build-number) shift; build_number="${1:-}"; [ $# -gt 0 ] && shift ;;
-    --build-number=*) build_number="${1#--build-number=}"; shift ;;
+    # An empty number is refused, not ignored: the caller asked for another
+    # number than project.yml's, and would get an archive with project.yml's.
+    --build-number)
+      shift
+      [ -n "${1:-}" ] || die "--build-number needs a number"
+      build_number="$1"; shift ;;
+    --build-number=*)
+      build_number="${1#--build-number=}"
+      [ -n "$build_number" ] || die "--build-number needs a number"
+      shift ;;
     *) die "unknown arg: $1 (usage: archive.sh [--build-number N])" ;;
   esac
 done

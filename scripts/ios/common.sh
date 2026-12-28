@@ -128,6 +128,17 @@ sedi() {
   fi
 }
 
+# The build number project.yml records (CURRENT_PROJECT_VERSION). Dies when
+# it is missing or the lines disagree: a caller compares a build with it, and
+# a guess would defeat that.
+read_build_number() {
+  local values
+  values=$(sed -nE 's/^[[:space:]]*CURRENT_PROJECT_VERSION:[[:space:]]*"?([^"#[:space:]]*)"?.*/\1/p' "$PROJECT_YML" | sort -u)
+  [[ "$values" =~ ^[0-9]+$ ]] \
+    || die "no single CURRENT_PROJECT_VERSION in $PROJECT_YML (found: $(echo "$values" | tr '\n' ' '))"
+  echo "$values"
+}
+
 # Regenerate iosApp/JustMyWeather.xcodeproj from project.yml. Every script
 # that builds calls this first: the .xcodeproj is not committed, so on a fresh
 # clone it does not exist, and after a bump-build-number.sh or sync-version.sh
