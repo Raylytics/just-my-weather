@@ -5,6 +5,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Entries are generated from Conventional Commits by [git-cliff](https://git-cliff.org).
 
+## [0.5.3] - 2026-12-28
+
+### Added
+
+- **alerts:** Snooze a personal alert from its notification (#52) ([718b7ae](https://github.com/Raylytics/just-my-weather/commit/718b7aed3b9c31a130b8c0c774bf6f84f31ff258))
+- **ui:** Save and switch between Customize profiles (#53) ([deb5368](https://github.com/Raylytics/just-my-weather/commit/deb53680ec2b0f110bddfbfb45512f2a9b00e784))
+- **alerts:** Give each personal alert its own sound (#54) ([fa21ad6](https://github.com/Raylytics/just-my-weather/commit/fa21ad6f98f6d01853085ab5ee163687d4796149))
+- **ios:** Return to AdMob behind Google's consent platform (#58) ([357b067](https://github.com/Raylytics/just-my-weather/commit/357b0675f62217a7bce78ceb77c6e50c5ad9ff84))
+- **ios:** Ask the consent platform again after a failed request (#64) ([fef29dc](https://github.com/Raylytics/just-my-weather/commit/fef29dcf770c05ad1c37978655b1ba18978f8235))
+- **android:** Serve the banner through Google Mobile Ads again (#102) ([4441bb8](https://github.com/Raylytics/just-my-weather/commit/4441bb856c72a7ecd0fb49e325b6d41c0dbb505b))
+
+### Fixed
+
+- **glance:** Hourly strip starts next hour, matched to the reading (#49) ([68cabaa](https://github.com/Raylytics/just-my-weather/commit/68cabaa0c4aac30332621bac5a8e65f49d6da3cf))
+- **ios:** Ask to track only after a yes on the consent form (#56) ([3caa6b3](https://github.com/Raylytics/just-my-weather/commit/3caa6b392497a31117cea92fe88d3bcca75fab6c))
+- **glance:** Leave arrange mode on a tap in an empty grid cell (#60) ([dfc3da5](https://github.com/Raylytics/just-my-weather/commit/dfc3da5882e647eb7c72256fb026715320fef460))
+- **release:** Rehearse the iOS cut with the next build number (#61) ([004ce51](https://github.com/Raylytics/just-my-weather/commit/004ce5111d9e45dd38a64a272fd184bffcfcd8f0))
+- **alerts:** Remind after a snooze with no check during it (#68) ([8b84949](https://github.com/Raylytics/just-my-weather/commit/8b84949b562ed1417e0a3a6dd1b4d7e279c537fb))
+- **ios:** Keep a stored refusal closed where no form applies (#70) ([6511f45](https://github.com/Raylytics/just-my-weather/commit/6511f4583e9b527544ff3d83a176d1f61335a39e))
+- **alerts:** Come back soon after an NWS server error (#72) ([a3a0842](https://github.com/Raylytics/just-my-weather/commit/a3a0842c67e5263fb0a2ee29b5cf9b61a4ccbe54))
+- **forecast:** Show the forecast in an hour's detail sheet (#73) ([3553f0d](https://github.com/Raylytics/just-my-weather/commit/3553f0d68e2c92a68f5d55885659d514a95bd76c))
+- **alerts:** Read a quiet hour off the clock as the default (#74) ([cba58e2](https://github.com/Raylytics/just-my-weather/commit/cba58e276e467c54ebdc9eb73d36b7ae0039d6b0))
+- **glance:** Take a wind's direction from where its speed is (#75) ([5a2b599](https://github.com/Raylytics/just-my-weather/commit/5a2b59932f1cf9b9458c9266f69a56dafb5d2108))
+- **ios:** Ask nothing more once Remove ads is bought (#80) ([accc71a](https://github.com/Raylytics/just-my-weather/commit/accc71ae0ddeea15f29b297c0bc171a7618117c7))
+- **shared:** Keep the layout when one stored module entry is unreadable (#77) ([ad9fc4b](https://github.com/Raylytics/just-my-weather/commit/ad9fc4b5051f9429afc2be42d3c2598fb00fe9a3))
+- **alerts:** Open the app when an alert's notification is tapped (#78) ([b8ddc21](https://github.com/Raylytics/just-my-weather/commit/b8ddc21d5e0c6121b8d7148eaf25eca0869bbca9))
+- **alerts:** Come back soon after a MET Norway server error (#81) ([6e481fa](https://github.com/Raylytics/just-my-weather/commit/6e481faa980f967caf4aa337d9e912f1fda94b01))
+- **shared:** Rewrite only the saved profile a change is about (#85) ([521921f](https://github.com/Raylytics/just-my-weather/commit/521921f6c8a27aace3ba83434b66cc267154eba9))
+- **alerts:** Keep Resume on the row beside a snoozed alert (#89) ([c3bcbcb](https://github.com/Raylytics/just-my-weather/commit/c3bcbcb0f8aeab6db15f7004db3999be6169c61b))
+- **alerts:** Post a new safety alert once when two checks overlap (#90) ([d2663ce](https://github.com/Raylytics/just-my-weather/commit/d2663ceb81cf6ea624c9e2feb727632bf21d600f))
+- **shared:** Set an unreadable settings file aside and still open (#91) ([bdf9120](https://github.com/Raylytics/just-my-weather/commit/bdf9120698fc74bdc8788192f3cd8c9860cb966f))
+- **ios:** Keep a rehearsal's build out of the upload path (#95) ([cafff20](https://github.com/Raylytics/just-my-weather/commit/cafff20d128277befb7b7b6edb1e25ff2e8be2d8))
+- **android:** Keep release notes on a promote; check early (#96) ([a5b12b4](https://github.com/Raylytics/just-my-weather/commit/a5b12b48e129adb5283b40757e8c145c75a600c3))
+- **ios:** Ask again when the consent form fails to show (#99) ([f83ee6e](https://github.com/Raylytics/just-my-weather/commit/f83ee6e88ebaa512c5f02388b83ea3dd65ab6469))
+- **release:** Release through a pull request, then tag (#100) ([7f4a952](https://github.com/Raylytics/just-my-weather/commit/7f4a952b7fd71442d64680b6c6dbbcd89152edcf))
+- **release:** Refuse a tag whose changelog misses a change (#103) ([033b892](https://github.com/Raylytics/just-my-weather/commit/033b89287374af2c2cc9348c059e4b3a52ffb30c))
+- **release:** Ask GitHub about main by its full commit id (#107) ([931ffe5](https://github.com/Raylytics/just-my-weather/commit/931ffe5f4bde9e076cb1d3a40e738e91f2a9ad4c))
+
+### Changed
+
+- **ios:** Put the ad SDKs behind seams and test the order of events (#63) ([e0f1ce6](https://github.com/Raylytics/just-my-weather/commit/e0f1ce693da4bc413e4d3175aa62c20ceaa50bf5))
+
+[0.5.3]: https://github.com/Raylytics/just-my-weather/compare/v0.5.2...v0.5.3
 ## [0.5.2] - 2026-12-11
 
 ### Added
