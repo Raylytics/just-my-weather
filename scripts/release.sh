@@ -1,33 +1,86 @@
 #!/usr/bin/env bash
-# Raylytics VC Standard, scripts/release.sh (STANDARD.md §7).
-# Usage: scripts/release.sh X.Y.Z   (run from the repo root, on main)
-# 1. Refuses unless on main, clean, in sync with origin, and the last ci run on
-#    main is green. 2. Bumps the stack's source-of-truth version file (and the
-#    React Native derived copies). 3. Prepends the release to CHANGELOG.md with
-#    git-cliff. 4. Commits chore(release): vX.Y.Z, creates a signed annotated
-#    tag, pushes both. release.yml then creates the GitHub Release.
+# Raylytics VC Standard, scripts/release.sh (STANDARD.md §7), in two steps
+# because main takes changes only through a pull request.
+#
+#   scripts/release.sh X.Y.Z        (from the repo root, on main)
+#     Refuses unless main is clean, level with origin and green in ci. Cuts
+#     chore/release-vX.Y.Z with the version bump and the new CHANGELOG.md
+#     section, pushes that branch and opens its pull request. A failure
+#     before the commit puts the checkout back as it was.
+#
+#   scripts/release.sh --tag X.Y.Z  (after that pull request is merged)
+#     Finds the release commit on main and refuses unless ci is green on it.
+#     Signs the tag and pushes the tag only; release.yml then creates the
+#     GitHub Release. Run it again if the push failed.
+#
 # Stacks: python (pyproject.toml), extension (manifest.json), react-native
 # (package.json + android/ + ios/), js (package.json), android
 # (app/build.gradle(.kts)), go (tag only; goreleaser builds).
 set -euo pipefail
 
-VERSION="${1:?usage: $0 X.Y.Z}"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "not a SemVer version: $VERSION" >&2; exit 2; }
-TAG="v$VERSION"
-
 die() { echo "release.sh: $*" >&2; exit 1; }
 
+MODE="pr"
+if [ "${1:-}" = --tag ]; then MODE="tag"; shift; fi
+[ $# -eq 1 ] || { echo "usage: $0 [--tag] X.Y.Z" >&2; exit 2; }
+VERSION="$1"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "not a SemVer version: $VERSION" >&2; exit 2; }
+TAG="v$VERSION"
+BRANCH="chore/release-$TAG"
+SUBJECT="chore(release): $TAG"
+
 # ---- 1. preconditions -------------------------------------------------------
+# Every tool and every refusal comes before the first change.
+command -v gh >/dev/null || die "gh is not on PATH"
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || die "not on main"
 [ -z "$(git status --porcelain)" ] || die "working tree not clean"
 git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not in sync with origin/main"
-git rev-parse -q --verify "refs/tags/$TAG" >/dev/null && die "tag $TAG already exists"
-if [ -f .github/workflows/ci.yml ]; then
-  conclusion="$(gh run list --branch main --workflow ci.yml --limit 1 --json conclusion --jq '.[0].conclusion' 2>/dev/null || echo unknown)"
-  [ "$conclusion" = success ] || die "last ci run on main is '$conclusion', not success"
+
+on_origin() { # <full ref>; a failed lookup is not a "no"
+  local out
+  out="$(git ls-remote origin "$1")" || die "could not ask origin about $1"
+  [ -n "$out" ]
+}
+require_green() { # <commit>: a ci run on main for exactly this commit passed
+  [ -f .github/workflows/ci.yml ] || return 0
+  local ok
+  ok="$(gh run list --branch main --workflow ci.yml --commit "$1" --json conclusion \
+    --jq 'any(.[]; .conclusion == "success")')" || die "could not read ci runs from GitHub"
+  [ "$ok" = true ] || die "no green ci run on main for $(git rev-parse --short "$1"): wait for it, or rerun it if a later merge cancelled it"
+}
+
+if on_origin "refs/tags/$TAG"; then die "tag $TAG is already on origin"; fi
+
+# ---- --tag: the merged release commit gets its tag ----------------------------
+if [ "$MODE" = tag ]; then
+  # The squash merge's subject is the pull request's title plus " (#N)". The
+  # commit is looked up, not assumed to be HEAD: main may have moved on.
+  commits="$(git log --first-parent --format='%H %s' HEAD \
+    | awk -v s="$SUBJECT" '{ h = $1; sub(/^[^ ]+ /, ""); sub(/ \(#[0-9]+\)$/, ""); if ($0 == s) print h }')"
+  [ -n "$commits" ] || die "no '$SUBJECT' commit on main: is the release pull request merged?"
+  [ "$(printf '%s\n' "$commits" | wc -l)" -eq 1 ] || die "more than one '$SUBJECT' commit on main; tag by hand"
+  require_green "$commits"
+  if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+    [ "$(git rev-parse "$TAG^{commit}")" = "$commits" ] || die "a local tag $TAG points at another commit"
+    echo "$TAG exists here on the release commit; pushing it"
+  else
+    git tag -s -a "$TAG" -m "$TAG" "$commits"
+  fi
+  git push origin "refs/tags/$TAG"
+  echo "== pushed $TAG ($(git rev-parse --short "$commits")); release.yml creates the GitHub Release"
+  exit 0
 fi
+
+command -v git-cliff >/dev/null || die "git-cliff is not on PATH"
+if [ -x scripts/sync-version.sh ] && [[ "$VERSION" == *-* ]]; then
+  die "scripts/sync-version.sh takes X.Y.Z only, not $VERSION"
+fi
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then die "tag $TAG already exists here"; fi
+if git rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null; then die "branch $BRANCH already exists here"; fi
+if on_origin "refs/heads/$BRANCH"; then die "branch $BRANCH is already on origin"; fi
 if [ -f CHANGELOG.md ] && grep -q "^## \[$VERSION\]" CHANGELOG.md; then die "CHANGELOG.md already has an entry for $VERSION"; fi
+require_green HEAD
 
 # ---- 2. bump ----------------------------------------------------------------
 detect_stack() {
@@ -114,15 +167,34 @@ bump_android() {
 bump_go() { echo "go: the tag is the version; nothing to bump"; }
 
 STACK="$(detect_stack)"
+[ "$STACK" != none ] || die "no version source-of-truth file found (§7)"
 echo "== release $TAG ($STACK)"
+
+# From here until the commit, any failure returns to main. Only the files this
+# script wrote are put back: the commit hooks can run for minutes, and an
+# edit someone makes in the checkout meanwhile is theirs.
+WROTE=""
+written() { git diff --name-only HEAD; git ls-files --others --exclude-standard; }
+undo() {
+  echo "release.sh: stopped before the commit; putting its changes back" >&2
+  [ -n "$WROTE" ] || WROTE="$(written)"
+  git reset -q
+  printf '%s\n' "$WROTE" | while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    if git cat-file -e "HEAD:$file" 2>/dev/null; then git checkout -q HEAD -- "$file"; else rm -f -- "$file"; fi
+  done
+  git checkout -q main && git branch -q -D "$BRANCH"
+}
+git checkout -q -b "$BRANCH"
+trap undo EXIT
+trap 'exit 130' INT TERM
+
 case "$STACK" in
   python) bump_python ;; extension) bump_extension ;; react-native) bump_react_native ;;
   js) bump_js ;; android) bump_android ;; go) bump_go ;;
-  *) die "no version source-of-truth file found (§7)" ;;
 esac
 
 # ---- 3. changelog -----------------------------------------------------------
-command -v git-cliff >/dev/null || die "git-cliff is not on PATH"
 if [ -f CHANGELOG.md ]; then
   git cliff --tag "$TAG" --unreleased --prepend CHANGELOG.md
 else
@@ -130,10 +202,18 @@ else
 fi
 echo "CHANGELOG.md: $TAG entry written"
 
-# ---- 4. commit, tag, push ---------------------------------------------------
+# ---- 4. commit, push the branch, open the pull request ----------------------
+WROTE="$(written)"
 git add -A
-git commit -q -m "chore(release): $TAG" -m "Source: VC Standard §7"
-git tag -s -a "$TAG" -m "$TAG"
-git push origin main
-git push origin "$TAG"
-echo "== pushed main and $TAG; release.yml creates the GitHub Release"
+git commit -q -m "$SUBJECT" -m "Source: VC Standard §7"
+trap - EXIT INT TERM
+
+BODY="Version bump and changelog for $TAG, made by scripts/release.sh.
+
+Keep the title as it is: after the merge, \`scripts/release.sh --tag $VERSION\` finds the commit by it and tags it."
+git push -q -u origin "$BRANCH" \
+  || die "the release commit is on $BRANCH but was not pushed; push that branch and open its pull request titled '$SUBJECT'"
+gh pr create --base main --head "$BRANCH" --title "$SUBJECT" --body "$BODY" \
+  || die "$BRANCH is pushed but has no pull request; open one titled '$SUBJECT'"
+git checkout -q main
+echo "== once it is merged: git pull, then scripts/release.sh --tag $VERSION"

@@ -100,11 +100,13 @@ common extension points.
 
 ## Releasing
 
-`scripts/release.sh X.Y.Z` on a clean, green `main` bumps `VERSION` (synced
-into Android's `versionName` and iOS's `MARKETING_VERSION`), bumps
-`versionCode`, prepends the release to [CHANGELOG.md](CHANGELOG.md) from the
-commits with git-cliff, and pushes a signed tag; the `release` workflow creates
-the GitHub Release. Store uploads run after the tag with
+`scripts/release.sh X.Y.Z` on a clean, green `main` opens a pull request that
+bumps `VERSION` (synced into Android's `versionName` and iOS's
+`MARKETING_VERSION`), bumps `versionCode` and prepends the release to
+[CHANGELOG.md](CHANGELOG.md) from the commits with git-cliff. Once it is merged
+and `ci` is green on `main`, `scripts/release.sh --tag X.Y.Z` signs and pushes
+the tag, and the `release` workflow creates the GitHub Release. Store uploads
+run after the tag with
 `scripts/android/release-internal.sh` and `scripts/ios/release-testflight.sh`
 ([docs/PLAY_STORE.md](docs/PLAY_STORE.md), [docs/APP_STORE.md](docs/APP_STORE.md));
 the per-cut log stays in [docs/RELEASES.md](docs/RELEASES.md).
