@@ -36,6 +36,14 @@ class WidgetConfigTest {
     }
 
     @Test
+    fun `a new widget shows the weather, not the place's name that leads the glance`() {
+        assertEquals(ModuleKey.Location, ViewConfig.DEFAULT.visible.first().module)
+        val widget = WidgetConfig.seededFrom(ViewConfig.DEFAULT, ThemeConfig.DEFAULT)
+        assertEquals(reading(WeatherField.TEMPERATURE), widget.module)
+        assertEquals(1, widget.view.visible.size)
+    }
+
+    @Test
     fun `show swaps the one visible module`() {
         val widget = WidgetConfig.seededFrom(ViewConfig.DEFAULT, ThemeConfig.DEFAULT).show(ModuleKey.Sun)
         assertEquals(ModuleKey.Sun, widget.module)

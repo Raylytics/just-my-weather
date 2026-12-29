@@ -228,19 +228,20 @@ data class ViewConfig(
     }
 
     companion object {
-        /** The calm default: temperature is the hero, conditions sits beneath
-         * it, the forecast under that, everything else is available but
+        /** The calm default: the place's name, then temperature as the hero,
+         * conditions beneath it, the forecast under that, everything else is available but
          * hidden. Mirrors the zero-setup glance the app ships with. */
         val DEFAULT =
             ViewConfig(
                 ModuleKey.catalog.map { module ->
                     ModuleSetting(
                         module = module,
-                        // Temperature, conditions and the forecast are the
-                        // shipped glance; everything else is available but
+                        // The place, temperature, conditions and the forecast
+                        // are the shipped glance; everything else is available but
                         // something you go and turn on.
                         visible =
-                            module == ModuleKey.Reading(WeatherField.TEMPERATURE) ||
+                            module == ModuleKey.Location ||
+                                module == ModuleKey.Reading(WeatherField.TEMPERATURE) ||
                                 module == ModuleKey.Reading(WeatherField.CONDITIONS) ||
                                 module == ModuleKey.Forecast,
                     )

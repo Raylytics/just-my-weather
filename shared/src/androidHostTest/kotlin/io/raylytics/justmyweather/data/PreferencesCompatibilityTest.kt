@@ -13,6 +13,8 @@ import io.raylytics.justmyweather.region.RegionRepository
 import io.raylytics.justmyweather.region.RegionSettings
 import io.raylytics.justmyweather.region.RegionSignals
 import io.raylytics.justmyweather.view.AccentChoice
+import io.raylytics.justmyweather.view.ModuleKey
+import io.raylytics.justmyweather.view.ModuleSetting
 import io.raylytics.justmyweather.view.TemperatureUnit
 import io.raylytics.justmyweather.view.ThemeConfig
 import io.raylytics.justmyweather.view.ThemeConfigCodec
@@ -105,11 +107,23 @@ class PreferencesCompatibilityTest {
      * read, hidden, at its default size (ViewConfigCodec): the one change an
      * upgrade may make to a layout. Everything the old app wrote must still
      * write back as it was, so the additions are set aside.
+     *
+     * The place's name is the exception, and is held to the opposite. Every
+     * build before it was a module drew it above the grid, so arriving
+     * hidden would take it off the screen: it must arrive shown, and first.
      */
     private fun ViewConfig.withoutModulesAddedSince(stored: String): ViewConfig {
         val written = Regex("\"key\":\"([a-z_]+)\"").findAll(stored).map { it.groupValues[1] }.toSet()
         val (kept, added) = items.partition { it.module.key in written }
-        assertTrue(added.none { it.visible }, "a module added since must arrive hidden: $added")
+        val (place, others) = added.partition { it.module == ModuleKey.Location }
+        if (place.isNotEmpty()) {
+            assertEquals(
+                ModuleSetting(ModuleKey.Location, visible = true),
+                items.first(),
+                "the place's name was always on screen and must stay there, on top",
+            )
+        }
+        assertTrue(others.none { it.visible }, "a module added since must arrive hidden: $others")
         return copy(items = kept)
     }
 

@@ -28,15 +28,20 @@ class GridPackingTest {
     }
 
     @Test
-    fun `the default config packs to hero, conditions, then the forecast, each on its own rows`() {
+    fun `the default config packs to the place, hero, conditions, then the forecast, each on its own rows`() {
         val placed = packGrid(ViewConfig.DEFAULT.visible) { it.size }
         assertEquals(
-            listOf(reading(WeatherField.TEMPERATURE), reading(WeatherField.CONDITIONS), ModuleKey.Forecast),
+            listOf(
+                ModuleKey.Location,
+                reading(WeatherField.TEMPERATURE),
+                reading(WeatherField.CONDITIONS),
+                ModuleKey.Forecast,
+            ),
             placed.map { it.item.module },
         )
-        // 4×2 hero on rows 0–1, the half-width conditions on row 2, the
-        // full-width forecast under it from row 3.
-        assertEquals(listOf(0 to 0, 0 to 2, 0 to 3), placed.map { it.column to it.row })
+        // The place on row 0, the 4×2 hero on rows 1–2, the half-width
+        // conditions on row 3, the full-width forecast under it from row 4.
+        assertEquals(listOf(0 to 0, 0 to 1, 0 to 3, 0 to 4), placed.map { it.column to it.row })
     }
 
     // ---- the lattice ----

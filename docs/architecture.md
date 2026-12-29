@@ -212,7 +212,8 @@ as an iOS file.
 - **`view/`** — the customization *data* (pure, no Compose): `WeatherField` (the
   data-point catalog), `ViewConfig` + `Density`, `ThemeConfig`, and their JSON
   codecs, plus `ModuleKey` (the catalog of things that can sit on the glance —
-  every `WeatherField` via `ModuleKey.Reading`, plus `Sun`), `ModuleSize` (a
+  every `WeatherField` via `ModuleKey.Reading`, plus `Location`, `Sun`,
+  `Forecast` and the two day comparisons), `ModuleSize` (a
   tile's footprint in cells on the 4-column lattice, floored per module),
   `packGrid` (the pure lattice packing) and `packGridRows` (the flow-grid
   packing the forecast uses) and `ForecastMode` (the forecast grid's own

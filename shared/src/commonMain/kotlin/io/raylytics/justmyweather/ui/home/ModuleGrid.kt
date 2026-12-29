@@ -53,12 +53,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import io.raylytics.justmyweather.resources.Res
+import io.raylytics.justmyweather.resources.home_change_place
 import io.raylytics.justmyweather.resources.home_collapse
 import io.raylytics.justmyweather.resources.home_collapsed
 import io.raylytics.justmyweather.resources.home_details
@@ -246,6 +250,10 @@ fun ModuleGrid(
     onOpenModule: ((ModuleValue) -> Unit)? = null,
     /** For the tiles INSIDE the forecast module, which build their own. */
     onOpenDetail: ((Detail) -> Unit)? = null,
+    /** A tap on the place's name outside arrange mode: choose a place. Its
+     * own handler because it is not a detail, so it works with
+     * tap-for-details off. */
+    onOpenPlaces: () -> Unit = {},
     /** A tap on a folded collapsible tile opens it (true); its collapse
      * control folds it back (false). See ModuleValue.collapsed. */
     onSetExpanded: (ModuleKey, Boolean) -> Unit,
@@ -268,6 +276,7 @@ fun ModuleGrid(
     val resize by rememberUpdatedState(onResize)
     val move by rememberUpdatedState(onMove)
     val openModule by rememberUpdatedState(onOpenModule)
+    val openPlaces by rememberUpdatedState(onOpenPlaces)
     val setExpanded by rememberUpdatedState(onSetExpanded)
 
     // Drag state. Positions are all in window-root coordinates — one shared
@@ -661,10 +670,10 @@ fun ModuleGrid(
                         }
                         val field = tileAt(toRoot(local)) ?: return@detectTapGestures
                         val module = currentModules.firstOrNull { it.module == field } ?: return@detectTapGestures
-                        if (module.collapsed) {
-                            setExpanded(field, true)
-                        } else {
-                            openModule?.invoke(module)
+                        when {
+                            module.collapsed -> setExpanded(field, true)
+                            field == ModuleKey.Location -> openPlaces()
+                            else -> openModule?.invoke(module)
                         }
                     }
                 },
@@ -685,6 +694,7 @@ fun ModuleGrid(
             onSetForecastMode = onSetForecastMode,
             onOpenModule = onOpenModule,
             onOpenDetail = onOpenDetail,
+            onOpenPlaces = onOpenPlaces,
             onSetExpanded = onSetExpanded,
             module = module,
             arranging = arranging,
@@ -786,6 +796,7 @@ private fun ModuleTile(
     onSetForecastMode: (ForecastMode) -> Unit,
     onOpenModule: ((ModuleValue) -> Unit)?,
     onOpenDetail: ((Detail) -> Unit)?,
+    onOpenPlaces: () -> Unit,
     onSetExpanded: (ModuleKey, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     /** False for a picture of the tile (Customize's preview): it is offered
@@ -806,6 +817,7 @@ private fun ModuleTile(
         taller = stringResource(Res.string.home_taller),
         shorter = stringResource(Res.string.home_shorter),
     )
+    val changePlace = stringResource(Res.string.home_change_place)
     val borderColor =
         if (arranging) {
             // The accent marks "these are editable now" — the one moment the
@@ -827,10 +839,15 @@ private fun ModuleTile(
         (module.content as? ModuleContent.Sun)?.let { sun ->
             sun.days.isNotEmpty() && module.label == module.module.defaultLabel
         } ?: false
+    // So does a city: "Location" above "Louisville, KY" says nothing. A name
+    // the user chose is shown, as the sun's is.
+    val placeSpeaksForItself =
+        module.content is ModuleContent.Location && module.label == module.module.defaultLabel
     val showLabel =
         module.size.columns != ModuleSize.COLUMNS &&
             module.content !is ModuleContent.Forecast &&
-            !sunSpeaksForItself
+            !sunSpeaksForItself &&
+            !placeSpeaksForItself
     val size = module.size
     val min = module.module.minSize
     val handleColor = MaterialTheme.colorScheme.primary
@@ -862,6 +879,16 @@ private fun ModuleTile(
                     // Folded, the tile's size is a cell by definition, and
                     // "collapsed" is the state worth hearing.
                     stateDescription = if (module.collapsed) a11y.collapsed else size.label
+                    // The place's name is a button, and says so: the grid's
+                    // tap detector is invisible to a screen reader. Not while
+                    // arranging, when a tap does nothing.
+                    if (interactive && !arranging && module.module == ModuleKey.Location) {
+                        role = Role.Button
+                        onClick(label = changePlace) {
+                            onOpenPlaces()
+                            true
+                        }
+                    }
                     customActions =
                         buildList {
                             if (!interactive) return@buildList
@@ -884,7 +911,10 @@ private fun ModuleTile(
                                     },
                                 )
                             }
-                            val hasDetail = onOpenModule != null && module.content !is ModuleContent.Forecast
+                            val hasDetail =
+                                onOpenModule != null &&
+                                    module.content !is ModuleContent.Forecast &&
+                                    module.content !is ModuleContent.Location
                             if (hasDetail && !module.collapsed) {
                                 add(
                                     CustomAccessibilityAction(a11y.details) {
@@ -1048,6 +1078,8 @@ private fun ModuleTile(
                         // tile may use the height rather than shrink.
                         maxLines = 2 * size.rows,
                     )
+                is ModuleContent.Location ->
+                    LocationModuleContent(name = content.name, rows = size.rows)
                 // Sun times draw themselves: a table at full size, today's
                 // pair when smaller. See SunModule.kt for why that is
                 // adaptation rather than two designs.
@@ -1149,6 +1181,7 @@ fun ModulePreview(
             onSetForecastMode = onSetForecastMode,
             onOpenModule = null,
             onOpenDetail = null,
+            onOpenPlaces = {},
             onSetExpanded = { _, _ -> },
             modifier = tileModifier,
             interactive = false,

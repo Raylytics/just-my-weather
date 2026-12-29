@@ -163,6 +163,8 @@ internal fun WidgetContent(config: WidgetConfig, data: WidgetData?, now: Instant
                             spec = spec,
                             size = inner,
                         )
+                    // Not offered as a widget either, and never stored as one.
+                    is ModuleContent.Location -> Placeholder(config.setting.label, text = content.name, palette)
                     is ModuleContent.Sun ->
                         SunWidget(value, content, palette, spec, inner)
                     is ModuleContent.Forecast ->

@@ -57,7 +57,12 @@ class ViewConfigTest {
     fun `default config reproduces the calm glance`() {
         val visible = ViewConfig.DEFAULT.visible.map { it.module }
         assertEquals(
-            listOf(reading(WeatherField.TEMPERATURE), reading(WeatherField.CONDITIONS), ModuleKey.Forecast),
+            listOf(
+                ModuleKey.Location,
+                reading(WeatherField.TEMPERATURE),
+                reading(WeatherField.CONDITIONS),
+                ModuleKey.Forecast,
+            ),
             visible,
         )
     }
@@ -72,11 +77,11 @@ class ViewConfigTest {
 
     @Test
     fun `a hidden field steps one place in the list`() {
-        // Catalog order opens temperature, feels-like; feels-like is hidden,
+        // Catalog order opens location, temperature, feels-like; feels-like is hidden,
         // so ↑ swaps it with its list neighbor.
         val moved = ViewConfig.DEFAULT.stepUp(reading(WeatherField.FEELS_LIKE))
-        assertEquals(reading(WeatherField.FEELS_LIKE), moved.items[0].module)
-        assertEquals(reading(WeatherField.TEMPERATURE), moved.items[1].module)
+        assertEquals(reading(WeatherField.FEELS_LIKE), moved.items[1].module)
+        assertEquals(reading(WeatherField.TEMPERATURE), moved.items[2].module)
     }
 
     @Test
@@ -85,29 +90,35 @@ class ViewConfigTest {
         // list; stepping past it changed nothing on the glance.
         val moved = ViewConfig.DEFAULT.stepDown(reading(WeatherField.TEMPERATURE))
         assertEquals(
-            listOf(reading(WeatherField.CONDITIONS), reading(WeatherField.TEMPERATURE), ModuleKey.Forecast),
+            listOf(
+                ModuleKey.Location,
+                reading(WeatherField.CONDITIONS),
+                reading(WeatherField.TEMPERATURE),
+                ModuleKey.Forecast,
+            ),
             moved.visible.map { it.module },
         )
     }
 
     @Test
     fun `stepping off either end of the glance changes nothing`() {
-        assertEquals(ViewConfig.DEFAULT, ViewConfig.DEFAULT.stepUp(reading(WeatherField.TEMPERATURE)))
+        assertEquals(ViewConfig.DEFAULT, ViewConfig.DEFAULT.stepUp(ModuleKey.Location))
         assertEquals(ViewConfig.DEFAULT, ViewConfig.DEFAULT.stepDown(ModuleKey.Forecast))
     }
 
-    /** Temperature (full width), then conditions and wind sharing a row, then the forecast. */
+    /** The place, then temperature (both full width), then conditions and wind sharing a row, then the forecast. */
     private val banded =
         ViewConfig.DEFAULT
             .toggle(reading(WeatherField.WIND))
             .resize(reading(WeatherField.WIND), ModuleSize(2, 1))
-            .moveVisible(reading(WeatherField.WIND), 2)
+            .moveVisible(reading(WeatherField.WIND), 3)
 
     @Test
     fun `a full-width field crosses a whole row of smaller tiles`() {
         val down = banded.stepDown(reading(WeatherField.TEMPERATURE))
         assertEquals(
             listOf(
+                ModuleKey.Location,
                 reading(WeatherField.CONDITIONS),
                 reading(WeatherField.WIND),
                 reading(WeatherField.TEMPERATURE),
@@ -124,6 +135,7 @@ class ViewConfigTest {
         val moved = banded.stepDown(reading(WeatherField.CONDITIONS))
         assertEquals(
             listOf(
+                ModuleKey.Location,
                 reading(WeatherField.TEMPERATURE),
                 reading(WeatherField.WIND),
                 reading(WeatherField.CONDITIONS),
@@ -138,6 +150,7 @@ class ViewConfigTest {
         val moved = banded.setCollapsible(ModuleKey.Forecast, true).stepUp(ModuleKey.Forecast)
         assertEquals(
             listOf(
+                ModuleKey.Location,
                 reading(WeatherField.TEMPERATURE),
                 reading(WeatherField.CONDITIONS),
                 ModuleKey.Forecast,
@@ -200,15 +213,16 @@ class ViewConfigTest {
 
     @Test
     fun `render projects the visible modules, in order, with their sizes`() {
-        // temp, conditions, wind and the forecast visible, in catalog order
+        // location, temp, conditions, wind and the forecast visible, in catalog order
         val config = ViewConfig.DEFAULT.toggle(reading(WeatherField.WIND))
         val rendered = config.render(snapshot, conventions = Conventions.US)
+        assertEquals(ModuleContent.Location(snapshot.locationLabel), rendered.modules.first().content)
         assertEquals(
             listOf("72°", "Mostly Clear", "Calm"),
             rendered.modules.mapNotNull { (it.content as? ModuleContent.Reading)?.text },
         )
         assertEquals(
-            listOf(ModuleSize(4, 2), ModuleSize(2, 1), ModuleSize(1, 1), ModuleSize(4, 4)),
+            listOf(ModuleSize(4, 1), ModuleSize(4, 2), ModuleSize(2, 1), ModuleSize(1, 1), ModuleSize(4, 4)),
             rendered.modules.map { it.size },
         )
         // The forecast is a module like the others: last in a fresh config,
@@ -221,7 +235,8 @@ class ViewConfigTest {
     @Test
     fun `render shows an em-dash for an enabled but empty module`() {
         val rendered = ViewConfig.DEFAULT.render(snapshot.copy(temperatureF = null), conventions = Conventions.US)
-        assertEquals("—", (rendered.modules.first().content as ModuleContent.Reading).text)
+        val temperature = rendered.modules.first { it.module == reading(WeatherField.TEMPERATURE) }
+        assertEquals("—", (temperature.content as ModuleContent.Reading).text)
     }
 
     @Test
@@ -310,13 +325,36 @@ class ViewConfigTest {
     }
 
     @Test
-    fun `moveVisible lands a field at the requested visible slot`() {
-        // temp, conditions, wind, forecast visible; precipitation, pressure
-        // and sun hidden between them.
-        val config = ViewConfig.DEFAULT.toggle(reading(WeatherField.WIND))
-        val moved = config.moveVisible(reading(WeatherField.TEMPERATURE), 2)
+    fun `the place's name moves and resizes like any other module`() {
+        val config =
+            ViewConfig.DEFAULT
+                .resize(ModuleKey.Location, ModuleSize(2, 1))
+                .moveVisible(ModuleKey.Location, 2)
         assertEquals(
             listOf(
+                reading(WeatherField.TEMPERATURE),
+                reading(WeatherField.CONDITIONS),
+                ModuleKey.Location,
+                ModuleKey.Forecast,
+            ),
+            config.visible.map { it.module },
+        )
+        assertEquals(ModuleSize(2, 1), config.items.first { it.module == ModuleKey.Location }.size)
+        // Down to a cell, and no further.
+        val cell = config.resize(ModuleKey.Location, ModuleSize(0, 0))
+        assertEquals(ModuleSize.CELL, cell.items.first { it.module == ModuleKey.Location }.size)
+        assertEquals(cell, ViewConfigCodec.decode(ViewConfigCodec.encode(cell)))
+    }
+
+    @Test
+    fun `moveVisible lands a field at the requested visible slot`() {
+        // location, temp, conditions, wind, forecast visible; precipitation, pressure
+        // and sun hidden between them.
+        val config = ViewConfig.DEFAULT.toggle(reading(WeatherField.WIND))
+        val moved = config.moveVisible(reading(WeatherField.TEMPERATURE), 3)
+        assertEquals(
+            listOf(
+                ModuleKey.Location,
                 reading(WeatherField.CONDITIONS),
                 reading(WeatherField.WIND),
                 reading(WeatherField.TEMPERATURE),
@@ -330,17 +368,22 @@ class ViewConfigTest {
 
     @Test
     fun `moveVisible clamps out-of-range targets and ignores hidden fields`() {
-        val config = ViewConfig.DEFAULT // temp, conditions, forecast visible
+        val config = ViewConfig.DEFAULT // location, temp, conditions, forecast visible
         // Past the end clamps to the last slot.
         val toEnd = config.moveVisible(reading(WeatherField.TEMPERATURE), 99)
         assertEquals(
-            listOf(reading(WeatherField.CONDITIONS), ModuleKey.Forecast, reading(WeatherField.TEMPERATURE)),
+            listOf(
+                ModuleKey.Location,
+                reading(WeatherField.CONDITIONS),
+                ModuleKey.Forecast,
+                reading(WeatherField.TEMPERATURE),
+            ),
             toEnd.visible.map { it.module },
         )
         // A hidden field has no slot on the grid to move to.
         assertEquals(config, config.moveVisible(reading(WeatherField.PRESSURE), 0))
         // Same slot is a no-op.
-        assertEquals(config, config.moveVisible(reading(WeatherField.TEMPERATURE), 0))
+        assertEquals(config, config.moveVisible(reading(WeatherField.TEMPERATURE), 1))
     }
 
     @Test

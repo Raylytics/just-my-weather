@@ -66,6 +66,8 @@ object Details {
                     is ModuleContent.Reading -> ofObservation(module, snapshot, zone, conventions)
                     is ModuleContent.Sun -> ofSun(module.label, content.days, content.zone, conventions)
                     is ModuleContent.Table -> null
+                    // A tap on the place opens Places (ModuleGrid).
+                    is ModuleContent.Location -> null
                     is ModuleContent.Forecast -> null
                 }
         }

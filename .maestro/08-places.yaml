@@ -19,7 +19,7 @@ appId: io.raylytics.justmyweather
 
 # The place name is the way in — tapping the thing you want to change.
 - tapOn:
-    id: "locationLabel"
+    id: "module_location"
 - assertVisible: "Places"
 - assertVisible: "Use my location"
 
@@ -65,7 +65,7 @@ appId: io.raylytics.justmyweather
 
 # Handing back to the device is one tap, and the place stays saved for later.
 - tapOn:
-    id: "locationLabel"
+    id: "module_location"
 - tapOn: "Use my location"
 - assertVisible: "Louisville, KY"
 - tapOn: "Done"
