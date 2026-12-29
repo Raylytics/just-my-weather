@@ -332,6 +332,31 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.3 — versionCode 31, Play internal 2026-12-29
+
+Cut with Evan's go-ahead for this upload ("is the fixed version on the
+internal track? if not, get it there"). Supersedes build 30 for testing.
+Built from 4421794 on `feat/place-module` (#110), before that PR was
+merged; the upload script raised versionCode from 30. CI, Maestro
+included, was green on that commit. verify.sh passed in the cut. Uploaded
+bundle 12,026,610 bytes.
+
+One change from build 30: the place name is a module (Location) that
+moves, resizes, relabels and hides like the others.
+
+The v0.5.3 tag and GitHub release were made before this change and do not
+contain it. Settle the version number before promoting this build.
+
+Settings survive the update: `scripts/android/upgrade-check.sh v0.5.2`
+passed on Pixel_7_API_35 on 2026-12-29, on the code committed as 4421794.
+A stored layout gains Location, shown and first: the one approved
+exception to "added modules arrive hidden".
+
+Tester notes: "0.5.3 test build. The place name at the top is now a
+module: drag it, resize it, relabel it or hide it like the others. A tap
+still opens your places. Please check that the rest of your layout is just
+as you left it after updating."
+
 ## 0.5.3 — versionCode 30, Play internal 2026-12-28
 
 Cut with Evan's go-ahead for this upload. Built from 448e8eb, the commit
