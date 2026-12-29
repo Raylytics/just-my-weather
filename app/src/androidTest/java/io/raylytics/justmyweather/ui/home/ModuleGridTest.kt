@@ -25,7 +25,9 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import io.raylytics.justmyweather.data.SunDay
@@ -82,6 +84,7 @@ class ModuleGridTest {
     private val resizes = mutableListOf<Pair<ModuleKey, ModuleSize>>()
     private val opened = mutableListOf<ModuleKey>()
     private val expansions = mutableListOf<Pair<ModuleKey, Boolean>>()
+    private var placesOpened = 0
 
     /** How many times the grid asked to enter and to leave arrange mode. */
     private var starts = 0
@@ -119,6 +122,7 @@ class ModuleGridTest {
                         onMove = { field, index -> moves += field to index },
                         onSetForecastMode = {},
                         onOpenModule = { opened += it.module },
+                        onOpenPlaces = { placesOpened++ },
                         onSetExpanded = { field, open -> expansions += field to open },
                     )
                 }
@@ -141,6 +145,7 @@ class ModuleGridTest {
             content =
                 when (key) {
                     is ModuleKey.Reading, ModuleKey.VsYesterday, ModuleKey.VsTomorrow -> ModuleContent.Reading("—")
+                    ModuleKey.Location -> ModuleContent.Location("Louisville, KY")
                     ModuleKey.Sun -> ModuleContent.Sun(sunDays, TimeZone.currentSystemDefault())
                     ModuleKey.Forecast ->
                         ModuleContent.Forecast(
@@ -400,6 +405,57 @@ class ModuleGridTest {
         // The accessibility action is the same tap for a user who cannot tap.
         invoke(WeatherField.TEMPERATURE, "Details")
         assertEquals(listOf(reading(WeatherField.WIND), reading(WeatherField.TEMPERATURE)), opened)
+    }
+
+    @Test
+    fun thePlaceTileOpensPlacesOnATapAndOnlyOutsideArrangeMode() {
+        show(module(ModuleKey.Location, 4), module(WeatherField.WIND, 1))
+        compose.onNodeWithText("LOUISVILLE, KY").assertIsDisplayed()
+        compose.onNodeWithTag("module_location").performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals("the tap opened Places", 1, placesOpened)
+        assertEquals("and no detail sheet", emptyList<ModuleKey>(), opened)
+        // The same, for a screen reader's double tap.
+        compose.onNodeWithTag("module_location").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(2, placesOpened)
+        // A hold opens arrange mode from this tile as from any other, and a
+        // tap there is then inert.
+        compose.onNodeWithTag("module_location").performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals("the hold opened arrange mode", 1, starts)
+        compose.onNodeWithTag("module_location").performTouchInput { click() }
+        compose.waitForIdle()
+        assertEquals("a tap while arranging opens nothing", 2, placesOpened)
+    }
+
+    @Test
+    fun thePlaceTileMovesAndResizesByTouchLikeAnyOther() {
+        show(gridWidth, module(ModuleKey.Location, 4), module(WeatherField.TEMPERATURE, 4, 2), arranging = true)
+        // From the dot on its corner, two cells to the left.
+        compose.onNodeWithTag("module_location").performTouchInput {
+            val corner = Offset(width - 3.dp.toPx(), height - 3.dp.toPx())
+            swipe(corner, corner - Offset(width / 2f, 0f), durationMillis = 400)
+        }
+        compose.waitForIdle()
+        assertTrue("resized to two columns: $resizes", resizes.contains(ModuleKey.Location to ModuleSize(2, 1)))
+        assertEquals("a corner drag moves nothing", emptyList<Pair<ModuleKey, Int>>(), moves)
+        // From its middle, down past the temperature.
+        compose.onNodeWithTag("module_location").performTouchInput {
+            swipe(center, center + Offset(0f, height * 3f), durationMillis = 400)
+        }
+        compose.waitForIdle()
+        assertTrue("moved below the temperature: $moves", moves.contains(ModuleKey.Location to 1))
+    }
+
+    @Test
+    fun aLongPlaceNameStaysInsideOneCell() {
+        val long = module(ModuleKey.Location, 1).copy(content = ModuleContent.Location("Truth or Consequences, NM"))
+        show(long, module(WeatherField.WIND, 1))
+        val tile = compose.onNodeWithTag("module_location").getUnclippedBoundsInRoot()
+        val name =
+            compose.onNodeWithText("TRUTH OR CONSEQUENCES, NM", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("$name inside $tile", name.left >= tile.left && name.right <= tile.right)
+        assertTrue("$name inside $tile", name.top >= tile.top && name.bottom <= tile.bottom)
     }
 
     @Test

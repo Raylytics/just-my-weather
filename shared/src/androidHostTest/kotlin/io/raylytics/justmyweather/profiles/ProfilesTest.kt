@@ -186,7 +186,7 @@ class ProfilesTest {
         val kept = ProfilesCodec.decode(raw).single()
         assertEquals("Mostly fine", kept.name)
         assertEquals(Density.COMPACT, kept.view.density)
-        assertEquals(ModuleKey.Reading(WeatherField.WIND), kept.view.items.first().module)
+        assertEquals(ModuleKey.Reading(WeatherField.WIND), kept.view.items[1].module)
     }
 
     @Test

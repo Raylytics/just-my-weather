@@ -49,6 +49,7 @@ Pixel 7, API 35, 13/13 passed on the first pass.
 |---|---|---|---|---|---|
 | Glance: modules on the lattice, tap for details | shared Compose UI (`ui/home/`) | same code | parity | — | `00-smoke` |
 | Arrange mode: drag to move, corner-drag to resize | shared `ui/home/ModuleGrid` | same code; the arrange bar replaces the action bar at the foot while arranging | parity | — | `06-arrange` (both) |
+| Location: the place's name as a module that moves and resizes, a tap opens Places | shared `ModuleKey.Location`, `ui/home/LocationModule`; shown first in a layout saved before it was a module; not a widget | same code; the corner-drag point in `06-arrange` is worked out, not yet run on the iPhone | parity | just-my-weather-ygl3 | `06-arrange`, `08-places` |
 | Forecast module: Hourly / Daily toggle, up to nine days | shared `ui/home/ForecastModule`; NWS plus MET Norway | same code | parity | — | `07-forecast` |
 | Customize Modules: the look + density (at the top), which modules, sizes, collapsible modules | shared `ui/customize/` | same code | parity | — | `01-customize` |
 | Settings → Glance: tap for details, which clock, where a safety banner sits (moved from Customize's Options, 2026-12-03) | shared `ui/settings/AppSettingsScreen` `GlanceSection`, reusing Customize's pickers | same code | parity | — | `05-safety-alerts` |

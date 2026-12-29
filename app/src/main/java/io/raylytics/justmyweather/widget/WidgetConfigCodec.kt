@@ -1,5 +1,6 @@
 package io.raylytics.justmyweather.widget
 
+import io.raylytics.justmyweather.view.ModuleKey
 import io.raylytics.justmyweather.view.ThemeConfigCodec
 import io.raylytics.justmyweather.view.ViewConfigCodec
 import kotlinx.serialization.json.Json
@@ -35,7 +36,10 @@ object WidgetConfigCodec {
         // its codec; a config with neither half is not a config.
         val view = stored[VIEW] ?: return null
         return WidgetConfig(
-            view = ViewConfigCodec.decode(view.toString()),
+            // The glance's codec shows the place's name in a layout saved
+            // before that was a module. A widget never had it, and it would
+            // come first and take the widget over.
+            view = ViewConfigCodec.decode(view.toString()).setVisible(ModuleKey.Location, false),
             theme = ThemeConfigCodec.decode(stored[THEME]?.toString()),
         )
     }

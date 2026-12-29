@@ -47,12 +47,17 @@ data class WidgetConfig(
         /**
          * A new widget starts as the glance the user already built: its
          * density, framing, labels and look, showing the first module on the
-         * glance — the hero, for anyone who kept the default layout (Evan,
+         * glance a widget can draw — the hero, for anyone who kept the default layout (Evan,
          * 2026-10-05: "have it start with the current glance settings").
          */
         fun seededFrom(glance: ViewConfig, theme: ThemeConfig): WidgetConfig =
             WidgetConfig(
-                view = glance.showingOnly(glance.visible.firstOrNull()?.module ?: DEFAULT_MODULE),
+                view =
+                    glance.showingOnly(
+                        // The first a widget can draw: the place's name leads
+                        // the glance and is not one of them.
+                        glance.visible.map { it.module }.firstOrNull { it in ModuleKey.widgetable } ?: DEFAULT_MODULE,
+                    ),
                 theme = theme,
             )
     }

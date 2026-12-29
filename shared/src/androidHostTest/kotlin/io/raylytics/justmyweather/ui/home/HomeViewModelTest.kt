@@ -1666,10 +1666,15 @@ class HomeViewModelTest {
     fun `moveModule persists the dropped order`() = runTest(dispatcher) {
         val h = harness()
         advanceUntilIdle()
-        h.vm.moveModule(reading(WeatherField.TEMPERATURE), 1)
+        h.vm.moveModule(reading(WeatherField.TEMPERATURE), 2)
         advanceUntilIdle()
         assertEquals(
-            listOf(reading(WeatherField.CONDITIONS), reading(WeatherField.TEMPERATURE), ModuleKey.Forecast),
+            listOf(
+                ModuleKey.Location,
+                reading(WeatherField.CONDITIONS),
+                reading(WeatherField.TEMPERATURE),
+                ModuleKey.Forecast,
+            ),
             h.configRepository.config.first().visible.map { it.module },
         )
     }
@@ -1685,7 +1690,7 @@ class HomeViewModelTest {
         advanceUntilIdle()
         val gate = CompletableDeferred<Unit>()
         h.configStore.gate = gate
-        h.vm.moveModule(reading(WeatherField.TEMPERATURE), 1)
+        h.vm.moveModule(reading(WeatherField.TEMPERATURE), 2)
         h.vm.resizeModule(reading(WeatherField.CONDITIONS), ModuleSize(4, 1))
         runCurrent()
         h.configStore.gate = null
@@ -1693,7 +1698,12 @@ class HomeViewModelTest {
         advanceUntilIdle()
         val saved = h.configRepository.config.first()
         assertEquals(
-            listOf(reading(WeatherField.CONDITIONS), reading(WeatherField.TEMPERATURE), ModuleKey.Forecast),
+            listOf(
+                ModuleKey.Location,
+                reading(WeatherField.CONDITIONS),
+                reading(WeatherField.TEMPERATURE),
+                ModuleKey.Forecast,
+            ),
             saved.visible.map { it.module },
             "the move survived",
         )

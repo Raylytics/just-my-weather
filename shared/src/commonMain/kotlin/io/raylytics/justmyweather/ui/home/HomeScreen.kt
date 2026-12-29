@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,16 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -52,7 +46,6 @@ import io.raylytics.justmyweather.resources.Res
 import io.raylytics.justmyweather.resources.common_alerts
 import io.raylytics.justmyweather.resources.common_customize
 import io.raylytics.justmyweather.resources.common_settings
-import io.raylytics.justmyweather.resources.home_change_place
 import io.raylytics.justmyweather.resources.home_done_arranging
 import io.raylytics.justmyweather.resources.home_drag_move_drag_corner
 import io.raylytics.justmyweather.resources.home_reading_time_details
@@ -159,7 +152,7 @@ fun HomeScreen(
                         // Empty ground works like a launcher's: a long press
                         // enters arrange mode, and while arranging a tap
                         // leaves it. Anything that handles its own tap — a
-                        // tile, the place name, a chip, Done — has consumed
+                        // tile, a chip, Done — has consumed
                         // it before it reaches here, so this only ever sees
                         // the presses nothing else wanted. A long press on a
                         // tile is the grid's (it flows straight into a drag);
@@ -275,46 +268,10 @@ private fun GlanceView(
             SafetyAlertBanner(alerts = state.safetyAlerts)
         }
 
-        // The place name is the way into choosing a place. Tapping the thing
-        // you want to change beats a fourth button in the action bar, which is
-        // already the busiest part of a screen built around calm — and it puts
-        // the control where someone looks when they notice the wrong city.
-        // Bare text did not read as tappable, so it wears the tiles' border
-        // (same colour, same corner) and a chooser caret: the one boxed thing
-        // above the grid, and the box says "this opens something".
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier =
-                Modifier
-                    .clip(RoundedCornerShape(TILE_CORNER))
-                    .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(TILE_CORNER))
-                    .clickable(onClickLabel = stringResource(Res.string.home_change_place), onClick = onPlaces)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                    .testTag("locationLabel"),
-        ) {
-            Text(
-                text = snapshot.locationLabel.toUpperCase(Locale.current),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                // The caret keeps its room when a long name has to give way.
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            // Its own Text, so the name stays exactly the name for tests and
-            // for TalkBack (the click label already says what a tap does).
-            Text(
-                text = "▾",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
-
-        // The glance: every module the user has on, the forecast among them,
-        // as tiles on one grid. The screen answers "right now" AND "ahead"
-        // with one set of tiles and one set of gestures.
+        // The glance: every module the user has on, the place's name and the
+        // forecast among them, as tiles on one grid. The screen answers
+        // "right now" AND "ahead" with one set of tiles and one set of
+        // gestures.
         NowContent(
             snapshot = snapshot,
             config = config,
@@ -329,6 +286,7 @@ private fun GlanceView(
             onMoveModule = onMoveModule,
             onSetForecastMode = onSetMode,
             onOpenDetail = onOpenDetail,
+            onPlaces = onPlaces,
             expanded = state.expanded,
             onSetExpanded = onSetExpanded,
         )
@@ -440,6 +398,8 @@ private fun NowContent(
     onSetForecastMode: (ForecastMode) -> Unit,
     /** Null when the user has switched tap-for-details off. */
     onOpenDetail: ((Detail) -> Unit)?,
+    /** A tap on the place's name: choose a place. */
+    onPlaces: () -> Unit,
     /** The collapsible modules opened this session, and the tap that opens
      * or folds one. */
     expanded: Set<ModuleKey>,
@@ -479,6 +439,7 @@ private fun NowContent(
                     }
                 },
                 onOpenDetail = onOpenDetail,
+                onOpenPlaces = onPlaces,
                 onSetExpanded = onSetExpanded,
                 modifier = Modifier.fillMaxWidth(),
             )

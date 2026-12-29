@@ -53,10 +53,9 @@ appId: io.raylytics.justmyweather
 #
 # Checked 2026-12-27 with a warning out for New York and, for the calm day,
 # with a place outside the US, which never has a banner: the temperature
-# tile's corner was at 31.1% and 31.3% of the emulator's height. Once that
-# tile gives up a row the glance fits the emulator's screen again on a calm
-# day and sits 20 px lower; the two ground presses near the end have room
-# for that.
+# tile's corner was at 31.1% and 31.3% of the emulator's height. (The
+# place's name became a tile on 2026-12-29 and the grid moved down by about
+# 26 dp with it; the points below are measured since.)
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "Glance"
@@ -143,8 +142,10 @@ appId: io.raylytics.justmyweather
 # events.)
 #
 # The start point is measured, per platform: with the grid where the steps
-# at the top put it, the dot is at 91.5%, 30.8% of the API 35 emulator's
-# screen (1080 x 2400) and at 91.1%, 32.9% of the iPhone 16's. A press
+# at the top put it, the dot is at 91.5%, 33.5% of the API 35 emulator's
+# screen (1080 x 2400, measured 2026-12-29). The iPhone's is worked out, not
+# measured: 32.9% before the place's name became a tile, plus the 25 pt that
+# tile added, is 35.8%. A press
 # within 20 dp of the dot takes the handle, about 2% of the height either
 # way. Until 2026-12-27 the drag started at 90%, 40% on both, which is off
 # the handle; it moved nothing and the flow passed all the same, because
@@ -156,16 +157,16 @@ appId: io.raylytics.justmyweather
       platform: Android
     commands:
       - swipe:
-          start: "91%, 31%"
-          end: "49%, 31%"
+          start: "91%, 34%"
+          end: "49%, 34%"
           duration: 800
 - runFlow:
     when:
       platform: iOS
     commands:
       - swipe:
-          start: "91%, 33%"
-          end: "49%, 33%"
+          start: "91%, 36%"
+          end: "49%, 36%"
           duration: 800
 - assertVisible:
     id: "module_temperature"
@@ -232,32 +233,37 @@ appId: io.raylytics.justmyweather
     rightOf:
       id: "module_conditions"
 
-# A long press on empty ground also enters the mode, as on a launcher, and a
-# tap there leaves it. The glance starts at the place name, or a few pixels
-# above it (see the top of this flow), so there is no ground to aim at
-# above the name: a press there is on the name's top edge (it opened Places
-# on the iPhone, 2026-12-17) or outside the glance's canvas. The space
-# beside the name is ground: 85%, 14% is level with it and right of it on
-# both platforms. The margins beside the grid are no good: a hold there
-# does nothing.
+# An empty cell inside the grid is ground: a hold there enters the mode, as
+# on a launcher, and a tap there leaves it (the tap used to be swallowed by
+# the grid; just-my-weather-eneh). After the two drags Conditions is one row
+# high beside a temperature tile two rows high, so the two cells under
+# Conditions are empty: 28%, 30% is inside them on the emulator (27.3% to
+# 33.9% of the height).
 - longPressOn:
-    point: "85%, 14%"
+    point: "28%, 30%"
 - assertVisible: "Done arranging"
 - tapOn:
-    point: "85%, 14%"
+    point: "28%, 30%"
 - assertNotVisible: "Done arranging"
 
-# An empty cell inside the grid is ground too: a hold there enters the mode
-# and a tap there leaves it (the tap used to be swallowed by the grid;
-# just-my-weather-eneh). After the two drags Conditions is one row high
-# beside a temperature tile two rows high, so the two cells under
-# Conditions are empty: 28%, 28% is inside them on both platforms.
+# The place's name is a tile like the others (just-my-weather-ygl3): a hold
+# on it enters the mode and does not open Places, and a plain drag then
+# moves it. Dragged down from the top it crosses the whole row under it,
+# Conditions and the temperature.
 - longPressOn:
-    point: "28%, 28%"
+    id: "module_location"
 - assertVisible: "Done arranging"
-- tapOn:
-    point: "28%, 28%"
+- swipe:
+    from:
+      id: "module_location"
+    direction: DOWN
+    duration: 800
+- tapOn: "Done arranging"
 - assertNotVisible: "Done arranging"
+- assertVisible:
+    id: "module_location"
+    below:
+      id: "module_temperature"
 
 # The arrangement persisted: it went through the same ViewConfig/DataStore path
 # as every other customization, so it must survive the app being killed.
@@ -278,3 +284,36 @@ appId: io.raylytics.justmyweather
     id: "module_temperature"
     rightOf:
       id: "module_conditions"
+- assertVisible:
+    id: "module_location"
+    below:
+      id: "module_temperature"
+
+# The ground around the grid works as the empty cells do. With the forecast
+# off the glance is shorter than its room, banner or no banner, so it stands
+# in the middle and leaves ground above it: 50%, 13% is there.
+- tapOn: "Customize Modules"
+- scrollUntilVisible:
+    element:
+      id: "toggle_forecast"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "toggle_forecast"
+- scrollUntilVisible:
+    element: "Done"
+    direction: UP
+    timeout: 20000
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible:
+      id: "module_forecast"
+    timeout: 20000
+- longPressOn:
+    point: "50%, 13%"
+- assertVisible: "Done arranging"
+- tapOn:
+    point: "50%, 13%"
+- assertNotVisible: "Done arranging"

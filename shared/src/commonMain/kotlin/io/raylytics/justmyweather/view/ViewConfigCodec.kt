@@ -205,7 +205,7 @@ object ViewConfigCodec {
             // written by THIS build is the authority on its own layout, and a
             // leftover legacy key must not re-show a tile the user has since
             // hidden.
-            settings.withLegacySunTimes(stored.showSunTimes).withLegacyForecast(showForecast),
+            settings.withLegacySunTimes(stored.showSunTimes).withLegacyForecast(showForecast).withLegacyLocation(),
             density,
             forecastMode,
             DailyStyle.byKey(stored.dailyStyle) ?: DailyStyle.DEFAULT,
@@ -282,6 +282,18 @@ object ViewConfigCodec {
     private fun List<ModuleSetting>.withLegacyForecast(shown: Boolean?): List<ModuleSetting> {
         if (any { it.module == ModuleKey.Forecast }) return this
         return this + ModuleSetting(ModuleKey.Forecast, visible = shown ?: true)
+    }
+
+    /**
+     * A config with no "location" entry predates the place's name being a
+     * module. The name was always on screen then, above every tile, so it is
+     * put first and shown. (normalize would add it last and hidden, and the
+     * update would take the name off everyone's glance.) Nothing stored
+     * changes: the user's own tiles keep their order beneath it.
+     */
+    private fun List<ModuleSetting>.withLegacyLocation(): List<ModuleSetting> {
+        if (any { it.module == ModuleKey.Location }) return this
+        return listOf(ModuleSetting(ModuleKey.Location, visible = true)) + this
     }
 
     /**

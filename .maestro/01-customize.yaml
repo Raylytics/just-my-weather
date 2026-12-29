@@ -27,11 +27,12 @@ appId: io.raylytics.justmyweather
 # scroll.
 - tapOn: "Customize Modules"
 - assertVisible: "Customize modules"
+# Not centred: Wind is in view when the page opens, and centring it scrolls
+# it half under the fixed header, where the tap lands on the header.
 - scrollUntilVisible:
     element:
       id: "toggle_wind"
     direction: DOWN
-    centerElement: true
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:

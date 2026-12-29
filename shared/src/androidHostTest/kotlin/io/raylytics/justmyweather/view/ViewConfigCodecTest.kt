@@ -240,9 +240,15 @@ class ViewConfigCodecTest {
         val modules = config.items.map { it.module }
         assertEquals(modules.indexOf(ModuleKey.VsYesterday) + 1, modules.indexOf(ModuleKey.VsTomorrow))
         assertEquals(ModuleSize(2, 1), config.items.first { it.module == ModuleKey.VsTomorrow }.size)
-        // The glance is as it was: the same tiles in the same order.
+        // The glance is as it was: the place's name above the same tiles in
+        // the same order.
         assertEquals(
-            listOf(ModuleKey.Reading(WeatherField.TEMPERATURE), ModuleKey.VsYesterday, ModuleKey.Forecast),
+            listOf(
+                ModuleKey.Location,
+                ModuleKey.Reading(WeatherField.TEMPERATURE),
+                ModuleKey.VsYesterday,
+                ModuleKey.Forecast,
+            ),
             config.visible.map { it.module },
         )
         assertTrue(config.shows(ModuleKey.VsYesterday))
@@ -252,6 +258,31 @@ class ViewConfigCodecTest {
         val back = ViewConfigCodec.decode(ViewConfigCodec.encode(on))
         assertTrue(back.shows(ModuleKey.VsTomorrow))
         assertEquals(ModuleSize.CELL, back.items.first { it.module == ModuleKey.VsTomorrow }.size)
+    }
+
+    @Test
+    fun `a config from before the place was a module gains it shown, first, over the same tiles`() {
+        // What every build up to 0.5.3 wrote: no location entry, with the
+        // name drawn above the grid whatever the layout. The update must not
+        // take it off the screen.
+        val stored =
+            """{"items":[
+                {"key":"wind","visible":true,"columns":2,"rows":1},
+                {"key":"temperature","visible":false},
+                {"key":"forecast","visible":true}
+            ]}"""
+        val config = ViewConfigCodec.decode(stored)
+        assertEquals(ModuleSetting(ModuleKey.Location, visible = true, size = ModuleSize(4, 1)), config.items.first())
+        assertEquals(
+            listOf(ModuleKey.Location, reading(WeatherField.WIND), ModuleKey.Forecast),
+            config.visible.map { it.module },
+        )
+        // Once this build has written it, its own entry decides: hidden
+        // stays hidden and moved stays moved.
+        val hidden = config.setVisible(ModuleKey.Location, false)
+        assertFalse(ViewConfigCodec.decode(ViewConfigCodec.encode(hidden)).shows(ModuleKey.Location))
+        val moved = config.moveVisible(ModuleKey.Location, 2)
+        assertEquals(moved, ViewConfigCodec.decode(ViewConfigCodec.encode(moved)))
     }
 
     @Test
@@ -286,7 +317,7 @@ class ViewConfigCodecTest {
         val config = ViewConfigCodec.decode(raw)
         assertEquals(Density.DEFAULT, config.density)
         // …and the field settings still come through.
-        assertEquals(reading(WeatherField.TEMPERATURE), config.items.first().module)
+        assertEquals(reading(WeatherField.TEMPERATURE), config.items[1].module)
     }
 
     @Test
@@ -321,7 +352,7 @@ class ViewConfigCodecTest {
         val config = ViewConfigCodec.decode(raw)
         // Unknown "moonphase" dropped; all real fields present.
         assertEquals(ModuleKey.catalog.size, config.items.size)
-        assertEquals(reading(WeatherField.WIND), config.items.first().module)
+        assertEquals(reading(WeatherField.WIND), config.items[1].module)
         assertEquals(emptyList<ModuleKey>(), config.items.map { it.module } - ModuleKey.catalog.toSet())
     }
 
@@ -342,7 +373,7 @@ class ViewConfigCodecTest {
         val config = ViewConfigCodec.decode(stored)
         // The options and the readable entries are what was stored.
         assertEquals(Density.COMPACT, config.density)
-        val wind = config.items.first()
+        val wind = config.items[1]
         assertEquals(reading(WeatherField.WIND), wind.module)
         assertEquals("Breeze", wind.customLabel)
         assertEquals(ModuleSize(2, 1), wind.size)
@@ -360,7 +391,7 @@ class ViewConfigCodecTest {
         // missing "visible".
         val stored = """[{"key":"wind","visible":true},{"key":"humidity"},{"key":"temperature","visible":false}]"""
         val config = ViewConfigCodec.decode(stored)
-        assertEquals(reading(WeatherField.WIND), config.items.first().module)
+        assertEquals(reading(WeatherField.WIND), config.items[1].module)
         assertTrue(config.shows(reading(WeatherField.WIND)))
         assertFalse(config.shows(reading(WeatherField.TEMPERATURE)))
     }

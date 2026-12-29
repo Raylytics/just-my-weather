@@ -26,6 +26,10 @@ sealed interface ModuleContent {
     /** A single reading, already formatted ("72°", "Calm", "—"). */
     data class Reading(val text: String) : ModuleContent
 
+    /** The place the weather is for. Drawn with a caret, since a tap on it
+     * opens Places rather than a detail sheet. */
+    data class Location(val name: String) : ModuleContent
+
     /**
      * A few short readings in rows, drawn in columns so they line up: a
      * name, then values ("High | 73° | ↑5°"). [text] is the same as one
@@ -213,6 +217,7 @@ private fun ViewConfig.moduleValue(
         collapsed = collapsed,
         content =
             when (val module = setting.module) {
+                ModuleKey.Location -> ModuleContent.Location(snapshot.locationLabel)
                 is ModuleKey.Reading ->
                     ModuleContent.Reading(module.field.format(snapshot, conventions) ?: "—")
                 // The rows were computed to the horizon (SunDays.MAX);

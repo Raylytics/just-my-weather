@@ -117,17 +117,40 @@ sealed interface ModuleKey {
         override val minSize: ModuleSize get() = ModuleSize.CELL
     }
 
-    companion object {
-        /** Every module, in the order a fresh config lists them: the station's
-         * readings first, then the computed extras, then the forecast, with
-         * modules that belong together side by side. An upgrade adds a new
-         * module to a saved view at the end, or beside the module it names
-         * ([placedAfter]). */
-        val catalog: List<ModuleKey> = WeatherField.entries.map(::Reading) + Sun + Forecast + VsYesterday + VsTomorrow
+    /**
+     * Where the weather is for: the place's name, and the way into choosing
+     * another. A box fixed above the grid up to 0.5.3, and a module like any
+     * other after it, so it moves and resizes with the same drag and corner.
+     *
+     * Shown from the start, unlike every other module added later: everyone
+     * already had it on screen, so a layout saved before it was a module
+     * gets it shown, first (ViewConfigCodec). Not offered as a widget: a
+     * widget has no tap that opens Places.
+     */
+    data object Location : ModuleKey {
+        override val key: String get() = "location"
+        override val defaultLabel: String get() = "Location"
 
-        /** The modules a home screen widget can show: all but those whose
-         * data the widget refresh does not fetch. */
-        val widgetable: List<ModuleKey> get() = catalog - VsYesterday - VsTomorrow
+        /** One full-width row at the top, where the fixed box used to be. */
+        override val defaultSize: ModuleSize get() = ModuleSize(4, 1)
+
+        /** A name wraps and shrinks to fit a cell, as a phrase does. */
+        override val minSize: ModuleSize get() = ModuleSize.CELL
+    }
+
+    companion object {
+        /** Every module, in the order a fresh config lists them: the place
+         * the weather is for, the station's readings, the computed extras,
+         * then the forecast, with modules that belong together side by side.
+         * An upgrade adds a new module to a saved view at the end, or beside
+         * the module it names ([placedAfter]); [Location] alone goes first. */
+        val catalog: List<ModuleKey> =
+            listOf(Location) + WeatherField.entries.map(::Reading) + Sun + Forecast + VsYesterday + VsTomorrow
+
+        /** The modules a home screen widget can show: all but the place's
+         * name, which is not weather, and those whose data the widget
+         * refresh does not fetch. */
+        val widgetable: List<ModuleKey> get() = catalog - Location - VsYesterday - VsTomorrow
 
         fun byKey(key: String): ModuleKey? = catalog.firstOrNull { it.key == key }
     }
@@ -167,15 +190,16 @@ val ModuleKey.placedAfter: ModuleKey?
                     -> null
                 }
             ModuleKey.VsTomorrow -> ModuleKey.VsYesterday
-            ModuleKey.Sun, ModuleKey.Forecast, ModuleKey.VsYesterday -> null
+            ModuleKey.Location, ModuleKey.Sun, ModuleKey.Forecast, ModuleKey.VsYesterday -> null
         }
 
 /**
  * Whether this module may be folded to a single cell that carries only its
  * name, to be opened with a tap ([ModuleSetting.collapsible]). Offered to
- * everything but a single number: a number reads whole in one cell, so a
- * fold would add a tap for nothing, while a phrase, a table or the forecast
- * grid is cramped there or has no one-cell form at all.
+ * everything but a single number and the place's name: a number reads whole
+ * in one cell, so a fold would add a tap for nothing, and a tap on the
+ * name already means "choose a place". By contrast, a phrase, a table or the
+ * forecast grid is cramped there or has no one-cell form at all.
  *
  * Stated outright rather than read off [ModuleKey.minSize]: the codec drops
  * a stored fold on a module that cannot fold, so tying the two together
@@ -183,4 +207,4 @@ val ModuleKey.placedAfter: ModuleKey?
  * silently unfolded them for every user who had folded them.
  */
 val ModuleKey.canCollapse: Boolean
-    get() = this.field?.isNumeric != true
+    get() = this != ModuleKey.Location && this.field?.isNumeric != true
