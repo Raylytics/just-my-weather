@@ -47,15 +47,15 @@ appId: io.raylytics.justmyweather
 # Both: the observed line joins the refreshed one.
 - tapOn: "Settings"
 - assertVisible: "Settings"
-# Advanced is folded behind its switch while nothing in it is changed.
+# Advanced is folded while nothing in it is changed.
 - scrollUntilVisible:
     element:
-      id: "advanced-toggle"
+      id: "section_advanced"
     direction: DOWN
     timeout: 20000
     centerElement: true
 - tapOn:
-    id: "advanced-toggle"
+    id: "section_advanced"
 - scrollUntilVisible:
     element:
       id: "reading_time_both"
@@ -75,7 +75,7 @@ appId: io.raylytics.justmyweather
 # Observed alone: the refreshed line goes.
 - tapOn: "Settings"
 - assertVisible: "Settings"
-# No tap on the switch this time: with Both chosen, Advanced opens by
+# No tap on Advanced this time: with Both chosen, Advanced opens by
 # itself, so a setting that is doing something is never hidden.
 - scrollUntilVisible:
     element:

@@ -21,16 +21,16 @@ appId: io.raylytics.justmyweather
     timeout: 60000
 - assertNotVisible: "Wind"
 
-# Settings → Advanced (folded behind its switch) → Profiles.
+# Settings → Advanced (folded) → Profiles.
 - tapOn: "Settings"
 - scrollUntilVisible:
     element:
-      id: "advanced-toggle"
+      id: "section_advanced"
     direction: DOWN
     timeout: 20000
     centerElement: true
 - tapOn:
-    id: "advanced-toggle"
+    id: "section_advanced"
 - scrollUntilVisible:
     element:
       id: "profiles-row"
@@ -83,12 +83,12 @@ appId: io.raylytics.justmyweather
 - tapOn: "Settings"
 - scrollUntilVisible:
     element:
-      id: "advanced-toggle"
+      id: "section_advanced"
     direction: DOWN
     timeout: 20000
     centerElement: true
 - tapOn:
-    id: "advanced-toggle"
+    id: "section_advanced"
 - scrollUntilVisible:
     element:
       id: "profiles-row"

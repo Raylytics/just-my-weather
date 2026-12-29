@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,8 +34,8 @@ import io.raylytics.justmyweather.resources.customize_expanded
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * One thing on the Customize screen, folded to a line: its name, what it is
- * set to now, and a chevron. A tap on the line opens every setting it has.
+ * One thing on the Customize or Settings screen, folded to a line: its name,
+ * what it is set to now, and a chevron. A tap on the line opens every setting it has.
  *
  * The screen used to lay every control open at once — four sliders, a dozen
  * chip rows, a text box and two size rows per field — and the field list,
@@ -58,10 +59,16 @@ internal fun CollapsibleSection(
     /** testTag for the header line, so UI tests can open the section. */
     tag: String,
     modifier: Modifier = Modifier,
+    /** Turning true opens the section, for one holding a setting that is on
+     * and should be seen. It never folds one. */
+    openWhen: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
+    // An effect, not the initial value: stored settings arrive a frame after
+    // the screen does, so at first they always read as the defaults.
+    LaunchedEffect(openWhen) { if (openWhen) expanded = true }
     // The chevron turns rather than swaps glyphs: one character, so it needs
     // no icon dependency, and the turn says which way the section went.
     val turn by animateFloatAsState(if (expanded) 90f else 0f)
