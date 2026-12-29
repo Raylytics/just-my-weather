@@ -5373,11 +5373,11 @@ Argyle	GA	31.07	-82.65
 Arlington	GA	31.44	-84.73
 Arnoldsville	GA	33.91	-83.22
 Ashburn	GA	31.71	-83.65
-Athens-Clarke County	GA	33.95	-83.37
+Athens	GA	33.95	-83.37
 Atlanta	GA	33.76	-84.42
 Attapulgus	GA	30.75	-84.48
 Auburn	GA	34.02	-83.83
-Augusta-Richmond County	GA	33.37	-82.07
+Augusta	GA	33.37	-82.07
 Austell	GA	33.82	-84.64
 Avalon	GA	34.50	-83.20
 Avera	GA	33.19	-82.53
@@ -5499,7 +5499,7 @@ Crescent	GA	31.52	-81.37
 Crooked Creek	GA	33.27	-83.28
 Culloden	GA	32.86	-84.09
 Cumming	GA	34.21	-84.13
-Cusseta-Chattahoochee County	GA	32.35	-84.79
+Cusseta	GA	32.35	-84.79
 Cuthbert	GA	31.77	-84.79
 Dacula	GA	33.98	-83.90
 Dahlonega	GA	34.53	-83.98
@@ -5719,7 +5719,7 @@ Luthersville	GA	33.21	-84.74
 Lyerly	GA	34.40	-85.40
 Lyons	GA	32.20	-82.32
 Mableton	GA	33.81	-84.57
-Macon-Bibb County	GA	32.81	-83.69
+Macon	GA	32.81	-83.69
 Madison	GA	33.58	-83.48
 Manassas	GA	32.16	-82.02
 Manchester	GA	32.86	-84.63
@@ -6058,6 +6058,7 @@ Holualoa	HI	19.67	-155.92
 Honalo	HI	19.58	-155.90
 Honaunau-Napoopoo	HI	19.47	-155.84
 Honokaa	HI	20.08	-155.46
+Honolulu	HI	21.32	-157.85
 Honomu	HI	19.87	-155.11
 Iroquois Point	HI	21.32	-157.98
 Kaaawa	HI	21.54	-157.85
@@ -6150,7 +6151,6 @@ Schofield Barracks	HI	21.49	-158.06
 Seaview	HI	19.41	-154.92
 Tiki Gardens	HI	19.53	-155.00
 Ualapue	HI	21.07	-156.83
-Urban Honolulu	HI	21.32	-157.85
 Volcano	HI	19.49	-155.28
 Volcano Golf Course	HI	19.44	-155.28
 Wahiawa	HI	21.50	-158.02
@@ -10895,7 +10895,7 @@ Ledbetter	KY	37.05	-88.50
 Leitchfield	KY	37.49	-86.28
 Lewisburg	KY	36.99	-86.95
 Lewisport	KY	37.93	-86.90
-Lexington-Fayette urban	KY	38.04	-84.46
+Lexington	KY	38.04	-84.46
 Liberty	KY	37.32	-84.93
 Lincolnshire	KY	38.22	-85.62
 Livermore	KY	37.49	-87.13
@@ -10904,7 +10904,6 @@ London	KY	37.11	-84.08
 Loretto	KY	37.64	-85.39
 Louisa	KY	38.11	-82.62
 Louisville	KY	38.22	-85.74
-Louisville/Jefferson County	KY	38.17	-85.65
 Lovelaceville	KY	36.97	-88.83
 Lowes	KY	36.88	-88.77
 Loyall	KY	36.85	-83.35
@@ -15750,7 +15749,7 @@ Alberton	MT	47.00	-114.49
 Alder	MT	45.32	-112.11
 Alzada	MT	45.02	-104.41
 Amsterdam	MT	45.74	-111.34
-Anaconda-Deer Lodge County	MT	46.09	-113.14
+Anaconda	MT	46.09	-113.14
 Antelope	MT	48.69	-104.45
 Argenta	MT	45.28	-112.86
 Arlee	MT	47.17	-114.08
@@ -15803,7 +15802,7 @@ Brooks	MT	47.21	-109.42
 Browning	MT	48.56	-113.02
 Bull Lake	MT	48.23	-115.85
 Busby	MT	45.53	-106.98
-Butte-Silver Bow	MT	45.90	-112.66
+Butte	MT	45.90	-112.66
 Bynum	MT	47.97	-112.32
 Camas	MT	47.62	-114.66
 Camp Three	MT	46.45	-108.57
@@ -26686,7 +26685,7 @@ Hampton	TN	36.28	-82.17
 Harriman	TN	35.93	-84.56
 Harrison	TN	35.13	-85.15
 Harrogate	TN	36.58	-83.65
-Hartsville/Trousdale County	TN	36.39	-86.16
+Hartsville	TN	36.39	-86.16
 Helenwood	TN	36.43	-84.55
 Henderson	TN	35.44	-88.66
 Hendersonville	TN	36.31	-86.60
@@ -26755,7 +26754,7 @@ Louisville	TN	35.82	-84.05
 Luray	TN	35.60	-88.57
 Luttrell	TN	36.21	-83.75
 Lyles	TN	35.92	-87.34
-Lynchburg, Moore County metropolitan	TN	35.29	-86.36
+Lynchburg	TN	35.29	-86.36
 Lynnville	TN	35.38	-87.01
 Madisonville	TN	35.52	-84.36
 Manchester	TN	35.46	-86.07
@@ -26801,7 +26800,7 @@ Mountain City	TN	36.47	-81.80
 Mowbray Mountain	TN	35.28	-85.22
 Munford	TN	35.44	-89.82
 Murfreesboro	TN	35.85	-86.42
-Nashville-Davidson metropolitan	TN	36.17	-86.79
+Nashville	TN	36.17	-86.79
 New Deal	TN	36.51	-86.56
 New Hope	TN	35.00	-85.67
 New Johnsonville	TN	36.02	-87.97
@@ -31797,7 +31796,7 @@ Racine	WV	38.14	-81.65
 Rainelle	WV	37.97	-80.77
 Raleigh	WV	37.76	-81.17
 Rand	WV	38.28	-81.57
-Ranson corporation	WV	39.31	-77.88
+Ranson	WV	39.31	-77.88
 Ravenswood	WV	38.96	-81.76
 Raymond City	WV	38.49	-81.82
 Raysal	WV	37.34	-81.77

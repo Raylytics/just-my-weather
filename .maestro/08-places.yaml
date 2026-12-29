@@ -48,7 +48,7 @@ appId: io.raylytics.justmyweather
 # Back to the glance: it names the chosen place and has re-fetched for it.
 - tapOn: "Done"
 - extendedWaitUntil:
-    visible: "LOUISVILLE, KY"
+    visible: "Louisville, KY"
     timeout: 60000
 - assertVisible:
     text: ".*°"
@@ -60,7 +60,7 @@ appId: io.raylytics.justmyweather
     permissions:
       all: allow
 - extendedWaitUntil:
-    visible: "LOUISVILLE, KY"
+    visible: "Louisville, KY"
     timeout: 60000
 
 # Handing back to the device is one tap, and the place stays saved for later.
@@ -72,4 +72,4 @@ appId: io.raylytics.justmyweather
 - extendedWaitUntil:
     visible: "Refresh"
     timeout: 60000
-- assertNotVisible: "LOUISVILLE, KY"
+- assertNotVisible: "Louisville, KY"

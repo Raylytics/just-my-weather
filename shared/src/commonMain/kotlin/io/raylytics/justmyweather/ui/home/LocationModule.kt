@@ -8,8 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.dp
 
 /**
@@ -31,7 +29,7 @@ internal fun LocationModuleContent(name: String, rows: Int) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         FittedText(
-            text = name.toUpperCase(Locale.current),
+            text = name,
             style = style,
             ceiling = style.fontSize * rows,
             floor = LABEL_FLOOR,

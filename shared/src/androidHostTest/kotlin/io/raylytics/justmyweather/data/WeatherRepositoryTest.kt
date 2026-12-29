@@ -498,6 +498,16 @@ class WeatherRepositoryTest {
     }
 
     @Test
+    fun `a fix in a merged city-county is named for the city`() = runTest {
+        val points =
+            POINTS
+                .replace("Brooklyn", "Louisville/Jefferson County metro government (balance)")
+                .replace("\"state\":\"NY\"", "\"state\":\"KY\"")
+        val snapshot = repo(RoutingTransport(points = points)).load(WeatherLocation(38.17, -85.65, label = ""))
+        assertEquals("Louisville, KY", snapshot.locationLabel)
+    }
+
+    @Test
     fun `blank label is filled from the points relativeLocation`() = runTest {
         val snapshot =
             repo(RoutingTransport()).load(WeatherLocation(40.71, -74.0, label = ""))
