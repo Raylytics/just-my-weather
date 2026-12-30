@@ -262,6 +262,8 @@
     <string name="whats_new_version">Version %1$s</string>
     <string name="whats_new_dismiss">Got it</string>
     <string name="whats_new_open_customize">Open Customize Modules</string>
+    <string name="whats_new_0_5_4_location_title">Move the place name</string>
+    <string name="whats_new_0_5_4_location_body">The place name at the top of the glance is a module now. Touch and hold it, then drag it where you want it or drag a corner to resize it. You can relabel or hide it in Customize Modules. A tap still opens your places.</string>
     <string name="whats_new_0_5_3_snooze_title">Snooze an alert</string>
     <string name="whats_new_0_5_3_snooze_body">Your alert notifications now have two buttons: Snooze 1 hour, and Until tomorrow morning. If the condition still holds when the snooze ends, you'll hear about it again. Alerts shows what's snoozed, with Resume to end it early.</string>
     <string name="whats_new_0_5_3_sound_title">A sound for each alert</string>
