@@ -332,6 +332,29 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.3 — versionCode 32, Play internal 2026-12-29
+
+Cut with Evan's go-ahead for this upload. Supersedes build 31 for testing.
+Built from d9ca9a0 on `fix/advanced-drop-down` (#112, which includes #111),
+before those PRs were merged; the upload script raised versionCode from 31.
+CI, Maestro included, was green on that commit. verify.sh passed in the
+cut. Uploaded bundle 12,029,026 bytes.
+
+Two changes from build 31:
+
+- The place name is the everyday city name, in normal case ("Louisville,
+  KY"), not the legal Census name in capitals. Places saved earlier keep
+  the name they were saved under.
+- Advanced in Settings is a drop-down, not a switch.
+
+Neither changes a stored key or shape; the upgrade check was not run again
+for this build. The version-number note under build 31 still applies.
+
+Tester notes: "0.5.3 test build. The place name now shows the everyday
+city name in normal case (Louisville, KY). Advanced in Settings is a
+drop-down instead of a switch. Places you saved earlier keep the name they
+were saved under."
+
 ## 0.5.3 — versionCode 31, Play internal 2026-12-29
 
 Cut with Evan's go-ahead for this upload ("is the fixed version on the

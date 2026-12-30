@@ -19,11 +19,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -574,10 +569,10 @@ private fun StoreNote(status: RemoveAdsStatus) {
 }
 
 /**
- * Settings most people never need, folded away behind a switch so the page
- * stays short. The switch only shows or hides them — it changes nothing on
- * its own. It opens itself whenever something inside is on, so a setting
- * that is doing something is never hidden.
+ * Settings most people never need, folded away so the page stays short. A
+ * drop-down line rather than a switch, which read as turning the settings
+ * inside on or off (Evan, 2026-12-29). It opens itself whenever something
+ * inside is on, so a setting that is doing something is never hidden.
  */
 @Composable
 private fun AdvancedSection(
@@ -589,45 +584,31 @@ private fun AdvancedSection(
     onSetGadgetbridgeEnabled: (Boolean) -> Unit,
     gadgetbridgeStatus: GadgetbridgeStatus,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    // Keyed on the values, not read once: the stored settings arrive a frame
-    // after the screen does, so an initial value would always read "off". A
-    // Reading time other than the default counts as something switched on.
-    LaunchedEffect(gadgetbridgeEnabled, readingTime) {
-        if (gadgetbridgeEnabled || readingTime != ReadingTime.DEFAULT) expanded = true
-    }
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(Res.string.settings_advanced), style = MaterialTheme.typography.labelMedium)
-            Switch(
-                checked = expanded,
-                onCheckedChange = { expanded = it },
-                modifier = Modifier.testTag("advanced-toggle"),
+    CollapsibleSection(
+        title = stringResource(Res.string.settings_advanced),
+        summary = null,
+        tag = "section_advanced",
+        modifier = Modifier.padding(top = 16.dp),
+        // A Reading time other than the default counts as something on.
+        openWhen = gadgetbridgeEnabled || readingTime != ReadingTime.DEFAULT,
+    ) {
+        ReadingTimeChoice(selected = readingTime, onSelect = onSetReadingTime)
+        // Saved Customize setups: here rather than in Customize because
+        // few people keep more than one (just-my-weather-juj).
+        AboutLink(
+            title = stringResource(Res.string.profiles_title),
+            detail = profilesSummary,
+            onClick = onProfiles,
+            modifier = Modifier.testTag("profiles-row"),
+        )
+        // Gadgetbridge is an Android app; the hand-off has no iOS
+        // counterpart (docs/PARITY.md, "Dropped").
+        if (currentPlatform == Platform.ANDROID) {
+            GadgetbridgeToggle(
+                enabled = gadgetbridgeEnabled,
+                onChange = onSetGadgetbridgeEnabled,
+                status = gadgetbridgeStatus,
             )
-        }
-        if (expanded) {
-            ReadingTimeChoice(selected = readingTime, onSelect = onSetReadingTime)
-            // Saved Customize setups: here rather than in Customize because
-            // few people keep more than one (just-my-weather-juj).
-            AboutLink(
-                title = stringResource(Res.string.profiles_title),
-                detail = profilesSummary,
-                onClick = onProfiles,
-                modifier = Modifier.padding(top = 8.dp).testTag("profiles-row"),
-            )
-            // Gadgetbridge is an Android app; the hand-off has no iOS
-            // counterpart (docs/PARITY.md, "Dropped").
-            if (currentPlatform == Platform.ANDROID) {
-                GadgetbridgeToggle(
-                    enabled = gadgetbridgeEnabled,
-                    onChange = onSetGadgetbridgeEnabled,
-                    status = gadgetbridgeStatus,
-                )
-            }
         }
     }
 }

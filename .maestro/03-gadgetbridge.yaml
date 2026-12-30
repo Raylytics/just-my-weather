@@ -34,22 +34,15 @@ tags:
 - tapOn: "Settings"
 - assertVisible: "Settings"
 
-# The hand-off sits under Advanced, folded away until the switch opens it.
+# The hand-off sits under Advanced, folded away until a tap opens it.
 - assertNotVisible: "Send to Gadgetbridge"
 - scrollUntilVisible:
     element:
-      id: "advanced-toggle"
+      id: "section_advanced"
     centerElement: true
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - assertVisible:
-          id: "advanced-toggle"
-          checked: false
 - tapOn:
-    id: "advanced-toggle"
-# Advanced is near the foot of Settings, and the rows above the switch
+    id: "section_advanced"
+# Advanced is near the foot of Settings, and the rows above the hand-off
 # (Reading time, Profiles) can push it below the fold once it opens.
 - scrollUntilVisible:
     element:
@@ -90,13 +83,6 @@ tags:
     element:
       id: "gadgetbridge-toggle"
     centerElement: true
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - assertVisible:
-          id: "advanced-toggle"
-          checked: true
 - runFlow:
     when:
       platform: Android
