@@ -66,6 +66,15 @@ class WhatsNewTest {
     }
 
     @Test
+    fun `the 0_5_4 update from production 0_5_2 shows 0_5_3's notes too`() {
+        // 0.5.3 stopped at the internal track, so production users read both.
+        val d = WhatsNew.decide("0.5.4 (build 34)", "0.5.2", hadEarlierData = true, withNotes = ReleaseNotes.versions)
+        assertEquals(listOf(v("0.5.4"), v("0.5.3")), d.show)
+        // A tester on a 0.5.3 build has seen 0.5.3's.
+        assertEquals(listOf(v("0.5.4")), WhatsNew.decide("0.5.4", "0.5.3", true, ReleaseNotes.versions).show)
+    }
+
+    @Test
     fun `a release without notes updates quietly and keeps the record current`() {
         val d = WhatsNew.decide("0.4.2", lastSeen = "0.4.1", hadEarlierData = true, withNotes = notes)
         assertEquals(emptyList<AppVersion>(), d.show)

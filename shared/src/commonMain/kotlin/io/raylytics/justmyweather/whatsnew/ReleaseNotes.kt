@@ -25,6 +25,8 @@ import io.raylytics.justmyweather.resources.whats_new_0_5_3_snooze_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_3_snooze_title
 import io.raylytics.justmyweather.resources.whats_new_0_5_3_sound_body
 import io.raylytics.justmyweather.resources.whats_new_0_5_3_sound_title
+import io.raylytics.justmyweather.resources.whats_new_0_5_4_location_body
+import io.raylytics.justmyweather.resources.whats_new_0_5_4_location_title
 import org.jetbrains.compose.resources.StringResource
 
 /*
@@ -54,6 +56,19 @@ data class ReleaseNote(val version: AppVersion, val highlights: List<Highlight>)
 object ReleaseNotes {
     val all: List<ReleaseNote> =
         listOf(
+            // One highlight: the module. The plain city names and the Advanced
+            // drop-down are fixes. 0.5.3 stopped at the internal track, so
+            // someone coming from 0.5.2 reads its entry below as well.
+            ReleaseNote(
+                AppVersion(0, 5, 4),
+                listOf(
+                    Highlight(
+                        Res.string.whats_new_0_5_4_location_title,
+                        Res.string.whats_new_0_5_4_location_body,
+                        HighlightAction.CUSTOMIZE,
+                    ),
+                ),
+            ),
             // Written ahead of the cut (notes for a version past VERSION
             // never show early). Snooze, sounds and profiles are the same on both
             // platforms.
