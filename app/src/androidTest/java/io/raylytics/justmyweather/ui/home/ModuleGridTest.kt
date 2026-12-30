@@ -410,7 +410,7 @@ class ModuleGridTest {
     @Test
     fun thePlaceTileOpensPlacesOnATapAndOnlyOutsideArrangeMode() {
         show(module(ModuleKey.Location, 4), module(WeatherField.WIND, 1))
-        compose.onNodeWithText("LOUISVILLE, KY").assertIsDisplayed()
+        compose.onNodeWithText("Louisville, KY").assertIsDisplayed()
         compose.onNodeWithTag("module_location").performTouchInput { click() }
         compose.waitForIdle()
         assertEquals("the tap opened Places", 1, placesOpened)
@@ -453,7 +453,7 @@ class ModuleGridTest {
         show(long, module(WeatherField.WIND, 1))
         val tile = compose.onNodeWithTag("module_location").getUnclippedBoundsInRoot()
         val name =
-            compose.onNodeWithText("TRUTH OR CONSEQUENCES, NM", useUnmergedTree = true).getUnclippedBoundsInRoot()
+            compose.onNodeWithText("Truth or Consequences, NM", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue("$name inside $tile", name.left >= tile.left && name.right <= tile.right)
         assertTrue("$name inside $tile", name.top >= tile.top && name.bottom <= tile.bottom)
     }

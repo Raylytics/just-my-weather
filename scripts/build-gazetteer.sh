@@ -58,7 +58,7 @@ WORLD="$WORK/cities15000.txt"
 echo "→ trimming"
 mkdir -p "$(dirname "$OUT")"
 python3 - "$SRC" "$OUT" "$WORLD" <<'PY'
-import csv, sys
+import csv, re, sys
 
 src, out, world = sys.argv[1], sys.argv[2], sys.argv[3]
 
@@ -73,6 +73,7 @@ SUFFIXES = (
     " township", " plantation", " comunidad", " zona urbana", " government",
     " metro government", " unified government", " consolidated government",
     " urbana", " county", " parish", " district", " metro township",
+    " metropolitan", " urban", " corporation",
 )
 # Longest first, or a short suffix eats the tail of a longer one: " government"
 # would match "…metro government" and leave a dangling "metro" behind.
@@ -95,6 +96,28 @@ def clean(name: str) -> str:
     return name.strip()
 
 
+# A city that merged with its county carries both names ("Louisville/Jefferson
+# County", "Athens-Clarke County"). People say the city. The app does the same
+# to the names NWS sends: keep this in step with data/places/CityName.kt.
+CITY_AND_COUNTY = re.compile(r"^(.+?)(?:/|-|, ).+ County$")
+NO_COUNTY_IN_NAME = {
+    "Butte-Silver Bow": "Butte",
+    "Lexington-Fayette": "Lexington",
+    "Nashville-Davidson": "Nashville",
+    "Urban Honolulu": "Honolulu",
+}
+
+
+def everyday(name: str) -> str:
+    match = CITY_AND_COUNTY.match(name)
+    return NO_COUNTY_IN_NAME.get(name) or (match.group(1) if match else name)
+
+
+def same_city(a, b) -> bool:
+    """Within about 25 km, going by the two rows' rounded coordinates."""
+    return abs(float(a[3]) - float(b[3])) < 0.2 and abs(float(a[4]) - float(b[4])) < 0.25
+
+
 best: dict[tuple[str, str], tuple[float, str, str, str, str]] = {}
 with open(src, encoding="latin-1", newline="") as handle:
     for row in csv.DictReader(handle, delimiter="\t"):
@@ -111,6 +134,22 @@ with open(src, encoding="latin-1", newline="") as handle:
         entry = (area, name, state, f"{float(lat):.2f}", f"{float(lon):.2f}")
         if key not in best or area > best[key][0]:
             best[key] = entry
+
+# Shortened only now, when the state's other names are known. The short name
+# may already be there: as the same city, whose own row is the better one
+# (Louisville), or as another place far away, which keeps the name while the
+# merged one stays long (Georgetown, GA, has both).
+for key, entry in list(best.items()):
+    area, name, state, lat, lon = entry
+    short = everyday(name)
+    if short == name:
+        continue
+    other = best.get((short.lower(), state))
+    if other is None:
+        best[(short.lower(), state)] = (area, short, state, lat, lon)
+    elif not same_city(entry, other):
+        continue
+    del best[key]
 
 rows = sorted(best.values(), key=lambda e: (e[2], e[1]))
 

@@ -49,6 +49,20 @@ class BundledGazetteerTest {
     }
 
     @Test
+    fun `merged city-counties are listed under the city's name`() {
+        for (label in listOf("Louisville, KY", "Nashville, TN", "Lexington, KY", "Athens, GA", "Honolulu, HI")) {
+            assertEquals(1, catalog.places.count { it.label == label }, label)
+        }
+        // Georgetown, GA, is also a town 300 km away, which has the short name.
+        assertEquals(
+            listOf("Georgetown-Quitman County"),
+            catalog.places.filter {
+                it.state.isNotEmpty() && it.name.endsWith(" County") && '-' in it.name
+            }.map { it.name },
+        )
+    }
+
+    @Test
     fun `a place whose name ends in a country code is still found by its name`() {
         // Each ends in a two-letter token that is also a code (ET, NA, NE, LA).
         for (name in listOf("Roi Et", "Bang Na", "Mui Ne", "Sơn La", "Lak Si")) {

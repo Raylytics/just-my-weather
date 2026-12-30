@@ -11,6 +11,7 @@ import io.raylytics.justmyweather.data.nws.NwsHttpException
 import io.raylytics.justmyweather.data.nws.ObservationFill
 import io.raylytics.justmyweather.data.nws.PointsLookup
 import io.raylytics.justmyweather.data.places.Place
+import io.raylytics.justmyweather.data.places.everydayCityName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -132,7 +133,8 @@ class WeatherRepository(
                     // again.
                     val label =
                         location.label.ifBlank {
-                            point.relativeLocation?.let { "${it.city}, ${it.state}" } ?: "Current location"
+                            point.relativeLocation?.let { "${everydayCityName(it.city)}, ${it.state}" }
+                                ?: "Current location"
                         }
                     stationReading(location, point, label, clock())
                 }
