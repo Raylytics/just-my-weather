@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Entries are generated from Conventional Commits by [git-cliff](https://git-cliff.org).
 
+## [0.5.4] - 2026-12-30
+
+### Added
+
+- **glance:** Make the place name a module that moves and resizes (#110) ([31b23f8](https://github.com/Raylytics/just-my-weather/commit/31b23f82e69681ceb178dcd25600ece1c2e43f48))
+
+### Fixed
+
+- **glance:** Show the city's everyday name, not in capitals (#111) ([3244668](https://github.com/Raylytics/just-my-weather/commit/32446681ef9a9b633a61c8459cae0c338895c3ec))
+- **ui:** Make Advanced in Settings a drop-down, not a switch (#112) ([3cac110](https://github.com/Raylytics/just-my-weather/commit/3cac110066fc70edf76a8a3308b5f73df2ed2b0c))
+
+[0.5.4]: https://github.com/Raylytics/just-my-weather/compare/v0.5.3...v0.5.4
 ## [0.5.3] - 2026-12-28
 
 ### Added
