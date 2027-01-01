@@ -332,7 +332,7 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
-## 0.5.4 — versionCode 34, Play internal 2027-01-01
+## 0.5.4 — versionCode 34, Play production 2027-01-01 (internal the same day)
 
 Cut with Evan's go-ahead for this upload. Built from b8f7ebd, the commit
 tagged v0.5.4 (versionCode 33 there; the upload script raised it to 34, and
@@ -348,6 +348,17 @@ Settings survive the update: `scripts/android/upgrade-check.sh v0.5.2`
 passed on Pixel_7_API_35 on 2026-12-30 at 0ca9aa1, which #113 merged
 unchanged; the release commit after it touched only CHANGELOG.md and
 versionCode. The What's new sheet showed the 0.5.4 and 0.5.3 notes.
+
+Promoted internal -> production 2027-01-01 at 100% with Evan's go-ahead
+("release 100%"), replacing 0.5.2 (28), which was at 100%. In Play review
+from that date. The first production build without Appodeal and the InMobi
+consent platform; the privacy policy describing that went live on
+raylytics.io the same day, before the promote. Store "What's new" text:
+"New in this version: • Move the place name: touch and hold it, then drag
+or resize it. • Snooze an alert from its notification, for an hour or until
+tomorrow morning. • Give each alert its own sound. • Profiles: save more
+than one setup and switch between them. • Places show the everyday city
+name. Also fixes to the hourly forecast, wind and alerts."
 
 Tester notes: "0.5.4. The place name is now a module: touch and hold it to
 drag or resize it, or hide it in Customize Modules. It shows the everyday
