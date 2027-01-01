@@ -332,6 +332,29 @@ arrange-bar fix (nyt.13), the App Store product id
 
 # Android (Google Play)
 
+## 0.5.4 — versionCode 34, Play internal 2027-01-01
+
+Cut with Evan's go-ahead for this upload. Built from b8f7ebd, the commit
+tagged v0.5.4 (versionCode 33 there; the upload script raised it to 34, and
+33 was never uploaded). CI, Maestro included, was green on that commit, and
+verify.sh passed in the cut. Uploaded bundle 12,029,636 bytes. This is the build
+meant for production; 0.5.3 stopped at the internal track.
+
+The same app code as 0.5.3 (32), plus the What's new entry for the movable
+place name. Since 0.5.2, the version in production, it also carries all of
+0.5.3: CHANGELOG.md has both lists.
+
+Settings survive the update: `scripts/android/upgrade-check.sh v0.5.2`
+passed on Pixel_7_API_35 on 2026-12-30 at 0ca9aa1, which #113 merged
+unchanged; the release commit after it touched only CHANGELOG.md and
+versionCode. The What's new sheet showed the 0.5.4 and 0.5.3 notes.
+
+Tester notes: "0.5.4. The place name is now a module: touch and hold it to
+drag or resize it, or hide it in Customize Modules. It shows the everyday
+city name. Advanced in Settings is a drop-down. Also new since 0.5.2:
+snooze an alert from its notification, a sound for each alert, and
+profiles."
+
 ## 0.5.3 — versionCode 32, Play internal 2026-12-29
 
 Cut with Evan's go-ahead for this upload. Supersedes build 31 for testing.
