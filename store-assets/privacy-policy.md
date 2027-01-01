@@ -1,6 +1,6 @@
 # Privacy Policy — Just My Weather
 
-_Last updated: 2026-12-28_
+_Last updated: 2027-01-01_
 
 Just My Weather is a free Android weather app published by Raylytics, LLC. It shows the weather for a place you choose, lets you build your
 own view of it, and sends you notifications for conditions you define. This
@@ -21,8 +21,10 @@ by **Google AdMob**. Google receives standard advertising signals from your
 device to serve that ad (see "Ads and purchases"). A one-time $0.99
 purchase removes the ad. In the United Kingdom, the European Economic Area and
 Switzerland the app asks first, using **Google's consent form**, and shows no
-ad until you have chosen. You can change your choice any time in Settings →
-Ads → Privacy choices.
+ad until you have chosen. In Connecticut it offers an opt-out instead. You can
+change your choice any time in Settings → Ads → Privacy choices. Versions
+0.5.1 and 0.5.2 show their ad through other companies; see "If you still have
+version 0.5.1 or 0.5.2".
 
 Everything you set up — which modules show, how they are arranged, your theme,
 your saved places, your alert rules — stays on your phone (and in your own
@@ -103,8 +105,12 @@ chosen. If you consent, ads may be personalized. If you do not, Google
 serves a limited ad that uses no advertising ID and no profile of you. You
 can change your choice any time in Settings → Ads → Privacy choices.
 
+**Opting out in Connecticut.** The app shows no form first there. You can opt
+out of the sale or sharing of your data and of targeted advertising any time
+in Settings → Ads → Privacy choices, which opens Google's opt-out form.
+
 **Personalized ads.** Where no consent form applies, ads may be
-personalized. Deleting your advertising ID, or turning off ad
+personalized unless you have opted out. Deleting your advertising ID, or turning off ad
 personalization, in your device settings tells Google to serve
 non-personalized ads; resetting the ID only replaces it with a new one. To
 serve, measure and — where allowed — personalize that ad, the Google Mobile
@@ -130,6 +136,22 @@ services](https://policies.google.com/technologies/partner-sites); where the
 consent form applies, its partner list names the other companies involved.
 The app never gives the ad your saved places, your alert rules, or the weather you are looking at.
 
+**If you still have version 0.5.1 or 0.5.2.** Those versions show the same one
+banner ad through **Appodeal**, a service that asks several ad networks
+(AppLovin, Unity Ads, Vungle, Mintegral, InMobi, DT Exchange, BidMachine and
+myTarget) for an ad, and ask for consent through **InMobi's consent platform**.
+InMobi's platform shows a consent form in the United Kingdom, the European
+Economic Area and Switzerland, and an opt-out notice in US states with a
+privacy law; Appodeal may then ask for consent again with a form of its own.
+If you decline, those versions request no ad. Besides the data listed above,
+their ad SDKs may read the approximate location you have allowed the app (never
+a precise one), how the app was installed, and your phone's model, memory and
+storage. That data goes to Appodeal and the ad network that serves the ad,
+under the [Appodeal Privacy Policy](https://www.appodeal.com/privacy-policy)
+and each network's own; the consent platform follows the [InMobi Privacy
+Policy](https://www.inmobi.com/privacy-policy). Updating the app replaces all
+of this with what is described above.
+
 **Remove ads ($0.99, one-time).** The purchase is handled by **Google Play
 Billing**; the developer never sees your payment details. The app keeps only a
 note on your device that ads are removed, and checks Google Play to restore the
@@ -148,8 +170,8 @@ The app stores the following on your device, in its private app storage:
 - your saved places and the last location the app used;
 - your alert rules, whether each has fired, and your quiet-hours setting;
 - whether you have bought ad removal, and your choice in the consent form
-  (stored by Google's consent SDK on your device, in the IAB format ad
-  companies read);
+  (stored on your device by Google's consent SDK, or InMobi's in versions
+  0.5.1 and 0.5.2, in the IAB format ad companies read);
 - your region and unit settings, and the country the app last worked out;
 - a short-lived cache of the most recent weather so the app opens instantly;
 - a small cache of up to 32 recently looked-up approximate areas (coordinates
@@ -220,6 +242,10 @@ same address.
 - **Advertising ID, ad topics and ad attribution** — added by the ad SDK, so
   Google can use the advertising ID and Android's Privacy Sandbox
   topics and attribution as described under "Ads and purchases".
+- **Wi-Fi state, install referrer, Play licensing check, vibration, and an
+  Amazon anti-fraud attestation** — in versions 0.5.1 and 0.5.2 only, added by
+  their ad SDKs for serving and verifying ads; the app's own code uses none of
+  them.
 - **Google Play billing** — to offer and restore the one-time ad-removal
   purchase.
 - **Run at startup, wake lock, and foreground service** — added by Android's
@@ -232,7 +258,8 @@ same address.
 
 - No accounts or sign-in.
 - No personalized ads without a choice: ads are personalized only where you
-  consented, or where no consent is required (see "Ads and purchases").
+  consented, or where no consent is required and you have not opted out (see
+  "Ads and purchases").
 - No analytics, telemetry, or automatic crash reporting run by the developer.
   The ad SDK's own measurement and diagnostics are described under "Ads and
   purchases".
@@ -241,8 +268,9 @@ same address.
   they leave your phone only as forecast coordinates sent to the weather
   services described here, or inside your own Android backup if you use it;
   never to the developer. (Google's ad and consent SDKs may infer an approximate
-  location from your IP address, as any website can; see "Ads and
-  purchases".)
+  location from your IP address, as any website can, and in versions 0.5.1 and
+  0.5.2 the ad SDKs may read the approximate location you allowed the app; see
+  "Ads and purchases".)
 
 ## Children
 
